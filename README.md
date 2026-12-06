@@ -319,8 +319,10 @@ Two honest caveats:
   In-process ranking itself is ~7 ms. Timing is reported separately because
   conflating the two hides the number that matters.
 - **npm publishing is Phase 4.** Until a release is tagged there is no
-  `npx hey-hi-hello`, and the `npx -y hey-hi-hello@0.1.0` fallback baked into
-  `SKILL.md` will 404. Use the global install from a clone.
+  `npx hey-hi-hello`. The entry skill avoids this entirely: `init` writes the
+  command that actually runs on your machine — the `hey-hi-hello` binary when
+  it is on PATH, otherwise `node <absolute path to dist/cli.js>`. An `npx`
+  fallback is added only once the package is published.
 - Runtime behavior is verified on Linux only; Windows and macOS paths are
   implemented and spec'd but untested.
 

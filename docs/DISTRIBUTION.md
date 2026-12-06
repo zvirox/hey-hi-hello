@@ -21,7 +21,7 @@ npx skills add zvirox/hey-hi-hello -g
 ```
 
 * Copies the root `SKILL.md` into the user's global agent skills directory.
-* Inside `SKILL.md`, the agent is instructed to invoke `hey-hi-hello rank "<prompt>" --json` if installed globally, or fall back to a version-pinned `npx -y hey-hi-hello@<version> rank "<prompt>" --json`.
+* Inside `SKILL.md`, the agent is instructed to invoke `hey-hi-hello rank "<prompt>" --json` if installed globally, or `node <absolute path to dist/cli.js>` otherwise. `init` detects which at install time and writes it in; a version-pinned `npx` fallback is added only after the package is published.
 
 ### Path B: Setup Installer (Recommended)
 

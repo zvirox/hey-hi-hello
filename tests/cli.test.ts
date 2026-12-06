@@ -395,3 +395,25 @@ describe("init command", () => {
     expect(fs.existsSync(path.join(home, ".hey-hi-hello/vault"))).toBe(true);
   });
 });
+
+describe("packaging", () => {
+  it("ships an executable dist/cli.js with a node shebang and a matching bin field", () => {
+    const pkg = JSON.parse(fs.readFileSync("package.json", "utf8")) as {
+      bin?: Record<string, string>;
+    };
+    const binPath = pkg.bin?.["hey-hi-hello"];
+    expect(binPath).toBeDefined();
+
+    const cliPath = path.resolve(binPath ?? "");
+    expect(fs.existsSync(cliPath)).toBe(true);
+    expect(fs.readFileSync(cliPath, "utf8").split("\n")[0]).toBe("#!/usr/bin/env node");
+  });
+
+  it("ships the SKILL.md template next to dist so init can read it from the package", () => {
+    const pkgRoot = path.resolve();
+    expect(fs.existsSync(path.join(pkgRoot, "SKILL.md"))).toBe(true);
+    expect(fs.readFileSync(path.join(pkgRoot, "SKILL.md"), "utf8")).toContain(
+      "{{HEY_HI_HELLO_COMMAND}}",
+    );
+  });
+});
