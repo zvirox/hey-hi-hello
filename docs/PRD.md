@@ -2,7 +2,7 @@
 
 **Product Name:** Hey-Hi-Hello (`hey-hi-hello`)  
 **Document Type:** Unified Product Requirements & Technical Architecture Specification  
-**Version:** 1.1 (Baseline + Clarifications)  
+**Version:** 1.2 (Baseline + Clarifications)  
 **Status:** Ready for Phase 0 Prototype & Phased Implementation  
 **Last Updated:** 2026-12-06  
 **Primary Language:** TypeScript (Node.js LTS)  
@@ -186,17 +186,24 @@ Every move is atomic and lossless:
 
 - The skill directory is relocated as a whole. File contents are never rewritten, re-encoded, or copied-then-deleted.
 - `contentHash` is computed before the move and verified after it, on both sides of the operation.
-- An entry is appended to `~/.hey-hi-hello/vault-manifest.json` recording enough information to reverse the move exactly:
+- An entry is appended to the `entries` array in `~/.hey-hi-hello/vault-manifest.json`, recording enough information to reverse the move exactly:
 
   ```json
   {
-    "skillId": "rust-development",
-    "originalPath": "~/.claude/skills/rust-development",
-    "vaultPath": "~/.hey-hi-hello/vault/rust-development",
-    "movedAt": "2026-12-06T14:40:00Z",
-    "contentHash": "sha256:..."
+    "version": 1,
+    "entries": [
+      {
+        "skillId": "rust-development",
+        "originalPath": "/home/user/.claude/skills/rust-development",
+        "vaultPath": "/home/user/.hey-hi-hello/vault/rust-development",
+        "movedAt": "2026-12-06T14:40:00.000Z",
+        "contentHash": "sha256:..."
+      }
+    ]
   }
   ```
+
+  Original paths are recorded absolute, never as `~`, so restoration does not depend on the `HOME` of the process that runs it. The `version` field lets a later release migrate the file without guessing at the shape of an older manifest.
 
 - `hey-hi-hello vault restore <skillId>` and `vault restore --all` move directories back to their exact recorded `originalPath` and verify hashes. Restore refuses to overwrite a non-empty existing directory without `--force`.
 - Manifest writes are atomic (temp file + `rename`). A crash mid-operation leaves either the pre-move or post-move state on disk, never a partial directory.
@@ -211,7 +218,7 @@ Every move is atomic and lossless:
 - Exclude `.git`, `node_modules`, build/vendor folders, and user-configured exclusions.
 - Validate symlinks safely; detect and block symlink escapes outside configured roots.
 - Parse `SKILL.md` YAML frontmatter while preserving unknown fields for forward compatibility.
-- Detect duplicate skill IDs/names and apply deterministic precedence (Project > Agent-specific > Global > Shared > Vault).
+- Detect duplicate skill IDs/names and apply deterministic precedence (Project > Agent-specific > Global > Shared > Vault). The two global labels are mutually exclusive by construction: **Agent-specific** is an agent-scoped directory (e.g. `~/.claude/skills/`), **Global** is a user-configured custom global directory.
 - Compute content hashes for cache invalidation.
 - Apply tri-state trust (`trusted` / `unknown` / `disabled`) from config and directory provenance.
 - **Eligibility is independent of trust:** `trusted` and `unknown` skills are both discoverable, rankable, and loadable read-only. Only `disabled` and invalid skills are excluded from the candidate set by default.
@@ -344,7 +351,10 @@ hey-hi-hello vault restore --all    # Restore every skill recorded in the Vault 
 hey-hi-hello status                 # Show detected agents and verified capabilities
 hey-hi-hello doctor                 # Diagnose paths, symlinks, permissions, hooks, and manifest drift
 hey-hi-hello config                 # Validate and display active configuration
+hey-hi-hello init                   # Setup wizard; non-interactive flags: --yes, --agents, --no-hooks, --vault
 ```
+
+**Non-interactive contract:** `init` is the only interactive command. Every command auto-detects `!process.stdin.isTTY || process.env.CI` and never blocks on a prompt; `rank`, `scan`, `explain`, `inventory`, `doctor`, and `vault` are plain text or `--json` in all cases. The flag parity and exit-code rules are defined in `docs/DISTRIBUTION.md` (§1).
 
 ### 8.2 Configuration (`~/.config/hey-hi-hello/config.yaml`)
 Validated with Zod at startup:
@@ -476,7 +486,7 @@ A single "< 50ms" number conflates two different measurements and cannot be met 
 - Expand automatic hooks to Codex, Antigravity, and Cursor as their official APIs support it.
 
 ### Phase 4 — Distribution
-- Interactive setup wizard (`hey-hi-hello init`), GitHub releases, npm package publish, and documentation.
+- Setup wizard (`hey-hi-hello init`) with full non-interactive flag parity (`--yes`, `--agents`, `--no-hooks`, `--vault`), GitHub releases, npm package publish, and documentation.
 
 ---
 
@@ -541,5 +551,6 @@ description: >
 
 | Version | Date | Change |
 | :--- | :--- | :--- |
+| 1.2 | 2026-12-06 | **CLI:** `init` fails closed on non-TTY without `--yes` / `--agents` — zero writes, non-zero exit, fixed hint; `--all` removed in favour of the `--yes` vs. `--agents` split. **Scanner:** `Agent-specific` and `Global` defined as mutually exclusive scopes so duplicate precedence is total. **Vault:** manifest documented as `{ version, entries }` with resolved absolute paths and temp-file-plus-rename atomic writes. |
 | 1.1 | 2026-12-06 | **Trust:** tri-state `trusted` / `unknown` / `disabled`; ranking eligibility decoupled from execution privilege; only `disabled` and invalid skills filtered; `[unknown]` surfaced in reports; added `strict_trust`. **Latency:** replaced the single "< 50ms" target with two explicit metrics (in-process ranking `< 50ms`, CLI cold start `< 150ms` Node / `< 50ms` native or daemon). **Vault:** narrowed the read-only invariant to discovery/index/rank; `vault move` / `vault restore` are explicit, opt-in, losslessly reversible operations recorded in an atomic `vault-manifest.json`. |
 | 1.0 | 2026-12-06 | Initial baseline PRD. |
