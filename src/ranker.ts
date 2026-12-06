@@ -5,34 +5,76 @@ import type { RankBand, RankedSkill, SkillRecord } from "./types.js";
 
 const STOP_WORDS = new Set([
   "a",
+  "all",
+  "also",
   "an",
   "and",
+  "any",
   "are",
   "as",
   "at",
   "be",
   "by",
+  "can",
+  "could",
+  "did",
+  "do",
+  "does",
+  "done",
   "for",
   "from",
+  "get",
+  "give",
   "has",
   "have",
+  "help",
   "i",
+  "if",
   "in",
   "is",
   "it",
+  "just",
+  "let",
+  "make",
+  "may",
   "me",
+  "might",
+  "must",
   "my",
+  "need",
+  "needs",
   "of",
   "on",
   "or",
+  "please",
+  "set",
+  "shall",
+  "should",
+  "so",
+  "some",
+  "than",
   "that",
   "the",
+  "their",
+  "them",
+  "then",
+  "there",
+  "they",
   "this",
   "to",
+  "too",
+  "up",
+  "us",
   "use",
+  "used",
   "using",
+  "very",
   "want",
+  "was",
+  "we",
+  "will",
   "with",
+  "would",
   "you",
   "your",
 ]);
@@ -108,25 +150,37 @@ function stem(token: string): string {
 
 /**
  * Unicode-aware tokenizer. Hyphens and dots separate words, so "frontend-ui"
- * matches "frontend ui" and "node.js" matches "node js". Single-letter terms
- * such as C and R are preserved; stop words are dropped after stemming.
+ * matches "frontend ui" and "node.js" matches "node js". Underscores split the
+ * same way ("web_motion" → "web", "motion"). Stop words are dropped from the
+ * original word only, never from the stem — "set" is noise, but it must not
+ * also remove "settings", whose stem is "set".
  */
-export function tokenize(text: string): string[] {
+export interface AnalyzedToken {
+  /** The token as the user wrote it, e.g. "settings". */
+  word: string;
+  /** The stemmed form used for matching, e.g. "set". */
+  stem: string;
+}
+
+export function tokenizeWords(text: string): AnalyzedToken[] {
   const rawTokens = text
     .toLowerCase()
     .normalize("NFKC")
     .split(/[^\p{L}\p{N}+#]+/u)
     .filter(Boolean);
 
-  const tokens = new Set<string>();
+  const byStem = new Map<string, AnalyzedToken>();
   for (const raw of rawTokens) {
     const cleaned = raw.replace(/^[+#]+|[+#]+$/g, "");
-    if (cleaned.length === 0) continue;
-    const stemmed = stem(cleaned);
-    if (STOP_WORDS.has(cleaned) || STOP_WORDS.has(stemmed)) continue;
-    tokens.add(stemmed);
+    if (cleaned.length === 0 || STOP_WORDS.has(cleaned)) continue;
+    const token: AnalyzedToken = { word: cleaned, stem: stem(cleaned) };
+    if (!byStem.has(token.stem)) byStem.set(token.stem, token);
   }
-  return Array.from(tokens);
+  return Array.from(byStem.values());
+}
+
+export function tokenize(text: string): string[] {
+  return tokenizeWords(text).map((token) => token.stem);
 }
 
 function countTokens(tokens: string[]): Map<string, number> {
@@ -207,7 +261,7 @@ export function rankSkills(
     return true;
   });
 
-  const queryTerms = Array.from(new Set(tokenize(query)));
+  const queryTerms = tokenizeWords(query);
   if (queryTerms.length === 0 || eligible.length === 0) {
     return {
       eligibleCount: eligible.length,
@@ -236,9 +290,9 @@ export function rankSkills(
   for (const term of queryTerms) {
     let count = 0;
     for (const doc of docs) {
-      if (doc.allTerms.has(term)) count++;
+      if (doc.allTerms.has(term.stem)) count++;
     }
-    df.set(term, count);
+    df.set(term.stem, count);
   }
 
   const scored = docs.map((doc) => {
@@ -248,20 +302,20 @@ export function rankSkills(
     let contextHits = 0;
 
     for (const term of queryTerms) {
-      const docFreq = df.get(term) ?? 0;
+      const docFreq = df.get(term.stem) ?? 0;
       const idf = Math.log(1 + REFERENCE_CORPUS_SIZE / (1 + docFreq));
       const idfQuality = 0.4 + 0.6 * (idf / (1 + idf));
 
-      const nameScore = fieldTermScore("name", doc.fields.name.get(term) ?? 0, idfQuality);
-      const tagScore = fieldTermScore("tags", doc.fields.tags.get(term) ?? 0, idfQuality);
+      const nameScore = fieldTermScore("name", doc.fields.name.get(term.stem) ?? 0, idfQuality);
+      const tagScore = fieldTermScore("tags", doc.fields.tags.get(term.stem) ?? 0, idfQuality);
       const categoryScore = fieldTermScore(
         "category",
-        doc.fields.category.get(term) ?? 0,
+        doc.fields.category.get(term.stem) ?? 0,
         idfQuality,
       );
       const descriptionScore = fieldTermScore(
         "description",
-        doc.fields.description.get(term) ?? 0,
+        doc.fields.description.get(term.stem) ?? 0,
         idfQuality,
       );
 
@@ -274,11 +328,12 @@ export function rankSkills(
       // description never counts as much as the same term in the name.
       const termQuality = Math.max(nameScore, tagScore, categoryScore, descriptionScore);
       if (termQuality > 0) {
-        matchedTerms.add(term);
+        // Report the user's word ("settings"), not the stem ("set").
+        matchedTerms.add(term.word);
         coverageSum += termQuality;
       }
 
-      if (contextTokens.has(term) && doc.allTerms.has(term)) contextHits++;
+      if (contextTokens.has(term.stem) && doc.allTerms.has(term.stem)) contextHits++;
     }
 
     const denominator = queryTerms.length;

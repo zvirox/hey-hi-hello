@@ -119,10 +119,10 @@ Hey-Hi-Hello — Skill Routing Report
 Task: design an accessible settings dashboard
 Discovered: 163 | Eligible: 162 | Selected: 2
 Scan warnings: 0 issue(s), 9 collision(s)
-Timing: scan 105.58 ms | rank 7.42 ms | process 202.64 ms
+Timing: scan 30.54 ms | rank 6.96 ms | process 142.64 ms
 
-  • frontend-ui                score= 75 (relevant) [unknown]
-    Matched design, accessible, set, dashboard in description (/home/user/.agents/skills/frontend-ui/SKILL.md)
+  • frontend-ui                score= 76 (relevant) [unknown]
+    Matched design, accessible, settings, dashboard in description (/home/user/.agents/skills/frontend-ui/SKILL.md)
   • refero-design              score= 59 (supporting) [unknown]
     Matched design, dashboard in name, description (/home/user/.agents/skills/refero-design/SKILL.md)
 ```

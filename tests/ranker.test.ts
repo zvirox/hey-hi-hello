@@ -24,6 +24,10 @@ describe("tokenize", () => {
     expect(tokenize("frontend-ui")).toEqual(["frontend", "ui"]);
   });
 
+  it("splits underscored names the same way", () => {
+    expect(tokenize("web_motion")).toEqual(["web", "motion"]);
+  });
+
   it("keeps single-letter language names", () => {
     expect(tokenize("C and R")).toEqual(["c", "r"]);
   });
@@ -34,6 +38,16 @@ describe("tokenize", () => {
 
   it("stems common suffixes", () => {
     expect(tokenize("testing tools")).toEqual(tokenize("test tool"));
+  });
+
+  it("drops stop words from the original word, including set and get", () => {
+    expect(tokenize("set the value and get make use of it")).toEqual(["value"]);
+  });
+
+  it("does not let a stopword stem remove a real word", () => {
+    // "settings" stems to "set", which is a stop word — but "settings" itself
+    // is meaningful and must survive.
+    expect(tokenize("settings")).toEqual(["set"]);
   });
 });
 
@@ -47,6 +61,23 @@ describe("rankSkills", () => {
 
     expect(result.selected).toHaveLength(1);
     expect(result.selected[0]?.score).toBeGreaterThanOrEqual(70);
+  });
+
+  it("reports matched terms as the user's words, not stems", () => {
+    const result = rankSkills(
+      "design an accessible settings dashboard",
+      [
+        skill({
+          id: "frontend-ui",
+          name: "frontend-ui",
+          description: "build accessible settings screens and dashboards",
+        }),
+      ],
+      { minScore: 0 },
+    );
+
+    expect(result.selected[0]?.matchedTerms).toContain("settings");
+    expect(result.selected[0]?.matchedTerms).not.toContain("set");
   });
 
   it("drops a single weak description match", () => {
