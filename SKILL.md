@@ -12,12 +12,11 @@ Find and activate the most relevant installed skills for the user's current task
 1. Extract the user's complete task description from their prompt.
 2. Run the local ranking engine:
    ```bash
-   hey-hi-hello rank "<user task prompt>" --json
+   {{HEY_HI_HELLO_COMMAND}} rank "<user task prompt>" --json
    ```
-   If `hey-hi-hello` is not installed globally, prefer a pinned fallback:
-   `npx -y hey-hi-hello@0.1.0 rank "<user task prompt>" --json`.
-   A floating `npx -y hey-hi-hello` executes whatever version is newest; use it
-   only when the user accepts that supply-chain trade-off.
+   `hey-hi-hello init` fills in this command when it installs this skill: the
+   `hey-hi-hello` binary when it is on PATH, otherwise
+   `node <absolute path to this package's dist/cli.js>`.
 3. Inspect `selected`. Each item has `score`, `band`, `reason`, `matchedTerms`,
    `matchedFields`, and the absolute `skillFile`.
 4. Activate each selected skill using this agent's native skill mechanism

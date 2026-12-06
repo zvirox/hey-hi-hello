@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { resolveInvocationCommand } from "../src/init.js";
 import { cleanup, makeTempDir, writeSkill } from "./helpers.js";
 
 const CLI = path.resolve("dist/cli.js");
@@ -319,6 +320,65 @@ describe("init command", () => {
       expect.objectContaining({ agent: "claude", status: "installed" }),
     ]);
     expect(fs.existsSync(path.join(home, ".claude/skills/hey-hi-hello/SKILL.md"))).toBe(true);
+  });
+
+  it("writes a runnable invocation into the installed SKILL.md", () => {
+    fs.mkdirSync(path.join(home, ".claude"), { recursive: true });
+
+    const result = run(["init", "--yes", "--json"]);
+    expect(result.status).toBe(0);
+
+    const installed = fs.readFileSync(
+      path.join(home, ".claude/skills/hey-hi-hello/SKILL.md"),
+      "utf8",
+    );
+    expect(installed).not.toContain("{{HEY_HI_HELLO_COMMAND}}");
+    // The package is unpublished, so an npx fallback would 404.
+    expect(installed).not.toContain("npx");
+
+    const bashBlock = installed.match(/```bash\n([\s\S]*?)```/);
+    expect(bashBlock).not.toBeNull();
+    const command = bashBlock?.[1]?.trim() ?? "";
+    expect(command).toMatch(/rank "<user task prompt>" --json$/);
+
+    const executed = spawnSync(command, { encoding: "utf8", shell: true, timeout: 30_000 });
+    expect(executed.status).toBe(0);
+  });
+
+  it("resolves the invocation to hey-hi-hello when it is on PATH", () => {
+    const binDir = makeTempDir("hhh-bin-");
+    const fake = path.join(binDir, "hey-hi-hello");
+    fs.writeFileSync(fake, "#!/bin/sh\n");
+    fs.chmodSync(fake, 0o755);
+
+    try {
+      expect(resolveInvocationCommand({ pathEnv: binDir })).toBe("hey-hi-hello");
+    } finally {
+      cleanup(binDir);
+    }
+  });
+
+  it("falls back to node with an absolute path when hey-hi-hello is not on PATH", () => {
+    const command = resolveInvocationCommand({ pathEnv: "" });
+
+    expect(command).toMatch(/^node ".+"$/);
+    const cliPath = command.slice(6, -1);
+    expect(fs.existsSync(cliPath)).toBe(true);
+  });
+
+  it("marks a second init as unchanged when the entry skill is current", () => {
+    fs.mkdirSync(path.join(home, ".claude"), { recursive: true });
+
+    run(["init", "--yes", "--json"]);
+    const second = run(["init", "--yes", "--json"]);
+    const output = parseJson(second) as {
+      installed: Array<{ agent: string; status: string }>;
+    };
+
+    expect(second.status).toBe(0);
+    expect(output.installed).toEqual([
+      expect.objectContaining({ agent: "claude", status: "unchanged" }),
+    ]);
   });
 
   it("creates the vault only when --vault is passed", () => {

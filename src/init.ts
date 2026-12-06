@@ -79,6 +79,46 @@ function defaultSourceSkillFile(): string {
   return fileURLToPath(new URL("../SKILL.md", import.meta.url));
 }
 
+const INVOCATION_PLACEHOLDER = "{{HEY_HI_HELLO_COMMAND}}";
+
+function executableOnPath(name: string, pathEnv: string): boolean {
+  for (const dir of pathEnv.split(path.delimiter)) {
+    if (dir.length === 0) continue;
+    try {
+      fs.accessSync(path.join(dir, name), fs.constants.X_OK);
+      return true;
+    } catch {
+      // Not here; keep looking.
+    }
+  }
+  return false;
+}
+
+export interface InvocationOptions {
+  /** PATH to search; defaults to process.env.PATH. Empty disables the PATH branch. */
+  pathEnv?: string;
+  /** Absolute path to this package's CLI; defaults to the compiled dist/cli.js. */
+  cliPath?: string;
+}
+
+/**
+ * The command the entry skill should tell the agent to run. A globally
+ * installed `hey-hi-hello` wins; otherwise the agent runs this package's own
+ * CLI by absolute path. There is no `npx` fallback: the package is not
+ * published yet, so it would 404.
+ */
+export function resolveInvocationCommand(options: InvocationOptions = {}): string {
+  const pathEnv = options.pathEnv ?? process.env.PATH ?? "";
+  const cliPath = options.cliPath ?? fileURLToPath(new URL("../dist/cli.js", import.meta.url));
+  if (executableOnPath("hey-hi-hello", pathEnv)) return "hey-hi-hello";
+  // JSON.stringify quotes the path, which matters when the checkout path has spaces.
+  return `node ${JSON.stringify(cliPath)}`;
+}
+
+export function renderEntrySkill(template: string, command: string): string {
+  return template.split(INVOCATION_PLACEHOLDER).join(command);
+}
+
 export function runInit(options: InitOptions = {}): InitResult {
   const homeDir = options.homeDir ?? os.homedir();
   const sourceFile = options.sourceSkillFile ?? defaultSourceSkillFile();
@@ -92,6 +132,7 @@ export function runInit(options: InitOptions = {}): InitResult {
       `Cannot read the packaged SKILL.md at ${sourceFile}: ${err instanceof Error ? err.message : String(err)}`,
     );
   }
+  const entryContent = renderEntrySkill(sourceContent, resolveInvocationCommand());
 
   const targets: AgentTarget[] = options.agents?.length
     ? options.agents.map((agent) => {
@@ -119,7 +160,7 @@ export function runInit(options: InitOptions = {}): InitResult {
 
     if (fs.existsSync(targetFile)) {
       const existing = fs.readFileSync(targetFile, "utf8");
-      if (existing === sourceContent) {
+      if (existing === entryContent) {
         installed.push({ agent: target.agent, path: targetFile, status: "unchanged" });
         continue;
       }
@@ -127,7 +168,7 @@ export function runInit(options: InitOptions = {}): InitResult {
     }
 
     fs.mkdirSync(targetDir, { recursive: true });
-    fs.writeFileSync(targetFile, sourceContent, "utf8");
+    fs.writeFileSync(targetFile, entryContent, "utf8");
     installed.push({ agent: target.agent, path: targetFile, status });
   }
 
