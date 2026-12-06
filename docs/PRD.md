@@ -1,0 +1,545 @@
+# Hey-Hi-Hello — Product Requirements Document (PRD)
+
+**Product Name:** Hey-Hi-Hello (`hey-hi-hello`)  
+**Document Type:** Unified Product Requirements & Technical Architecture Specification  
+**Version:** 1.1 (Baseline + Clarifications)  
+**Status:** Ready for Phase 0 Prototype & Phased Implementation  
+**Last Updated:** 2026-12-06  
+**Primary Language:** TypeScript (Node.js LTS)  
+**Initial Environment:** Linux desktop with ~134 installed Agent Skills  
+**Target Coding Agents:** Claude Code, OpenAI Codex, Google Antigravity, OpenCode, Cursor  
+
+---
+
+## 1. Executive Summary
+
+**Hey-Hi-Hello** is a local-first, cross-agent skill discovery, ranking, and activation router for AI coding agents.
+
+Developers with large skill libraries (dozens or hundreds of installed `SKILL.md` files) face two compounding problems: they forget to mention the right skill when prompting, and keeping all skills active in native directories bloats the agent's system prompt.
+
+Hey-Hi-Hello solves both by acting as a single, memorable entry point. The user simply starts a prompt with `/hey-hi-hello` or `@hey-hi-hello` (or relies on automatic pre-execution hooks where supported). Hey-Hi-Hello analyzes the task, searches the user's installed skill inventory locally in milliseconds, selects the most relevant skills within a strict context budget, activates them through the agent's supported mechanism, and displays a concise, honest activation report before substantive coding begins.
+
+### Product Principle
+> **One greeting. One task description. The right expertise, automatically found and activated.**
+
+---
+
+## 2. Problem Statement
+
+1. **Skill Recall Friction:** With 134+ installed skills spanning Rust, TypeScript, UI/UX, databases, security, DevOps, and testing, developers cannot reliably remember exact skill names or remember to invoke them on every prompt.
+2. **The Hidden 134-Skill Token Tax:** Keeping all 134 skills in native agent directories (e.g., `~/.claude/skills/`, `~/.agents/skills/`) forces the coding agent to inject all 134 names and descriptions into its system prompt on every turn. This wastes thousands of tokens per session and degrades the agent's native implicit skill matching.
+3. **Fragmented Agent Ecosystems:** Each coding agent (Claude Code, Codex, Antigravity, OpenCode, Cursor) uses different discovery paths, invocation mechanisms, and hook APIs.
+4. **Opaque Activation:** Agents rarely confirm which skills were actually loaded versus merely discovered on disk.
+
+---
+
+## 3. Goals & Non-Goals
+
+### Goals
+- Provide a single manual entry point (`/hey-hi-hello` or `@hey-hi-hello`) that works across all five target agents.
+- Support automatic pre-execution routing where an agent exposes reliable lifecycle hooks.
+- Eliminate the 134-skill system-prompt bloat via an optional **Skill Vault** architecture.
+- Rank and select relevant skills locally, without requiring external LLM or embedding API calls, within an explicit two-part latency budget:
+  - **In-process ranking latency:** `< 50ms` from a parsed/cached index to ranked JSON output over 134 skills (v1); `< 1s` for scaled/hybrid mode.
+  - **CLI wall-clock latency (cold start):** `< 150ms` for the Node.js CLI; `< 50ms` when compiled to a native binary or Bun single-file executable, or backed by a warm local daemon in later phases.
+- Report activation status honestly, distinguishing between *discovered*, *requested*, *injected*, and *verified*.
+- Keep a fresh install usable with zero trust configuration: trust is surfaced as an annotation, not enforced as a hidden filter.
+- Treat all third-party skill files as untrusted *content* and read-only *input*.
+
+### Non-Goals
+- Replacing the coding agent or its native skill format (`SKILL.md`).
+- Rewriting or duplicating the user's installed skill files, or mutating them outside explicit, user-invoked `vault move` / `vault restore` commands (see §5.5). Discovery, indexing, and ranking are strictly read-only.
+- Executing arbitrary scripts bundled inside skill directories during discovery.
+- Bypassing agent permissions, user approvals, or sandbox boundaries.
+- Claiming a skill is "Loaded" or "Verified" without evidence from the agent.
+- Requiring cloud APIs or uploading prompt/skill contents externally by default.
+
+---
+
+## 4. User Experience & Operating Modes
+
+### 4.1 Invocation Ergonomics
+Because coding agents normalize skill slugs differently, Hey-Hi-Hello registers with the canonical slug `hey-hi-hello` and supports natural invocation patterns depending on the host agent:
+- Slash command: `/hey-hi-hello <task>`
+- Mention syntax: `@hey-hi-hello <task>`
+- Natural alias (in agent-facing description): *"Hey Hi Hello"*
+
+### 4.2 Mode 1: Manual Invocation (100% Supported Across All Agents)
+The user invokes Hey-Hi-Hello once at the start of a task without needing to repeat the prompt:
+
+```text
+/hey-hi-hello
+
+Implement a settings dashboard for the network monitoring application.
+Use a premium glass visual style, accessible controls, responsive layout,
+appropriate state management, and tests.
+```
+
+**Execution Flow:**
+1. Agent loads the lightweight `hey-hi-hello` entry-point `SKILL.md`.
+2. Agent runs the local `hey-hi-hello` CLI against the user's task prompt.
+3. CLI analyzes the task, searches the skill inventory/vault, resolves dependencies, and applies context budgets.
+4. CLI returns the top 1–5 ranked skills with file paths, match reasons, and activation instructions.
+5. Agent activates/reads the selected skills using its native mechanism.
+6. Agent prints a concise **Transparent Activation Report**.
+7. Agent immediately proceeds with the original user task.
+
+### 4.3 Mode 2: Automatic Pre-Execution Routing (Agent-Dependent)
+Where the host agent exposes a reliable pre-prompt lifecycle hook (e.g., Claude Code `UserPromptSubmit`, OpenCode plugin lifecycle), Hey-Hi-Hello intercepts eligible prompts automatically without the user typing `/hey-hi-hello`.
+
+If an agent does not support reliable prompt interception, Hey-Hi-Hello must:
+- Explicitly report that limitation in `hey-hi-hello status` and `doctor`.
+- Default cleanly to Manual Mode.
+- Never claim automatic activation occurred when it did not.
+
+### 4.4 Transparent Activation Report
+Before substantive work begins, the agent outputs a short, truthful status block:
+
+```text
+Hey-Hi-Hello — Skill Routing Report
+
+Task: Implement network analytics settings dashboard
+Inventory scanned: 134 skills (Vault + Native)
+Candidates evaluated: 18
+
+Selected:
+  ✓ frontend-design            — dashboard UI, glass visual style, accessibility
+  ✓ rust-development [unknown] — core network monitoring backend
+  ✓ database-architecture      — historical analytics storage
+  ✓ testing-strategy           — regression and unit tests
+
+Activation status: Prompt-injected (native skill read requested)
+Trust: 3 trusted, 1 unknown (eligible for routing; bundled-script execution gated)
+Proceeding with implementation...
+```
+
+**Mandatory Status Vocabulary:**
+- `loaded_verified` — Adapter has explicit confirmation from the agent API/tool.
+- `prompt_injected` — Hook or CLI injected skill directives/paths for the agent to load.
+- `invocation_requested` — Native tool call issued, but agent does not expose load confirmation.
+- `failed` / `unavailable` — Skill missing, disabled, invalid, or invisible to the current agent.
+- `deferred_budget` — Relevant skill skipped to stay within the context token budget.
+
+**Trust annotation (not an activation status):**
+- `[unknown]` — The skill's directory is not marked `trusted`. It remains fully eligible for discovery, ranking, and read-only `SKILL.md` loading; only higher-risk behaviors (e.g., executing skill-bundled scripts) are withheld until the directory is promoted in config.
+
+---
+
+## 5. Core Architecture & The Vault Pattern
+
+### 5.1 Solving the 134-Skill Token Tax: The Skill Vault
+To prevent coding agents from loading 134 skill descriptions into every system prompt, Hey-Hi-Hello introduces an optional **Vault Architecture**:
+
+1. **Native Agent Directory** (e.g., `~/.claude/skills/`, `~/.agents/skills/`): Contains **only** `hey-hi-hello` (plus 3–5 user-pinned daily skills). System prompt overhead drops by ~95%.
+2. **Skill Vault Directory** (e.g., `~/.hey-hi-hello/vault/`): Holds the remaining ~130 installed skills untouched in their original `SKILL.md` format.
+3. **On-Demand Resolution:** When Hey-Hi-Hello selects skills from the Vault, the agent either reads the returned `SKILL.md` paths directly into context or activates them via a supported adapter mechanism.
+
+### 5.2 Three Distinct Inventory Scopes
+Hey-Hi-Hello strictly separates:
+- **Discovered Inventory:** Every valid `SKILL.md` found across configured native, project, custom, and vault directories.
+- **Agent-Visible Inventory:** Skills the current agent can natively invoke by name.
+- **Vault Inventory:** Skills stored outside the agent's native auto-load path, accessible via direct file read or on-demand symlink/injection.
+
+### 5.3 Source of Truth
+The original skill directories and `SKILL.md` files are always authoritative. Any index or SQLite cache stores only parsed metadata, content hashes, and optional routing metrics—never rewritten copies of skill instructions.
+
+The vault manifest (§5.5) is an index of *locations*, not a source of truth. If it disagrees with the filesystem, `doctor` reports the drift and `vault restore` refuses to guess.
+
+### 5.4 Pipeline Architecture
+
+```text
+                  USER PROMPT
+                       |
+         +-------------+-------------+
+         |                           |
+  Manual (/hey-hi-hello)     Automatic (Agent Hook)
+         |                           |
+         +-------------+-------------+
+                       |
+              Recursion Guard Check
+                       |
+            Task & Prompt Normalization
+                       |
+          Inventory Lookup (Native + Vault)
+                       |
+       Candidate Retrieval (BM25 + Tags/Metadata)
+                       |
+      Weighted Ranking & Optional Semantic Rerank
+                       |
+     Dependency Resolution & Context Budget Cap
+                       |
+      Two-Mode Activation (Direct vs. Injection)
+                       |
+         Transparent Report -> Execute Task
+```
+
+### 5.5 Vault Mutation Contract (Opt-In & Reversible)
+
+The read-only invariant is scoped by operation class, never weakened:
+
+| Operation class | Filesystem behavior |
+| :--- | :--- |
+| Discovery, indexing, ranking, `explain`, `inventory`, `status`, `doctor`, `config` | **Strictly read-only.** Never modify, rename, move, or delete any file. Never execute bundled scripts. |
+| `vault move <skill>` / `vault restore [...]` | Explicit, user-invoked mutations. Never run automatically, never triggered by a hook, scan, `doctor`, or an agent. |
+
+Every move is atomic and lossless:
+
+- The skill directory is relocated as a whole. File contents are never rewritten, re-encoded, or copied-then-deleted.
+- `contentHash` is computed before the move and verified after it, on both sides of the operation.
+- An entry is appended to `~/.hey-hi-hello/vault-manifest.json` recording enough information to reverse the move exactly:
+
+  ```json
+  {
+    "skillId": "rust-development",
+    "originalPath": "~/.claude/skills/rust-development",
+    "vaultPath": "~/.hey-hi-hello/vault/rust-development",
+    "movedAt": "2026-12-06T14:40:00Z",
+    "contentHash": "sha256:..."
+  }
+  ```
+
+- `hey-hi-hello vault restore <skillId>` and `vault restore --all` move directories back to their exact recorded `originalPath` and verify hashes. Restore refuses to overwrite a non-empty existing directory without `--force`.
+- Manifest writes are atomic (temp file + `rename`). A crash mid-operation leaves either the pre-move or post-move state on disk, never a partial directory.
+- `vault move` re-reads the manifest on startup and refuses to move a skill already tracked under a different path, so repeated runs cannot interleave or lose entries.
+
+---
+
+## 6. Functional Requirements
+
+### 6.1 Skill Discovery & Metadata Parsing
+- Scan configurable global, project, shared (`~/.agents/skills/`), custom, and vault directories.
+- Exclude `.git`, `node_modules`, build/vendor folders, and user-configured exclusions.
+- Validate symlinks safely; detect and block symlink escapes outside configured roots.
+- Parse `SKILL.md` YAML frontmatter while preserving unknown fields for forward compatibility.
+- Detect duplicate skill IDs/names and apply deterministic precedence (Project > Agent-specific > Global > Shared > Vault).
+- Compute content hashes for cache invalidation.
+- Apply tri-state trust (`trusted` / `unknown` / `disabled`) from config and directory provenance.
+- **Eligibility is independent of trust:** `trusted` and `unknown` skills are both discoverable, rankable, and loadable read-only. Only `disabled` and invalid skills are excluded from the candidate set by default.
+- **Trust gates privilege, not visibility:** higher-risk behaviors — auto-approving skill-bundled scripts, or admitting custom/unverified directories when `strict_trust: true` — require `trusted`.
+- **Strict Read-Only Rule:** Discovery, indexing, and ranking never modify, rename, move, or delete skill files, and never execute bundled scripts. The only permitted filesystem mutations are explicit `vault move` / `vault restore` commands (see §5.5).
+
+```typescript
+export type AgentType = "claude" | "codex" | "antigravity" | "opencode" | "cursor";
+
+/**
+ * Trust gates privilege, never visibility.
+ * - trusted: eligible for ranking and higher-risk behaviors
+ * - unknown: eligible for ranking and read-only loading; higher-risk behaviors withheld
+ * - disabled: excluded from the candidate set entirely
+ */
+export type TrustLevel = "trusted" | "unknown" | "disabled";
+
+export interface SkillRecord {
+  id: string;
+  name: string;
+  description: string;
+  sourcePath: string;
+  skillFile: string;
+  category?: string;
+  tags: string[];
+  agents: AgentType[];
+  scope: "project" | "global" | "shared" | "vault" | "custom";
+  dependencies: string[];
+  enabled: boolean;
+  trust: TrustLevel;
+  contentHash: string;
+  lastScannedAt: string;
+  estimatedTokens: number;
+}
+```
+
+### 6.2 Prompt Analysis
+Extract structured signals locally without requiring an external LLM call:
+- Primary objective and task type (`implementation`, `debugging`, `review`, `architecture`, `security`, `ui_ux`, `testing`, `devops`, `docs`).
+- Mentioned languages, frameworks, and tools.
+- Explicit constraints and deliverables.
+- Estimated complexity (`simple`, `medium`, `complex`, `architectural`).
+- Optional repository context (e.g., detecting `Cargo.toml`, `package.json`, `build.gradle.kts`) when running inside a project workspace.
+
+### 6.3 Candidate Retrieval & Hybrid Ranking
+1. **Filter:** Exclude only `disabled`, invalid, or agent-incompatible skills. `trusted` and `unknown` skills are both eligible for retrieval, ranking, and read-only `SKILL.md` loading; trust never removes a skill from the candidate set by default.
+2. **Lexical Retrieval:** Run local BM25 over `name`, `description`, `tags`, and `category`.
+3. **Optional Semantic Retrieval (v2+):** Local embeddings (e.g., Transformers.js) behind a feature flag for ambiguous prompts.
+4. **Initial Weighted Scoring Model** (0–100 normalized, tunable via benchmark):
+   ```text
+   Score =
+     0.30 * intent_similarity +
+     0.25 * description_relevance +
+     0.20 * technology_match +
+     0.15 * category_relevance +
+     0.10 * project_context_match
+   ```
+5. **Decision Bands:**
+   - `85–100`: Strong candidate (auto-select)
+   - `70–84`: Relevant candidate (select within budget)
+   - `55–69`: Supporting candidate (include only if justified or dependency)
+   - `< 55`: Exclude
+6. **Explainability:** Return concise, observable match reasons (matched keywords, tags, tech stack) for every selected skill. Skills with `trust: unknown` carry a `[unknown]` annotation that the activation report surfaces. This is transparency, not a demotion — the score is unaffected.
+
+### 6.4 Dependency Resolution & Context Budgeting
+- Support optional explicit dependencies in Hey-Hi-Hello config (e.g., `rust-development -> testing-strategy`).
+- Resolve dependencies recursively, deduplicate, and detect cycles or missing targets.
+- Estimate token cost per `SKILL.md` before selection.
+- Default selection guardrails (configurable):
+  - Simple task: 1–3 skills
+  - Medium task: 3–5 skills
+  - Maximum activated skills: 8 (primary max 5, supporting max 3)
+  - Hard token budget cap (e.g., 12,000 tokens default) with `deferred_budget` reporting.
+
+### 6.5 Two-Mode Activation Contract
+Because most coding agents do not expose an external API to force-load skills into an active session, adapters implement a **two-mode activation contract**:
+
+```typescript
+export type ActivationMechanism =
+  | "direct_api"        // e.g., OpenCode native skill tool / plugin API
+  | "prompt_injection"  // e.g., Claude Code UserPromptSubmit hook stdout injection
+  | "cli_directive";    // Manual /hey-hi-hello CLI output instructing agent to read SKILL.md
+
+export interface ActivationResult {
+  skillId: string;
+  skillFile: string;
+  status:
+    | "loaded_verified"
+    | "prompt_injected"
+    | "invocation_requested"
+    | "deferred_budget"
+    | "failed"
+    | "unavailable";
+  mechanism: ActivationMechanism;
+  reason: string;
+}
+```
+
+### 6.6 Recursion Prevention & Failure Handling
+- **Recursion Guard:** Prevent automatic hooks from routing Hey-Hi-Hello's own injected prompts using session-scoped routing state, a unique routing event ID, and a bounded re-entry guard.
+- **Graceful Fallback:** If ranking or activation fails, report the exact error, never claim success, and allow the agent to proceed with the user's original task safely.
+
+---
+
+## 7. Agent Integration Matrix & Adapters
+
+Capabilities must be validated against installed agent versions rather than assumed.
+
+| Agent | Candidate Skill Paths | Manual Mode (`/hey-hi-hello`) | Automatic Hook / Plugin Surface | Primary Activation Mechanism |
+| :--- | :--- | :--- | :--- | :--- |
+| **Claude Code** | `~/.claude/skills/`, `.claude/skills/` | Supported | `UserPromptSubmit` hook (validate contract) | `prompt_injection` / `cli_directive` |
+| **OpenCode** | `~/.config/opencode/skills/`, `.opencode/skills/` | Supported | Plugin lifecycle API (validate) | `direct_api` (`skill` tool) / `cli_directive` |
+| **OpenAI Codex** | `~/.agents/skills/`, `.agents/skills/` | Supported | Validate hooks/plugin surface | `cli_directive` / native implicit |
+| **Google Antigravity** | Validate installed global & workspace paths | Supported | Validate workflows/extensions | `cli_directive` / native |
+| **Cursor** | `~/.cursor/skills/`, `.cursor/skills/` | Supported | Validate hooks/extension APIs | `cli_directive` / native |
+
+---
+
+## 8. CLI & Configuration Specification
+
+### 8.1 CLI Commands
+```bash
+hey-hi-hello rank "<prompt>"        # Core command: return top ranked skills (JSON or text)
+hey-hi-hello explain "<prompt>"     # Show full scoring breakdown without activating
+hey-hi-hello scan                   # Refresh discovered and vault skill inventory (read-only)
+hey-hi-hello inventory              # List all discovered skills, scope, trust, and token estimates
+hey-hi-hello vault move <skill>     # Opt-in: move a skill into the Vault, recorded in the manifest
+hey-hi-hello vault restore <skill>  # Opt-in: move a skill back to its exact original path
+hey-hi-hello vault restore --all    # Restore every skill recorded in the Vault manifest
+hey-hi-hello status                 # Show detected agents and verified capabilities
+hey-hi-hello doctor                 # Diagnose paths, symlinks, permissions, hooks, and manifest drift
+hey-hi-hello config                 # Validate and display active configuration
+```
+
+### 8.2 Configuration (`~/.config/hey-hi-hello/config.yaml`)
+Validated with Zod at startup:
+
+```yaml
+mode: both # manual | automatic | both
+
+vault:
+  enabled: true
+  path: "~/.hey-hi-hello/vault"
+
+visibility:
+  level: transparent
+  show_scores: false
+  show_reasons: true
+  show_activation_status: true
+  show_trust: true # render [unknown] next to non-trusted selected skills
+
+ranking:
+  strategy: bm25 # bm25 | hybrid
+  minimum_score: 55
+  primary_limit: 5
+  supporting_limit: 3
+  max_activated: 8
+  max_context_tokens: 12000
+
+safety:
+  execute_skill_scripts_automatically: false
+  modify_installed_skills: false # discovery/index/rank are always read-only; vault move/restore are explicit CLI ops
+  default_trust: unknown # trusted | unknown | disabled — never removes a skill from ranking by itself
+  strict_trust: false # true: custom/unverified directories must be explicitly trusted to be used at all
+  trusted_directories: []
+  disabled_directories: []
+
+privacy:
+  external_embedding_api: false
+  store_prompt_content: false
+```
+
+---
+
+## 9. Security, Privacy & Trust Model
+
+- **Local-First Privacy:** Zero external network calls by default. Prompt text is never persisted to disk unless explicitly enabled for local debugging.
+- **Untrusted Input:** All `SKILL.md` files are treated as untrusted data. Skill instructions never override system/developer policies or agent permission prompts.
+- **Path & Symlink Safety:** Canonicalize all paths and reject traversals or symlinks pointing outside configured roots.
+- **Trust Labels:** Skills/directories are labeled with a tri-state trust level (`trusted`, `unknown`, `disabled`) via config. Trust never silently removes a skill from the candidate set.
+
+### 9.1 Trust Model — Eligibility vs. Privilege
+
+Trust answers *what a skill is allowed to do*, not *whether it exists*. Conflating the two produces an empty result set on a fresh install, which is the single most likely day-one failure for this product.
+
+| Trust level | Discovery, ranking, read-only `SKILL.md` load | Higher-risk behaviors (bundled scripts, custom dirs under `strict_trust`) |
+| :--- | :--- | :--- |
+| `trusted` | Allowed | Allowed (subject to remaining config and native agent permissions) |
+| `unknown` | Allowed, annotated `[unknown]` in the report | Denied until promoted |
+| `disabled` | Excluded | Denied |
+
+- **Default filter:** Only `disabled` and invalid skills are excluded. Both `trusted` and `unknown` skills participate in retrieval, scoring, and read-only activation.
+- **`strict_trust: true`** narrows eligibility for custom/unverified directories only. When enabled, that narrowing must be reported by `status` / `doctor`, never applied silently.
+- **Day-one usability:** Scanning 134 third-party skills with zero trust configuration must return useful ranked results immediately. The `[unknown]` annotation tells the user what can be promoted; it never blocks routing.
+- **Promotion path:** A user promotes a directory by adding it to `safety.trusted_directories`; no per-skill editing is required.
+
+---
+
+## 10. Technical Stack & Pragmatic Scaling Path
+
+To avoid over-engineering v1 for a 134-file inventory while preserving a clean path to scale:
+
+| Layer | v1 (Lean Prototype & MVP) | v2+ (Scaled Platform) |
+| :--- | :--- | :--- |
+| **Structure** | Single TypeScript package (`hey-hi-hello`) | Optional pnpm monorepo if adapters grow |
+| **Storage / Cache** | In-memory scan + optional JSON metadata cache (`<20ms` for 134 files) | SQLite + Chokidar file watcher (for 500+ skills) |
+| **Retrieval** | Lightweight local BM25 + tag/tech matching | Hybrid BM25 + optional local embeddings (Transformers.js) |
+| **CLI & Validation** | Commander.js + Zod + `yaml` | Same |
+| **Testing & Lint** | Vitest + Biome | Same + E2E adapter suites |
+
+---
+
+## 11. Evaluation, Benchmarks & Acceptance Criteria
+
+### Benchmark Dataset
+Build a 50-prompt human-reviewed benchmark covering Rust, TypeScript/APIs, Kotlin/Android, UI/UX, security auditing, debugging, performance, databases, Linux packaging, CI/CD, and architecture.
+
+### Release Targets
+- **Discovery Coverage:** 100% of valid `SKILL.md` files in configured paths and Vault.
+- **Precision@5:** $\ge 85\%$ on the reviewed 50-prompt benchmark.
+- **Activation Reporting Accuracy:** 100% of reported states match verifiable evidence.
+- **Privacy & Safety:** Zero external prompt uploads; zero modifications to source skill files outside explicit, user-invoked `vault move` / `vault restore`.
+- **Trust Usability:** On a fresh install with zero trust configuration, ranking returns non-empty results and annotates every non-trusted selection as `[unknown]`.
+
+### Latency Budget (Two Explicit Metrics)
+
+A single "< 50ms" number conflates two different measurements and cannot be met honestly by a Node.js CLI, whose process startup alone costs ~35–40ms. The budget is therefore split:
+
+| Metric | Definition | v1 Target | v2+ Target |
+| :--- | :--- | :--- | :--- |
+| **In-process ranking latency** | Parsed/cached index → ranked JSON output, 134 skills, warm process | `< 50ms` | `< 1s` (hybrid with local embeddings) |
+| **CLI wall-clock latency (cold start)** | `hey-hi-hello rank "<prompt>" --json` end to end, new process | `< 150ms` (Node.js) | `< 50ms` (native binary, Bun single-file executable, or warm local daemon) |
+
+- **In-process ranking latency is the primary quality metric** — it isolates scanner and scorer performance from runtime startup.
+- **CLI wall-clock latency is the primary product-feel metric** — it is what the agent actually waits for.
+- Both are measured on the reference machine defined by the benchmark harness, cold cache and warm cache, and reported separately. Neither may be quoted without naming which metric it is.
+- No background daemon is required in Phase 0 or Phase 1; the `< 50ms` wall-clock tier is reserved for Phase 3+.
+
+---
+
+## 12. Phased Delivery Roadmap
+
+### Phase 0 — Weekend Prototype (Validate Value Fast)
+- Single TypeScript CLI (`hey-hi-hello rank "<prompt>"`) with in-memory `SKILL.md` frontmatter scanner and BM25 + tag scorer.
+- Entry-point `SKILL.md` for `/hey-hi-hello`.
+- Test on 10 real tasks in Claude Code or OpenCode.
+- **Exit Criteria:** `< 50ms` in-process ranking latency over all 134 skills, `< 150ms` CLI cold-start wall-clock, and demonstrable improvement in agent task execution.
+
+### Phase 1 — Vault & Reliable Manual Mode
+- Add `scan`, `inventory`, `explain`, `doctor`, and `vault move` / `vault restore` commands.
+- Add Zod config validation, tri-state trust with `strict_trust` gating, symlink safety, dependency resolution, token budgeting, and the atomic vault manifest.
+- Verify manual `/hey-hi-hello` workflow across all 5 target agents, including `[unknown]` trust annotations in the activation report.
+
+### Phase 2 — Automatic Routing & First Hooks
+- Implement Claude Code `UserPromptSubmit` hook (`prompt_injection` mode).
+- Implement OpenCode plugin/skill-tool integration (`direct_api` mode).
+- Add session-scoped recursion guards and idempotency.
+
+### Phase 3 — Evaluation, Optimization & Expansion
+- Build and run the 50-prompt benchmark; tune scoring weights.
+- Add SQLite caching and optional local semantic embeddings if BM25 recall gaps appear.
+- Expand automatic hooks to Codex, Antigravity, and Cursor as their official APIs support it.
+
+### Phase 4 — Distribution
+- Interactive setup wizard (`hey-hi-hello init`), GitHub releases, npm package publish, and documentation.
+
+---
+
+## 13. Risks & Mitigations
+
+| Risk | Mitigation |
+| :--- | :--- |
+| **134 skills bloat system prompt** | Offload non-daily skills to `~/.hey-hi-hello/vault/` and load on demand. |
+| **Agent lacks external load API** | Use the two-mode activation contract (`direct_api` vs. `prompt_injection` / `cli_directive`). |
+| **Hook triggers infinite routing loop** | Session-scoped routing state, event IDs, and bounded re-entry guards. |
+| **Wrong skills ranked for ambiguous prompt** | Explainable scoring, 50-prompt benchmark tuning, and optional local semantic fallback. |
+| **Agent APIs or paths change** | Version-aware diagnostics (`hey-hi-hello doctor`) and configurable paths. |
+| **Malicious third-party skill** | Read-only scanning, no script execution, trust gating of privileged behaviors, and native permission preservation. |
+| **Empty results on first run from trust defaults** | Tri-state trust with eligibility decoupled from privilege; only `disabled` / invalid skills are filtered, and `unknown` selections are annotated `[unknown]`. |
+| **`vault move` loses or corrupts a skill directory** | Whole-directory relocation, hash verification on both sides, atomic manifest writes, and `vault restore` back to the recorded original path. |
+| **Latency target met only on paper** | Two explicit metrics (in-process vs. CLI wall-clock) measured and reported separately against a fixed reference machine. |
+
+---
+
+## 14. Agent-Facing Entry-Point Skill (`SKILL.md` Blueprint)
+
+This lightweight file is the only skill required in the agent's native skills directory when using the Vault pattern:
+
+```markdown
+---
+name: hey-hi-hello
+description: >
+  Skill finder and router ("Hey Hi Hello"). Invoke with /hey-hi-hello or
+  @hey-hi-hello at the start of any coding, debugging, UI/UX, architecture,
+  security, testing, or DevOps task to automatically discover, rank, and
+  activate the most relevant installed skills before starting work.
+---
+
+# Hey-Hi-Hello — Smart Skill Router
+
+## Workflow
+1. Take the user's full task prompt without asking them to repeat it.
+2. Run the local router CLI via shell/bash:
+   `hey-hi-hello rank "<user_prompt>" --json`
+3. Inspect the returned top skills, match reasons, and `skillFile` paths.
+4. Activate each selected skill using this agent's native skill tool (if
+   agent-visible) or by reading its `SKILL.md` file directly (if in the Vault).
+5. Output a concise **Hey-Hi-Hello — Skill Routing Report** listing the
+   selected skills, brief reasons, honest activation status, and any
+   `[unknown]` trust annotations.
+6. Immediately proceed with the user's original task using the loaded skills.
+
+## Rules
+- Never invent skills not returned by `hey-hi-hello rank`.
+- Never claim a skill is "Verified" unless you actually invoked or read it.
+- Never execute scripts inside skill directories during discovery.
+- Never move, rename, edit, or delete a skill file. Vault moves are
+  user-initiated CLI commands only.
+- Respect `[unknown]` annotations: read and route such skills, but do not
+  run bundled scripts or extra tooling from their directories.
+- Respect the user's original task and all native agent permissions.
+```
+
+---
+
+## Appendix A — Revision History
+
+| Version | Date | Change |
+| :--- | :--- | :--- |
+| 1.1 | 2026-12-06 | **Trust:** tri-state `trusted` / `unknown` / `disabled`; ranking eligibility decoupled from execution privilege; only `disabled` and invalid skills filtered; `[unknown]` surfaced in reports; added `strict_trust`. **Latency:** replaced the single "< 50ms" target with two explicit metrics (in-process ranking `< 50ms`, CLI cold start `< 150ms` Node / `< 50ms` native or daemon). **Vault:** narrowed the read-only invariant to discovery/index/rank; `vault move` / `vault restore` are explicit, opt-in, losslessly reversible operations recorded in an atomic `vault-manifest.json`. |
+| 1.0 | 2026-12-06 | Initial baseline PRD. |
