@@ -264,6 +264,9 @@ program
   .option("--cwd <dir>", "Project directory to scan", process.cwd())
   .option("--custom <paths...>", "Additional global skill directories")
   .option("--config <file>", "Config file (defaults to the platform config path)")
+  // A `--no-` flag defaults to true in commander; passing no default keeps it
+  // that way. Supplying `false` inverts it and would disable the cache always.
+  .option("--no-cache", "Ignore and rebuild the local index cache")
   .option("--json", "Output machine-readable JSON", false)
   .option("--pretty", "Pretty-print JSON output", false)
   .action(
@@ -271,6 +274,7 @@ program
       cwd: string;
       custom?: string[];
       config?: string;
+      cache: boolean;
       json: boolean;
       pretty: boolean;
     }) => {
@@ -279,6 +283,7 @@ program
         cwd: resolveCwd(opts.cwd),
         ...(opts.custom ? { customPaths: opts.custom } : {}),
         config: loaded.config,
+        useCache: opts.cache,
       });
 
       if (opts.json) {
@@ -298,6 +303,8 @@ program
   .option("--cwd <dir>", "Project directory to scan", process.cwd())
   .option("--custom <paths...>", "Additional global skill directories")
   .option("--config <file>", "Config file (defaults to the platform config path)")
+  // Same `--no-` default rule as the scan command.
+  .option("--no-cache", "Ignore and rebuild the local index cache")
   .option("--strict-trust", "Only rank skills from trusted directories", false)
   .option("--json", "Output machine-readable JSON", false)
   .option("--pretty", "Pretty-print JSON output", false)
@@ -310,6 +317,7 @@ program
         cwd: string;
         custom?: string[];
         config?: string;
+        cache: boolean;
         strictTrust: boolean;
         json: boolean;
         pretty: boolean;
@@ -337,6 +345,7 @@ program
         cwd,
         ...(opts.custom ? { customPaths: opts.custom } : {}),
         config: loaded.config,
+        useCache: opts.cache,
       });
 
       const ranked = rankSkills(prompt, scan.skills, {

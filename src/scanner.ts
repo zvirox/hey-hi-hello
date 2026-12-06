@@ -3,14 +3,31 @@ import os from "node:os";
 import path from "node:path";
 import { performance } from "node:perf_hooks";
 import { type AppConfig, DEFAULT_CONFIG, createTrustResolver } from "./config.js";
+import {
+  type CachedDirectory,
+  type CachedEntry,
+  type CachedRoot,
+  INDEX_FILE_NAME,
+  INDEX_VERSION,
+  canReuseRoot,
+  computeScanSignature,
+  directoryStamp,
+  findCachedEntry,
+  findCachedRoot,
+  loadIndex,
+  resolveStateDir,
+  saveIndex,
+} from "./index.js";
 import { MAX_SKILL_BYTES, parseSkillContent } from "./parser.js";
 import {
+  type AgentType,
   type DiscoveryRoot,
   SCOPE_PRECEDENCE,
   type ScanCollision,
   type ScanIssue,
   type ScanResult,
   type SkillRecord,
+  type SkillScope,
   type TrustState,
 } from "./types.js";
 
@@ -189,6 +206,7 @@ function collectSkillFiles(
   visitedDirs: Set<string>,
   viaSymlink: boolean,
   root: DiscoveryRoot,
+  dirs: CachedDirectory[],
 ): void {
   if (depth > MAX_SCAN_DEPTH) return;
 
@@ -201,6 +219,9 @@ function collectSkillFiles(
   }
   if (visitedDirs.has(realDir)) return;
   visitedDirs.add(realDir);
+
+  const stamp = directoryStamp(realDir);
+  if (stamp) dirs.push(stamp);
 
   let entries: fs.Dirent[];
   try {
@@ -259,6 +280,7 @@ function collectSkillFiles(
           visitedDirs,
           true,
           root,
+          dirs,
         );
       } else if (targetStat.isFile() && entry.name.toLowerCase() === "skill.md") {
         results.push({ filePath: realTarget, root, viaSymlink: true });
@@ -276,6 +298,7 @@ function collectSkillFiles(
         visitedDirs,
         viaSymlink,
         root,
+        dirs,
       );
     } else if (entry.isFile() && entry.name.toLowerCase() === "skill.md") {
       results.push({ filePath: fullPath, root, viaSymlink });
@@ -288,6 +311,8 @@ function parseSkillFile(
   allowedRoots: string[],
   issues: ScanIssue[],
   resolveTrust: (target: { sourcePath?: string; skillFile?: string }) => TrustState,
+  cached: CachedEntry | undefined,
+  freshEntries: Map<string, CachedEntry>,
 ): SkillRecord | null {
   const filePath = hit.filePath;
 
@@ -338,6 +363,36 @@ function parseSkillFile(
     return null;
   }
 
+  // A cached entry is usable only when mtime and size still match. The content
+  // hash is recomputed on a miss, so a same-size edit still invalidates.
+  const sourcePath = cached?.sourcePath ?? path.dirname(realFilePath);
+  const trust = resolveTrust({ sourcePath, skillFile: realFilePath });
+
+  if (
+    cached !== undefined &&
+    cached.mtimeMs === stat.mtimeMs &&
+    cached.size === stat.size &&
+    cached.sourcePath === sourcePath
+  ) {
+    const record: SkillRecord = {
+      id: cached.id,
+      name: cached.name,
+      description: cached.description,
+      tags: cached.tags,
+      sourcePath,
+      skillFile: realFilePath,
+      scope: hit.root.scope,
+      trust,
+      contentHash: cached.contentHash,
+      estimatedTokens: cached.estimatedTokens,
+      extraFrontmatter: cached.extraFrontmatter,
+      ...(cached.category !== undefined ? { category: cached.category } : {}),
+      ...(hit.root.agent !== undefined ? { agent: hit.root.agent } : {}),
+    };
+    freshEntries.set(realFilePath, cached);
+    return record;
+  }
+
   let content: string;
   try {
     content = fs.readFileSync(realFilePath, "utf8");
@@ -355,8 +410,23 @@ function parseSkillFile(
     return null;
   }
 
+  freshEntries.set(realFilePath, {
+    file: realFilePath,
+    sourcePath,
+    rootPath: hit.root.path,
+    mtimeMs: stat.mtimeMs,
+    size: stat.size,
+    contentHash: parsed.value.contentHash,
+    id: parsed.value.id,
+    name: parsed.value.name,
+    description: parsed.value.description,
+    ...(parsed.value.category !== undefined ? { category: parsed.value.category } : {}),
+    tags: parsed.value.tags,
+    estimatedTokens: parsed.value.estimatedTokens,
+    extraFrontmatter: parsed.value.extraFrontmatter,
+  });
+
   const { value } = parsed;
-  const sourcePath = path.dirname(realFilePath);
   const record: SkillRecord = {
     id: value.id,
     name: value.name,
@@ -365,7 +435,7 @@ function parseSkillFile(
     sourcePath,
     skillFile: realFilePath,
     scope: hit.root.scope,
-    trust: resolveTrust({ sourcePath, skillFile: realFilePath }),
+    trust,
     contentHash: value.contentHash,
     estimatedTokens: value.estimatedTokens,
     extraFrontmatter: value.extraFrontmatter,
@@ -398,6 +468,10 @@ export function scanSkills(
     homeDir?: string;
     /** Loaded config; defaults to `DEFAULT_CONFIG` (everything `unknown`). */
     config?: AppConfig;
+    /** Set false to force a full re-read (also `--no-cache` on the CLI). */
+    useCache?: boolean;
+    /** Override the cache location; defaults to `<homeDir>/.hey-hi-hello/index.json`. */
+    indexPath?: string;
   } = {},
 ): ScanResult {
   const start = performance.now();
@@ -418,10 +492,43 @@ export function scanSkills(
   const resolvedRoots = resolveRoots(roots);
   const allowedRoots = resolvedRoots.map((entry) => entry.realPath);
 
+  const homeDir = options.homeDir ?? os.homedir();
+  const useCache = options.useCache ?? true;
+  const indexPath = options.indexPath ?? path.join(resolveStateDir(homeDir), INDEX_FILE_NAME);
+  const scanSignature = computeScanSignature(resolvedRoots.map((entry) => entry.root));
+  const existing = useCache ? loadIndex(indexPath) : null;
+  const reusable = existing !== null && existing.scanSignature === scanSignature ? existing : null;
+
   const byPhysicalFile = new Map<string, SkillHit>();
+  const cachedRoots: CachedRoot[] = [];
+  const freshEntries = new Map<string, CachedEntry>();
 
   for (const entry of resolvedRoots) {
+    const cachedRoot = reusable ? findCachedRoot(reusable, entry.realPath) : undefined;
+    // Discovery is reused only when every recorded directory still has the same
+    // mtime and size. Any change to the subtree invalidates the whole root.
+    if (cachedRoot !== undefined && canReuseRoot(cachedRoot)) {
+      // Reconstruct each hit exactly as it was recorded: the same root object, and
+      // the same viaSymlink flag the walk observed. Overwriting blindly would
+      // let a later root steal a file the earlier one won on precedence.
+      for (const cachedHit of cachedRoot.hits) {
+        if (!isPathInsideAnyRoot(allowedRoots, cachedHit.filePath)) continue;
+        const hit: SkillHit = {
+          filePath: cachedHit.filePath,
+          root: entry.root,
+          viaSymlink: cachedHit.viaSymlink,
+        };
+        const existingHit = byPhysicalFile.get(hit.filePath);
+        if (!existingHit || preferHit(hit, existingHit)) {
+          byPhysicalFile.set(hit.filePath, hit);
+        }
+      }
+      cachedRoots.push(cachedRoot);
+      continue;
+    }
+
     const hits: SkillHit[] = [];
+    const dirs: CachedDirectory[] = [];
     collectSkillFiles(
       allowedRoots,
       entry.realPath,
@@ -431,22 +538,38 @@ export function scanSkills(
       new Set<string>(),
       entry.isSymlink,
       entry.root,
+      dirs,
     );
 
+    // collectSkillFiles already returns canonical paths, so the dedupe key
+    // needs no second realpath pass.
     for (const hit of hits) {
-      let canonical: string;
-      try {
-        canonical = fs.realpathSync(hit.filePath);
-      } catch {
-        canonical = hit.filePath;
-      }
-
-      const normalizedHit: SkillHit = { ...hit, filePath: canonical };
-      const existing = byPhysicalFile.get(canonical);
-      if (!existing || preferHit(normalizedHit, existing)) {
-        byPhysicalFile.set(canonical, normalizedHit);
+      const existingHit = byPhysicalFile.get(hit.filePath);
+      if (!existingHit || preferHit(hit, existingHit)) {
+        byPhysicalFile.set(hit.filePath, hit);
       }
     }
+
+    // Record the hits this root actually produced, in discovery order, so a
+    // warm run can rebuild the identical hit set without walking the tree.
+    const uniqueHits: SkillHit[] = [];
+    const seenHits = new Set<string>();
+    for (const hit of hits) {
+      if (seenHits.has(hit.filePath)) continue;
+      seenHits.add(hit.filePath);
+      uniqueHits.push(hit);
+    }
+    cachedRoots.push({
+      rootPath: entry.realPath,
+      scope: entry.root.scope,
+      ...(entry.root.agent !== undefined ? { agent: entry.root.agent } : {}),
+      dirs,
+      hits: uniqueHits.map((hit) => ({
+        filePath: hit.filePath,
+        viaSymlink: hit.viaSymlink,
+        rootPath: entry.realPath,
+      })),
+    });
   }
 
   const chosenHits = Array.from(byPhysicalFile.values()).sort(
@@ -457,12 +580,17 @@ export function scanSkills(
 
   const byId = new Map<string, SkillRecord>();
   const collisions: ScanCollision[] = [];
-  const resolveTrust = createTrustResolver(config, {
-    homeDir: options.homeDir ?? os.homedir(),
-  });
+  const resolveTrust = createTrustResolver(config, { homeDir });
 
   for (const hit of chosenHits) {
-    const record = parseSkillFile(hit, allowedRoots, issues, resolveTrust);
+    const record = parseSkillFile(
+      hit,
+      allowedRoots,
+      issues,
+      resolveTrust,
+      reusable ? findCachedEntry(reusable, hit.filePath) : undefined,
+      freshEntries,
+    );
     if (!record) continue;
 
     const existing = byId.get(record.id);
@@ -488,6 +616,21 @@ export function scanSkills(
         droppedPath: record.skillFile,
         droppedScope: record.scope,
       });
+    }
+  }
+
+  if (useCache) {
+    try {
+      saveIndex(indexPath, {
+        version: INDEX_VERSION,
+        updatedAt: new Date().toISOString(),
+        scanSignature,
+        roots: cachedRoots,
+        entries: Array.from(freshEntries.values()),
+      });
+    } catch {
+      // A cache that cannot be written is a performance problem, never a
+      // correctness one: the next run rebuilds it.
     }
   }
 
