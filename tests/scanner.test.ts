@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { type AppConfig, DEFAULT_CONFIG } from "../src/config.js";
 import { scanSkills } from "../src/scanner.js";
 import { cleanup, makeTempDir, writeSkill } from "./helpers.js";
 
@@ -145,5 +146,98 @@ describe("scanSkills discovery", () => {
 
     expect(result.skills).toHaveLength(0);
     expect(result.issues.some((issue) => issue.reason.includes("exceeds"))).toBe(true);
+  });
+
+  it("resolves trust from directory provenance", () => {
+    writeSkill(home, ".agents/skills/trusted-a", "name: trusted-a\ndescription: trusted");
+    writeSkill(home, ".agents/skills/blocked-a", "name: blocked-a\ndescription: blocked");
+    const skillsRoot = path.join(home, ".agents/skills");
+
+    const config: AppConfig = {
+      ...DEFAULT_CONFIG,
+      safety: {
+        ...DEFAULT_CONFIG.safety,
+        trusted_directories: [skillsRoot],
+        disabled_directories: [path.join(skillsRoot, "blocked-a")],
+      },
+    };
+
+    const result = scanSkills({ cwd: project, homeDir: home, config });
+    const byId = new Map(result.skills.map((skill) => [skill.id, skill]));
+
+    expect(result.issues).toEqual([]);
+    expect(byId.get("trusted-a")?.trust).toBe("trusted");
+    expect(byId.get("blocked-a")?.trust).toBe("disabled");
+  });
+
+  it("expands ~ in configured trust directories", () => {
+    writeSkill(home, ".agents/skills/tilde-a", "name: tilde-a\ndescription: tilde");
+
+    const config: AppConfig = {
+      ...DEFAULT_CONFIG,
+      safety: {
+        ...DEFAULT_CONFIG.safety,
+        trusted_directories: ["~/.agents/skills"],
+      },
+    };
+
+    const result = scanSkills({ cwd: project, homeDir: home, config });
+
+    expect(result.skills[0]?.trust).toBe("trusted");
+  });
+
+  it("defaults every skill to unknown without config", () => {
+    writeSkill(home, ".agents/skills/plain-a", "name: plain-a\ndescription: plain");
+
+    const result = scanSkills({ cwd: project, homeDir: home });
+
+    expect(result.skills[0]?.trust).toBe("unknown");
+  });
+
+  it("uses trust only to break ties inside the same scope", () => {
+    // Scope precedence is total and comes first (project > agent > global >
+    // shared > vault); trust only decides between same-scope duplicates.
+    writeSkill(home, ".agents/skills/alpha", "name: dup\ndescription: from alpha");
+    writeSkill(home, ".agents/skills/beta", "name: dup\ndescription: from beta");
+    fs.mkdirSync(path.join(project, ".claude/skills/gamma"), { recursive: true });
+    fs.writeFileSync(
+      path.join(project, ".claude/skills/gamma/SKILL.md"),
+      "---\nname: dup\ndescription: from gamma\n---\n",
+    );
+
+    const config: AppConfig = {
+      ...DEFAULT_CONFIG,
+      safety: {
+        ...DEFAULT_CONFIG.safety,
+        trusted_directories: [path.join(home, ".agents/skills/beta")],
+      },
+    };
+
+    const result = scanSkills({ cwd: project, homeDir: home, config });
+
+    expect(result.skills).toHaveLength(1);
+    expect(result.skills[0]?.scope).toBe("project");
+    expect(result.skills[0]?.description).toBe("from gamma");
+    expect(result.collisions).toHaveLength(2);
+  });
+
+  it("keeps the trusted copy when duplicates share a scope", () => {
+    writeSkill(home, ".agents/skills/alpha", "name: dup\ndescription: from alpha");
+    writeSkill(home, ".agents/skills/beta", "name: dup\ndescription: from beta");
+
+    const config: AppConfig = {
+      ...DEFAULT_CONFIG,
+      safety: {
+        ...DEFAULT_CONFIG.safety,
+        trusted_directories: [path.join(home, ".agents/skills/beta")],
+      },
+    };
+
+    const result = scanSkills({ cwd: project, homeDir: home, config });
+
+    expect(result.skills).toHaveLength(1);
+    expect(result.skills[0]?.trust).toBe("trusted");
+    expect(result.skills[0]?.description).toBe("from beta");
+    expect(result.collisions).toHaveLength(1);
   });
 });

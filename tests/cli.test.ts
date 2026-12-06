@@ -22,7 +22,10 @@ afterEach(() => {
   cleanup(root);
 });
 
-function run(args: string[], options: { cwd?: string; home?: string } = {}) {
+function run(
+  args: string[],
+  options: { cwd?: string; home?: string; env?: Record<string, string> } = {},
+) {
   const result = spawnSync(process.execPath, [CLI, ...args], {
     encoding: "utf8",
     cwd: options.cwd ?? project,
@@ -32,6 +35,7 @@ function run(args: string[], options: { cwd?: string; home?: string } = {}) {
       CI: "",
       NO_COLOR: "1",
       VITEST: "",
+      ...options.env,
     },
     timeout: 30_000,
   });
@@ -147,6 +151,142 @@ describe("rank command", () => {
     const result = run(["rank", "--json"]);
     expect(result.status).toBe(2);
     expect((parseJson(result) as { error: { code: string } }).error.code).toBe("USAGE");
+  });
+});
+
+describe("config", () => {
+  it("reports a CONFIG error for invalid YAML", () => {
+    fs.writeFileSync(path.join(root, "config.yaml"), "ranking: [unclosed\n");
+
+    const result = run(["scan", "--json", "--config", path.join(root, "config.yaml")]);
+    const output = parseJson(result) as { ok: boolean; error: { code: string; message: string } };
+
+    expect(result.status).toBe(2);
+    expect(output.ok).toBe(false);
+    expect(output.error.code).toBe("CONFIG");
+    expect(output.error.message).toContain("Invalid YAML");
+  });
+
+  it("reports a CONFIG error for a schema violation", () => {
+    fs.writeFileSync(path.join(root, "config.yaml"), "ranking:\n  minimum_score: 150\n");
+
+    const result = run(["scan", "--json", "--config", path.join(root, "config.yaml")]);
+    const output = parseJson(result) as { error: { code: string; message: string } };
+
+    expect(result.status).toBe(2);
+    expect(output.error.code).toBe("CONFIG");
+    expect(output.error.message).toContain("ranking.minimum_score");
+  });
+
+  it("resolves trust from the config file", () => {
+    writeSkill(home, ".agents/skills/trusted-a", "name: trusted-a\ndescription: trusted");
+    writeSkill(home, ".agents/skills/plain-a", "name: plain-a\ndescription: plain");
+    fs.writeFileSync(
+      path.join(root, "config.yaml"),
+      `safety:\n  trusted_directories:\n    - "${path.join(home, ".agents/skills/trusted-a")}"\n`,
+    );
+
+    const result = run(["scan", "--json", "--config", path.join(root, "config.yaml")]);
+    const output = parseJson(result) as {
+      skills: Array<{ id: string; trust: string }>;
+    };
+
+    expect(result.status).toBe(0);
+    const byId = new Map(output.skills.map((item) => [item.id, item.trust]));
+    expect(byId.get("trusted-a")).toBe("trusted");
+    expect(byId.get("plain-a")).toBe("unknown");
+  });
+
+  it("applies ranking.minimum_score from config", () => {
+    writeSkill(home, ".agents/skills/tool-a", "name: tool-a\ndescription: a handy tool");
+    fs.writeFileSync(path.join(root, "config.yaml"), "ranking:\n  minimum_score: 100\n");
+
+    const result = run([
+      "rank",
+      "tool",
+      "--json",
+      "--config",
+      path.join(root, "config.yaml"),
+      "--cwd",
+      project,
+    ]);
+    const output = parseJson(result) as { selected: unknown[] };
+
+    expect(result.status).toBe(0);
+    expect(output.selected).toHaveLength(0);
+  });
+
+  it("lets an explicit --min-score beat the config value", () => {
+    writeSkill(home, ".agents/skills/tool-a", "name: tool-a\ndescription: a handy tool");
+    fs.writeFileSync(path.join(root, "config.yaml"), "ranking:\n  minimum_score: 100\n");
+
+    const result = run([
+      "rank",
+      "tool",
+      "--json",
+      "--config",
+      path.join(root, "config.yaml"),
+      "--cwd",
+      project,
+      "--min-score",
+      "0",
+    ]);
+    const output = parseJson(result) as { selected: Array<{ skill: { id: string } }> };
+
+    expect(result.status).toBe(0);
+    expect(output.selected.map((item) => item.skill.id)).toEqual(["tool-a"]);
+  });
+
+  it("applies safety.strict_trust from config", () => {
+    writeSkill(home, ".agents/skills/tool-a", "name: tool-a\ndescription: a handy tool");
+    writeSkill(home, ".agents/skills/tool-b", "name: tool-b\ndescription: another tool");
+    fs.writeFileSync(
+      path.join(root, "config.yaml"),
+      [
+        "safety:",
+        "  strict_trust: true",
+        "  trusted_directories:",
+        `    - "${path.join(home, ".agents/skills/tool-a")}"`,
+        "",
+      ].join("\n"),
+    );
+
+    const result = run([
+      "rank",
+      "tool",
+      "--json",
+      "--config",
+      path.join(root, "config.yaml"),
+      "--cwd",
+      project,
+      "--min-score",
+      "0",
+    ]);
+    const output = parseJson(result) as {
+      eligibleCount: number;
+      selected: Array<{ skill: { id: string } }>;
+    };
+
+    expect(result.status).toBe(0);
+    expect(output.eligibleCount).toBe(1);
+    expect(output.selected.map((item) => item.skill.id)).toEqual(["tool-a"]);
+  });
+
+  it("honors HEY_HI_HELLO_CONFIG", () => {
+    writeSkill(home, ".agents/skills/env-a", "name: env-a\ndescription: from env config");
+    fs.writeFileSync(
+      path.join(root, "env-config.yaml"),
+      `safety:\n  trusted_directories:\n    - "${path.join(home, ".agents/skills/env-a")}"\n`,
+    );
+
+    const result = run(["scan", "--json"], {
+      home,
+      env: { HEY_HI_HELLO_CONFIG: path.join(root, "env-config.yaml") },
+    });
+    const output = parseJson(result) as { skills: Array<{ id: string; trust: string }> };
+
+    expect(result.status).toBe(0);
+    expect(output.skills.find((item) => item.id === "env-a")?.trust).toBe("trusted");
   });
 });
 

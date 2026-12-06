@@ -2,6 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { performance } from "node:perf_hooks";
+import { type AppConfig, DEFAULT_CONFIG, createTrustResolver } from "./config.js";
 import { MAX_SKILL_BYTES, parseSkillContent } from "./parser.js";
 import {
   type DiscoveryRoot,
@@ -286,6 +287,7 @@ function parseSkillFile(
   hit: SkillHit,
   allowedRoots: string[],
   issues: ScanIssue[],
+  resolveTrust: (target: { sourcePath?: string; skillFile?: string }) => TrustState,
 ): SkillRecord | null {
   const filePath = hit.filePath;
 
@@ -354,15 +356,16 @@ function parseSkillFile(
   }
 
   const { value } = parsed;
+  const sourcePath = path.dirname(realFilePath);
   const record: SkillRecord = {
     id: value.id,
     name: value.name,
     description: value.description,
     tags: value.tags,
-    sourcePath: path.dirname(realFilePath),
+    sourcePath,
     skillFile: realFilePath,
     scope: hit.root.scope,
-    trust: "unknown",
+    trust: resolveTrust({ sourcePath, skillFile: realFilePath }),
     contentHash: value.contentHash,
     estimatedTokens: value.estimatedTokens,
     extraFrontmatter: value.extraFrontmatter,
@@ -393,11 +396,14 @@ export function scanSkills(
     cwd?: string;
     customPaths?: string[];
     homeDir?: string;
+    /** Loaded config; defaults to `DEFAULT_CONFIG` (everything `unknown`). */
+    config?: AppConfig;
   } = {},
 ): ScanResult {
   const start = performance.now();
   const cwd = options.cwd ?? process.cwd();
   const roots = getDefaultDiscoveryRoots(cwd, options.customPaths ?? [], options.homeDir);
+  const config = options.config ?? DEFAULT_CONFIG;
   const issues: ScanIssue[] = [];
 
   for (const root of roots) {
@@ -451,9 +457,12 @@ export function scanSkills(
 
   const byId = new Map<string, SkillRecord>();
   const collisions: ScanCollision[] = [];
+  const resolveTrust = createTrustResolver(config, {
+    homeDir: options.homeDir ?? os.homedir(),
+  });
 
   for (const hit of chosenHits) {
-    const record = parseSkillFile(hit, allowedRoots, issues);
+    const record = parseSkillFile(hit, allowedRoots, issues, resolveTrust);
     if (!record) continue;
 
     const existing = byId.get(record.id);

@@ -6,9 +6,10 @@ selection — without network calls or file mutations.
 
 ## Status
 
-Phase 0 is implemented: read-only `scan`, `rank`, and a scriptable `init`. The
-Skill Vault, index cache, config/trust file, hooks, and the remaining operational
-commands are Phase 1 work. See [Project Plan](docs/PLAN.md) for the exact state.
+Phase 0 is implemented (read-only `scan`, `rank`, scriptable `init`). Phase 1 is
+partially delivered: config/trust loading and the `--config` flag are live;
+the Skill Vault, index cache, and the remaining operational commands are
+still Phase 1 work. See [Project Plan](docs/PLAN.md) for the exact state.
 
 ## Requirements
 
@@ -46,10 +47,36 @@ code 2 and changes nothing.
 
 | Command | Status | Purpose |
 | :--- | :--- | :--- |
-| `scan` | Implemented | Discover and validate installed skills (read-only). `--json`, `--pretty` |
-| `rank "<prompt>"` | Implemented | Rank skills with absolute 0–100 scores and decision bands. `--json`, `--pretty`, `--top`, `--min-score`, `--strict-trust` |
+| `scan` | Implemented | Discover and validate installed skills (read-only). `--json`, `--pretty`, `--config` |
+| `rank "<prompt>"` | Implemented | Rank skills with absolute 0–100 scores and decision bands. `--json`, `--pretty`, `--top`, `--min-score`, `--strict-trust`, `--config` |
 | `init` | Implemented | Install the entry-point skill; optional vault directory |
 | `explain`, `inventory`, `vault`, `status`, `doctor`, `config` | Phase 1 | Planned operational commands |
+
+### Configuration (Phase 1, partial)
+
+`scan` and `rank` read `~/.config/hey-hi-hello/config.yaml` (honoring
+`$XDG_CONFIG_HOME` on Linux, `~/Library/Application Support` on macOS, and
+`%APPDATA%` on Windows). `--config <file>` or `HEY_HI_HELLO_CONFIG` overrides
+the location. A missing file is not an error: defaults apply. An invalid file
+exits with code `2` and a structured `CONFIG` error.
+
+```yaml
+safety:
+  default_trust: unknown      # trusted | unknown | disabled
+  strict_trust: false         # keep only trusted skills when ranking
+  trusted_directories:        # nested skills inherit trust from the entry
+    - ~/.agents/skills
+  disabled_directories: []
+ranking:
+  minimum_score: 55           # overridden by an explicit --min-score
+  primary_limit: 5            # overridden by an explicit --top
+```
+
+Explicit CLI flags always beat config values; config values beat built-in
+defaults. Trust is a **directory provenance** decision: a listed directory
+covers itself and every skill nested below it, and `disabled_directories`
+wins over `trusted_directories`. Every skill defaults to `unknown`, which is
+transparent, not filtered.
 
 Examples:
 

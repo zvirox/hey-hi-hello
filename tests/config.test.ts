@@ -1,0 +1,248 @@
+import fs from "node:fs";
+import path from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import {
+  ConfigError,
+  ConfigSchema,
+  DEFAULT_CONFIG,
+  createTrustResolver,
+  loadConfig,
+  resolveConfigPath,
+  resolveTrust,
+} from "../src/config.js";
+import { cleanup, makeTempDir } from "./helpers.js";
+
+let root: string;
+let home: string;
+const originalEnv = { ...process.env };
+
+beforeEach(() => {
+  root = makeTempDir("hhh-config-");
+  home = path.join(root, "home");
+  fs.mkdirSync(home, { recursive: true });
+});
+
+afterEach(() => {
+  process.env = { ...originalEnv };
+  cleanup(root);
+});
+
+function writeConfig(contents: string, name = "config.yaml"): string {
+  const filePath = path.join(root, name);
+  fs.writeFileSync(filePath, contents);
+  return filePath;
+}
+
+describe("DEFAULT_CONFIG", () => {
+  it("matches the PRD defaults", () => {
+    expect(DEFAULT_CONFIG.mode).toBe("manual");
+    expect(DEFAULT_CONFIG.ranking.minimum_score).toBe(55);
+    expect(DEFAULT_CONFIG.ranking.primary_limit).toBe(5);
+    expect(DEFAULT_CONFIG.ranking.max_context_tokens).toBe(12_000);
+    expect(DEFAULT_CONFIG.safety.default_trust).toBe("unknown");
+    expect(DEFAULT_CONFIG.safety.strict_trust).toBe(false);
+    expect(DEFAULT_CONFIG.vault.enabled).toBe(false);
+    expect(DEFAULT_CONFIG.privacy.external_embedding_api).toBe(false);
+  });
+
+  it("accepts an empty document and fills every section", () => {
+    const parsed = ConfigSchema.parse({});
+    expect(parsed.safety.trusted_directories).toEqual([]);
+    expect(parsed.ranking.strategy).toBe("bm25");
+  });
+});
+
+describe("loadConfig", () => {
+  it("returns defaults when the file is absent", () => {
+    const loaded = loadConfig({ path: path.join(root, "missing.yaml"), homeDir: home });
+
+    expect(loaded.exists).toBe(false);
+    expect(loaded.config.ranking.minimum_score).toBe(55);
+  });
+
+  it("parses a valid file and applies defaults to missing sections", () => {
+    const filePath = writeConfig("ranking:\n  minimum_score: 70\n");
+    const loaded = loadConfig({ path: filePath, homeDir: home });
+
+    expect(loaded.exists).toBe(true);
+    expect(loaded.config.ranking.minimum_score).toBe(70);
+    expect(loaded.config.ranking.primary_limit).toBe(5);
+    expect(loaded.config.safety.default_trust).toBe("unknown");
+  });
+
+  it("coerces quoted numeric strings from YAML", () => {
+    const filePath = writeConfig('ranking:\n  minimum_score: "80"\n  primary_limit: "3"\n');
+    const loaded = loadConfig({ path: filePath, homeDir: home });
+
+    expect(loaded.config.ranking.minimum_score).toBe(80);
+    expect(loaded.config.ranking.primary_limit).toBe(3);
+  });
+
+  it("rejects invalid YAML with a CONFIG-class error", () => {
+    const filePath = writeConfig("ranking: [unclosed\n");
+
+    expect(() => loadConfig({ path: filePath, homeDir: home })).toThrow(ConfigError);
+    expect(() => loadConfig({ path: filePath, homeDir: home })).toThrow(/Invalid YAML/);
+  });
+
+  it("rejects a schema violation and names the offending path", () => {
+    const filePath = writeConfig("ranking:\n  minimum_score: 150\n");
+
+    let message = "";
+    try {
+      loadConfig({ path: filePath, homeDir: home });
+    } catch (err) {
+      message = err instanceof Error ? err.message : String(err);
+    }
+    expect(message).toContain("ranking.minimum_score");
+  });
+
+  it("honors HEY_HI_HELLO_CONFIG", () => {
+    const filePath = writeConfig("mode: automatic\n");
+    process.env.HEY_HI_HELLO_CONFIG = filePath;
+
+    const loaded = loadConfig({ homeDir: home });
+
+    expect(loaded.exists).toBe(true);
+    expect(loaded.config.mode).toBe("automatic");
+  });
+
+  it("rejects a config file over the size cap", () => {
+    const filePath = path.join(root, "big.yaml");
+    fs.writeFileSync(filePath, `# ${"x".repeat(70 * 1024)}`);
+
+    expect(() => loadConfig({ path: filePath, homeDir: home })).toThrow(/exceeds/);
+  });
+});
+
+describe("resolveConfigPath", () => {
+  /** Run with the named variables removed, restoring the whole env afterwards. */
+  function withoutEnv(names: string[], run: () => void): void {
+    const saved = { ...process.env };
+    process.env = { ...process.env };
+    for (const name of names) {
+      Reflect.deleteProperty(process.env, name);
+    }
+    try {
+      run();
+    } finally {
+      process.env = saved;
+    }
+  }
+
+  it("uses XDG_CONFIG_HOME on Linux", () => {
+    const previous = process.env.XDG_CONFIG_HOME;
+    process.env.XDG_CONFIG_HOME = "/tmp/xdg-config";
+
+    try {
+      withoutEnv(["HEY_HI_HELLO_CONFIG"], () => {
+        expect(resolveConfigPath(home)).toBe("/tmp/xdg-config/hey-hi-hello/config.yaml");
+      });
+    } finally {
+      if (previous === undefined) {
+        Reflect.deleteProperty(process.env, "XDG_CONFIG_HOME");
+      } else {
+        process.env.XDG_CONFIG_HOME = previous;
+      }
+    }
+  });
+
+  it("falls back to ~/.config when XDG is unset", () => {
+    const run = (): void => {
+      expect(resolveConfigPath(home)).toBe(path.join(home, ".config/hey-hi-hello/config.yaml"));
+    };
+
+    withoutEnv(["XDG_CONFIG_HOME", "HEY_HI_HELLO_CONFIG"], run);
+  });
+});
+
+describe("trust resolution", () => {
+  it("marks skills inside a trusted directory", () => {
+    const skillsRoot = path.join(home, ".agents/skills");
+    fs.mkdirSync(path.join(skillsRoot, "foo"), { recursive: true });
+    const trust = resolveTrust(
+      {
+        ...DEFAULT_CONFIG,
+        safety: { ...DEFAULT_CONFIG.safety, trusted_directories: [skillsRoot] },
+      },
+      { sourcePath: path.join(skillsRoot, "foo") },
+      { homeDir: home },
+    );
+
+    expect(trust).toBe("trusted");
+  });
+
+  it("matches nested skills from a parent directory entry", () => {
+    const skillsRoot = path.join(home, ".agents/skills");
+    fs.mkdirSync(path.join(skillsRoot, "foo"), { recursive: true });
+    const skillsRoot2 = path.join(home, ".custom/skills");
+    fs.mkdirSync(path.join(skillsRoot2, "nested", "deep"), { recursive: true });
+
+    const trust = resolveTrust(
+      {
+        ...DEFAULT_CONFIG,
+        safety: { ...DEFAULT_CONFIG.safety, trusted_directories: ["~/.custom/skills"] },
+      },
+      { sourcePath: path.join(skillsRoot2, "nested", "deep") },
+      { homeDir: home },
+    );
+
+    expect(trust).toBe("trusted");
+  });
+
+  it("lets a disabled subtree override a broader trusted directory", () => {
+    const skillsRoot = path.join(home, ".agents/skills");
+    fs.mkdirSync(path.join(skillsRoot, "blocked"), { recursive: true });
+
+    const trust = resolveTrust(
+      {
+        ...DEFAULT_CONFIG,
+        safety: {
+          ...DEFAULT_CONFIG.safety,
+          trusted_directories: [skillsRoot],
+          disabled_directories: [path.join(skillsRoot, "blocked")],
+        },
+      },
+      { sourcePath: path.join(skillsRoot, "blocked") },
+      { homeDir: home },
+    );
+
+    expect(trust).toBe("disabled");
+  });
+
+  it("falls back to default_trust for unmatched directories", () => {
+    const trust = resolveTrust(
+      { ...DEFAULT_CONFIG, safety: { ...DEFAULT_CONFIG.safety, default_trust: "disabled" } },
+      { sourcePath: path.join(home, ".agents/skills/foo") },
+      { homeDir: home },
+    );
+
+    expect(trust).toBe("disabled");
+  });
+
+  it("matches a symlinked skill directory through its real path", () => {
+    const real = path.join(root, "real-skills");
+    fs.mkdirSync(path.join(real, "linked"), { recursive: true });
+    const linked = path.join(home, ".agents/skills/linked");
+    fs.mkdirSync(path.join(home, ".agents/skills"), { recursive: true });
+    fs.symlinkSync(real, path.join(home, ".agents/skills/real-link"), "dir");
+
+    const resolver = createTrustResolver(
+      {
+        ...DEFAULT_CONFIG,
+        safety: { ...DEFAULT_CONFIG.safety, trusted_directories: [real] },
+      },
+      { homeDir: home },
+    );
+
+    expect(resolver({ sourcePath: path.join(home, ".agents/skills/real-link/linked") })).toBe(
+      "trusted",
+    );
+  });
+
+  it("returns unknown when no directories are configured", () => {
+    expect(resolveTrust(DEFAULT_CONFIG, { sourcePath: "/nowhere" }, { homeDir: home })).toBe(
+      "unknown",
+    );
+  });
+});

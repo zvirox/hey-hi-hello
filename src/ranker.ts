@@ -198,9 +198,10 @@ export function rankSkills(
   const eligible = skills.filter((skill) => {
     if (excludeSet.has(skill.id)) return false;
     if (skill.trust === "disabled") return false;
-    // strict_trust narrows custom/unverified global directories only.
-    // Agent, project, shared, and vault skills remain eligible.
-    if (strictTrust && skill.scope === "global" && skill.trust !== "trusted") {
+    // strict_trust is a trust gate, not a scope gate: it keeps only skills whose
+    // provenance the user explicitly trusted in config. The scanner has already
+    // resolved trust from directory provenance, so this is a plain check.
+    if (strictTrust && skill.trust !== "trusted") {
       return false;
     }
     return true;

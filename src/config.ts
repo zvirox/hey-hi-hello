@@ -1,0 +1,294 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { parse as parseYaml } from "yaml";
+import { z } from "zod";
+import type { TrustState } from "./types.js";
+
+/** Hard cap on the config file itself. */
+export const MAX_CONFIG_BYTES = 64 * 1024;
+
+export class ConfigError extends Error {
+  readonly code = "CONFIG" as const;
+
+  constructor(message: string) {
+    super(message);
+    this.name = "ConfigError";
+  }
+}
+
+const TrustStateSchema = z.enum(["trusted", "unknown", "disabled"]);
+
+const DirectoryListSchema = z.array(z.string().trim().min(1).max(1024)).max(256).default([]);
+
+export const SafetySectionSchema = z.object({
+  execute_skill_scripts_automatically: z.boolean().default(false),
+  modify_installed_skills: z.boolean().default(false),
+  default_trust: TrustStateSchema.default("unknown"),
+  strict_trust: z.boolean().default(false),
+  trusted_directories: DirectoryListSchema,
+  disabled_directories: DirectoryListSchema,
+});
+
+const RankingSectionSchema = z.object({
+  strategy: z.enum(["bm25", "hybrid"]).default("bm25"),
+  minimum_score: z.coerce.number().int().min(0).max(100).default(55),
+  primary_limit: z.coerce.number().int().min(1).max(50).default(5),
+  supporting_limit: z.coerce.number().int().min(0).max(50).default(3),
+  max_activated: z.coerce.number().int().min(1).max(50).default(8),
+  max_context_tokens: z.coerce.number().int().min(0).max(1_000_000).default(12_000),
+});
+
+const VisibilitySectionSchema = z.object({
+  level: z.enum(["minimal", "transparent", "verbose"]).default("transparent"),
+  show_scores: z.boolean().default(false),
+  show_reasons: z.boolean().default(true),
+  show_activation_status: z.boolean().default(true),
+  show_trust: z.boolean().default(true),
+});
+
+const VaultSectionSchema = z.object({
+  enabled: z.boolean().default(false),
+  path: z.string().trim().min(1).max(1024).default("~/.hey-hi-hello/vault"),
+});
+
+const PrivacySectionSchema = z.object({
+  external_embedding_api: z.boolean().default(false),
+  store_prompt_content: z.boolean().default(false),
+});
+
+const SAFETY_DEFAULTS = {
+  execute_skill_scripts_automatically: false,
+  modify_installed_skills: false,
+  default_trust: "unknown" as const,
+  strict_trust: false,
+  trusted_directories: [] as string[],
+  disabled_directories: [] as string[],
+};
+
+const RANKING_DEFAULTS = {
+  strategy: "bm25" as const,
+  minimum_score: 55,
+  primary_limit: 5,
+  supporting_limit: 3,
+  max_activated: 8,
+  max_context_tokens: 12_000,
+};
+
+const VISIBILITY_DEFAULTS = {
+  level: "transparent" as const,
+  show_scores: false,
+  show_reasons: true,
+  show_activation_status: true,
+  show_trust: true,
+};
+
+const VAULT_DEFAULTS = {
+  enabled: false,
+  path: "~/.hey-hi-hello/vault",
+};
+
+const PRIVACY_DEFAULTS = {
+  external_embedding_api: false,
+  store_prompt_content: false,
+};
+
+export const ConfigSchema = z.object({
+  mode: z.enum(["manual", "automatic", "both"]).default("manual"),
+  vault: VaultSectionSchema.default(VAULT_DEFAULTS),
+  visibility: VisibilitySectionSchema.default(VISIBILITY_DEFAULTS),
+  ranking: RankingSectionSchema.default(RANKING_DEFAULTS),
+  safety: SafetySectionSchema.default(SAFETY_DEFAULTS),
+  privacy: PrivacySectionSchema.default(PRIVACY_DEFAULTS),
+});
+
+export type AppConfig = z.infer<typeof ConfigSchema>;
+
+export const DEFAULT_CONFIG: AppConfig = ConfigSchema.parse({});
+
+export interface LoadConfigOptions {
+  /** Explicit config file, or read from `HEY_HI_HELLO_CONFIG`. */
+  path?: string;
+  /** Home used for `~` expansion and default state locations. */
+  homeDir?: string;
+}
+
+export interface LoadedConfig {
+  config: AppConfig;
+  path: string;
+  exists: boolean;
+}
+
+function expandHome(value: string, home: string): string {
+  return value.replace(/^~(?=$|[\\/])/, home);
+}
+
+/** Platform-correct default config location (Linux/macOS/Windows). */
+export function resolveConfigPath(homeDir: string = os.homedir()): string {
+  const override = process.env.HEY_HI_HELLO_CONFIG;
+  if (override && override.trim().length > 0) {
+    return path.resolve(expandHome(override.trim(), homeDir));
+  }
+
+  if (process.platform === "win32") {
+    const appData = process.env.APPDATA ?? path.join(homeDir, "AppData", "Roaming");
+    return path.join(appData, "hey-hi-hello", "config.yaml");
+  }
+
+  if (process.platform === "darwin") {
+    return path.join(homeDir, "Library", "Application Support", "hey-hi-hello", "config.yaml");
+  }
+
+  const xdg = process.env.XDG_CONFIG_HOME;
+  return path.join(
+    xdg && xdg.trim().length > 0 ? xdg : path.join(homeDir, ".config"),
+    "hey-hi-hello",
+    "config.yaml",
+  );
+}
+
+/**
+ * Canonical form used for directory comparison. `~` expands to `homeDir` and a
+ * relative entry is resolved against `homeDir`, so a config stays meaningful
+ * regardless of the working directory the CLI was launched from.
+ */
+function canonicalizeDirectory(value: string, homeDir: string): string {
+  const expanded = expandHome(value, homeDir);
+  const candidate = path.isAbsolute(expanded)
+    ? path.resolve(expanded)
+    : path.resolve(homeDir, expanded);
+  try {
+    return fs.realpathSync(candidate);
+  } catch {
+    return path.resolve(candidate);
+  }
+}
+
+function canonicalizeSkillDirectory(value: string): string {
+  try {
+    return fs.realpathSync(value);
+  } catch {
+    return path.resolve(value);
+  }
+}
+
+export function isInsideOrEqual(parent: string, candidate: string): boolean {
+  if (parent === candidate) return true;
+  const rel = path.relative(parent, candidate);
+  return !rel.startsWith("..") && !path.isAbsolute(rel) && rel.length > 0;
+}
+
+/**
+ * Resolve trust for one skill from directory provenance.
+ *
+ * A directory list entry matches the skill itself *and* every skill nested
+ * below it, so `trusted_directories: ["~/.agents/skills"]` covers
+ * `~/.agents/skills/foo/SKILL.md`. `disabled_directories` wins over
+ * `trusted_directories`, so an explicitly disabled subtree cannot be
+ * re-enabled by a broader trusted entry.
+ */
+export function resolveTrust(
+  config: AppConfig,
+  target: { sourcePath?: string; skillFile?: string },
+  options: { homeDir?: string } = {},
+): TrustState {
+  const homeDir = options.homeDir ?? os.homedir();
+  const disabled = new Set(
+    config.safety.disabled_directories.map((entry) => canonicalizeDirectory(entry, homeDir)),
+  );
+  const trusted = new Set(
+    config.safety.trusted_directories.map((entry) => canonicalizeDirectory(entry, homeDir)),
+  );
+
+  return trustForSkill(trusted, disabled, config.safety.default_trust, target);
+}
+
+function trustForSkill(
+  trusted: Set<string>,
+  disabled: Set<string>,
+  fallback: TrustState,
+  target: { sourcePath?: string; skillFile?: string },
+): TrustState {
+  const candidates = [
+    target.sourcePath,
+    target.skillFile === undefined ? undefined : path.dirname(target.skillFile),
+  ]
+    .filter((value): value is string => value !== undefined && value.length > 0)
+    .map((value) => canonicalizeSkillDirectory(value));
+
+  for (const candidate of candidates) {
+    for (const directory of disabled) {
+      if (isInsideOrEqual(directory, candidate)) return "disabled";
+    }
+  }
+  for (const candidate of candidates) {
+    for (const directory of trusted) {
+      if (isInsideOrEqual(directory, candidate)) return "trusted";
+    }
+  }
+  return fallback;
+}
+
+/**
+ * Build a resolver once per scan so configured directories are canonicalized a
+ * single time instead of once per skill.
+ */
+export function createTrustResolver(
+  config: AppConfig,
+  options: { homeDir?: string } = {},
+): (target: { sourcePath?: string; skillFile?: string }) => TrustState {
+  const homeDir = options.homeDir ?? os.homedir();
+  const disabled = new Set(
+    config.safety.disabled_directories.map((entry) => canonicalizeDirectory(entry, homeDir)),
+  );
+  const trusted = new Set(
+    config.safety.trusted_directories.map((entry) => canonicalizeDirectory(entry, homeDir)),
+  );
+  const fallback = config.safety.default_trust;
+
+  return (target) => trustForSkill(trusted, disabled, fallback, target);
+}
+
+export function loadConfig(options: LoadConfigOptions = {}): LoadedConfig {
+  const homeDir = options.homeDir ?? os.homedir();
+  const filePath = options.path ?? resolveConfigPath(homeDir);
+
+  if (!fs.existsSync(filePath)) {
+    return { config: DEFAULT_CONFIG, path: filePath, exists: false };
+  }
+
+  let raw: string;
+  try {
+    const stat = fs.statSync(filePath);
+    if (!stat.isFile()) {
+      throw new Error(`not a regular file (${stat.size} bytes)`);
+    }
+    if (stat.size > MAX_CONFIG_BYTES) {
+      throw new Error(`exceeds ${MAX_CONFIG_BYTES} bytes`);
+    }
+    raw = fs.readFileSync(filePath, "utf8");
+  } catch (err) {
+    throw new ConfigError(
+      `Cannot read config at ${filePath}: ${err instanceof Error ? err.message : String(err)}`,
+    );
+  }
+
+  let parsedYaml: unknown;
+  try {
+    parsedYaml = parseYaml(raw);
+  } catch (err) {
+    throw new ConfigError(
+      `Invalid YAML in ${filePath}: ${err instanceof Error ? err.message : String(err)}`,
+    );
+  }
+
+  const validated = ConfigSchema.safeParse(parsedYaml ?? {});
+  if (!validated.success) {
+    const details = validated.error.issues
+      .map((issue) => `${issue.path.join(".") || "(root)"}: ${issue.message}`)
+      .join("; ");
+    throw new ConfigError(`Invalid config in ${filePath}: ${details}`);
+  }
+
+  return { config: validated.data, path: filePath, exists: true };
+}

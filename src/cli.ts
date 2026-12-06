@@ -5,8 +5,9 @@ import { performance } from "node:perf_hooks";
 import { createInterface } from "node:readline/promises";
 import { fileURLToPath } from "node:url";
 import { Command, CommanderError } from "commander";
+import { ConfigError, loadConfig } from "./config.js";
 import { detectAgents, parseAgentList, runInit } from "./init.js";
-import { DEFAULT_MIN_SCORE, DEFAULT_TOP_K, rankSkills } from "./ranker.js";
+import { rankSkills } from "./ranker.js";
 import { scanSkills } from "./scanner.js";
 import type { ErrorOutput, RankOutput, ScanIssue, ScanResult } from "./types.js";
 
@@ -54,6 +55,17 @@ function writeJson(value: unknown, pretty: boolean): void {
 
 function writeText(value: string): void {
   process.stdout.write(`${value}\n`);
+}
+
+function loadAppConfig(configPath: string | undefined) {
+  try {
+    return loadConfig({ ...(configPath !== undefined ? { path: configPath } : {}) });
+  } catch (err) {
+    if (err instanceof ConfigError) {
+      throw new CliError("CONFIG", err.message);
+    }
+    throw err;
+  }
 }
 
 function resolveCwd(value: string): string {
@@ -201,7 +213,10 @@ export function normalizeArgv(argv: string[]): string[] {
     "--min-score",
     "--cwd",
     "--custom",
+    "--config",
   ]);
+
+  const flagsWithValues = new Set(["--top", "-k", "--min-score", "--cwd", "--config"]);
 
   for (let index = rankIndex + 1; index < argv.length; index++) {
     const argument = argv[index];
@@ -215,12 +230,7 @@ export function normalizeArgv(argv: string[]): string[] {
       continue;
     }
 
-    if (
-      argument === "--top" ||
-      argument === "-k" ||
-      argument === "--min-score" ||
-      argument === "--cwd"
-    ) {
+    if (flagsWithValues.has(argument)) {
       index++;
       continue;
     }
@@ -253,40 +263,53 @@ program
   .description("Discover and validate installed SKILL.md files (read-only)")
   .option("--cwd <dir>", "Project directory to scan", process.cwd())
   .option("--custom <paths...>", "Additional global skill directories")
+  .option("--config <file>", "Config file (defaults to the platform config path)")
   .option("--json", "Output machine-readable JSON", false)
   .option("--pretty", "Pretty-print JSON output", false)
-  .action((opts: { cwd: string; custom?: string[]; json: boolean; pretty: boolean }) => {
-    const result = scanSkills({
-      cwd: resolveCwd(opts.cwd),
-      ...(opts.custom ? { customPaths: opts.custom } : {}),
-    });
+  .action(
+    (opts: {
+      cwd: string;
+      custom?: string[];
+      config?: string;
+      json: boolean;
+      pretty: boolean;
+    }) => {
+      const loaded = loadAppConfig(opts.config);
+      const result = scanSkills({
+        cwd: resolveCwd(opts.cwd),
+        ...(opts.custom ? { customPaths: opts.custom } : {}),
+        config: loaded.config,
+      });
 
-    if (opts.json) {
-      writeJson(result, opts.pretty);
-      return;
-    }
-    printScan(result);
-  });
+      if (opts.json) {
+        writeJson(result, opts.pretty);
+        return;
+      }
+      printScan(result);
+    },
+  );
 
 program
   .command("rank")
   .description("Rank installed skills for a task prompt")
   .argument("<prompt>", "Task prompt to analyze")
-  .option("-k, --top <number>", "Maximum skills to return", String(DEFAULT_TOP_K))
-  .option("--min-score <number>", "Minimum score (0-100)", String(DEFAULT_MIN_SCORE))
+  .option("-k, --top <number>", "Maximum skills to return (default: config ranking.primary_limit)")
+  .option("--min-score <number>", "Minimum score 0-100 (default: config ranking.minimum_score)")
   .option("--cwd <dir>", "Project directory to scan", process.cwd())
   .option("--custom <paths...>", "Additional global skill directories")
-  .option("--strict-trust", "Require trusted status for custom global directories", false)
+  .option("--config <file>", "Config file (defaults to the platform config path)")
+  .option("--strict-trust", "Only rank skills from trusted directories", false)
   .option("--json", "Output machine-readable JSON", false)
   .option("--pretty", "Pretty-print JSON output", false)
   .action(
     (
       prompt: string,
       opts: {
-        top: string;
-        minScore: string;
+        top?: string;
+        minScore?: string;
         cwd: string;
         custom?: string[];
+        config?: string;
         strictTrust: boolean;
         json: boolean;
         pretty: boolean;
@@ -297,18 +320,29 @@ program
       }
 
       const cwd = resolveCwd(opts.cwd);
-      const topK = parseBoundedInteger("--top", opts.top, 1, 50);
-      const minScore = parseBoundedInteger("--min-score", opts.minScore, 0, 100);
+      const loaded = loadAppConfig(opts.config);
+
+      // Explicit flags win over config; config wins over built-in defaults.
+      const topK =
+        opts.top === undefined
+          ? loaded.config.ranking.primary_limit
+          : parseBoundedInteger("--top", opts.top, 1, 50);
+      const minScore =
+        opts.minScore === undefined
+          ? loaded.config.ranking.minimum_score
+          : parseBoundedInteger("--min-score", opts.minScore, 0, 100);
+      const strictTrust = opts.strictTrust || loaded.config.safety.strict_trust;
 
       const scan = scanSkills({
         cwd,
         ...(opts.custom ? { customPaths: opts.custom } : {}),
+        config: loaded.config,
       });
 
       const ranked = rankSkills(prompt, scan.skills, {
         topK,
         minScore,
-        strictTrust: opts.strictTrust,
+        strictTrust,
         cwd,
       });
 

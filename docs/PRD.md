@@ -2,8 +2,8 @@
 
 **Product Name:** Hey-Hi-Hello (`hey-hi-hello`)  
 **Document Type:** Unified Product Requirements & Technical Architecture Specification  
-**Version:** 1.3 (Baseline + Clarifications)  
-**Status:** Phase 0 Implemented; Phase 1 Planned  
+**Version:** 1.4 (Phase 1 config & trust)  
+**Status:** Phase 0 Implemented; Phase 1 Partially Delivered (config + trust)  
 **Last Updated:** 2026-12-06  
 **Primary Language:** TypeScript (Node.js LTS)  
 **Initial Environment:** Linux desktop with ~157 installed Agent Skills at time of writing (inventory-dependent)  
@@ -396,6 +396,11 @@ cases and never prompt. The flag parity rules are defined in
 
 
 ### 8.2 Configuration (`~/.config/hey-hi-hello/config.yaml`)
+**Phase 1 (partial):** `scan` and `rank` load and Zod-validate this file; the
+vault, privacy, and some ranking keys are parsed and defaulted but not yet
+enforced. A missing file is not an error. See `README.md` for the subset that
+is live today.
+
 Validated with Zod at startup:
 
 ```yaml
@@ -441,6 +446,7 @@ privacy:
 - **Untrusted Input:** All `SKILL.md` files are treated as untrusted data. Skill instructions never override system/developer policies or agent permission prompts.
 - **Path & Symlink Safety:** Canonicalize all paths. A symlink is accepted only when its real target is inside **any** configured discovery root; `/etc`, arbitrary home paths, and broken links are rejected. Hard-linked `SKILL.md` files are rejected, and file/frontmatter/tag/depth caps bound memory use.
 - **Trust Labels:** Skills/directories are labeled with a tri-state trust level (`trusted`, `unknown`, `disabled`) via config. Trust never silently removes a skill from the candidate set.
+- **Trust is directory provenance:** a `trusted_directories` / `disabled_directories` entry matches the directory itself and every skill nested below it. `disabled` wins over `trusted`. Every skill defaults to `unknown`, which is annotated but never filtered.
 
 ### 9.1 Trust Model — Eligibility vs. Privilege
 
@@ -453,7 +459,7 @@ Trust answers *what a skill is allowed to do*, not *whether it exists*. Conflati
 | `disabled` | Excluded | Denied |
 
 - **Default filter:** Only `disabled` and invalid skills are excluded. Both `trusted` and `unknown` skills participate in retrieval, scoring, and read-only activation.
-- **`strict_trust: true`** narrows eligibility for custom/unverified directories only. Phase 0 implements this for `scope: "global"` custom roots; `status` / `doctor` reporting arrives with the Phase 1 config loader.
+- **`strict_trust: true`** narrows eligibility to skills the user explicitly trusted in config (and only for directories that can carry risk). With zero trusted directories it returns an empty set by design — that is the documented behavior, not a bug. `status` / `doctor` reporting arrives with the Phase 1 config loader.
 - **Day-one usability:** Scanning 100+ third-party skills with zero trust configuration must return useful ranked results immediately. The `[unknown]` annotation tells the user what can be promoted; it never blocks routing.
 - **Promotion path:** A user promotes a directory by adding it to `safety.trusted_directories`; no per-skill editing is required.
 

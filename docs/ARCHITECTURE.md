@@ -122,12 +122,15 @@ hey-hi-hello/
   * **Scope classifier boundary:** `Agent-specific` and `Global` must be mutually exclusive in the path classifier — `Agent-specific` means an agent-scoped directory (e.g. `~/.claude/skills/`), `Global` means a user-configured custom global directory. A directory that can match both labels makes the tie-breaker order-dependent, so the classifier must reject overlapping matches rather than resolve them silently.
 
 ### 4.3 `config.ts` & Tri-State Trust Model
-> **Status:** Phase 1. Phase 0 has no config loader; every discovered skill is `unknown` and `--strict-trust` narrows only custom `global` roots.
-* Validates `~/.config/hey-hi-hello/config.yaml` with `zod`.
-* Implements a **tri-state trust model** (`trusted` | `unknown` | `disabled`):
+> **Status:** Phase 1, partially delivered. `loadConfig`, the Zod schema, `resolveTrust`, and `createTrustResolver` are implemented; `scanner.ts` calls them; `ranker.ts` uses the result. The `status`, `doctor`, and `config` commands that report the resolved trust are still outstanding.
+* Resolves the config path per platform: `$XDG_CONFIG_HOME` or `~/.config` on Linux, `~/Library/Application Support` on macOS, `%APPDATA%` on Windows. `HEY_HI_HELLO_CONFIG` or `--config <file>` overrides it.
+* Validates the file with `zod`, filling every section default, and raises a `ConfigError` that the CLI reports as a `CONFIG` error with exit code `2`.
+* Implements a **tri-state trust model** (`trusted` | `unknown` | `disabled`) from **directory provenance**:
   * Newly discovered skills default to `unknown`.
+  * A `trusted_directories` entry matches the directory itself and every skill nested below it; `disabled_directories` wins over `trusted_directories`.
   * **Default Ranking Filter:** Excludes only `disabled` and malformed skills. Both `trusted` and `unknown` skills are eligible for ranking and read-only `SKILL.md` loading so first-run UX works immediately.
-  * `unknown` skills are labeled transparently in output; `trusted` status is reserved for gating higher-risk behaviors (e.g., strict-trust mode).
+  * `unknown` skills are labeled transparently in output; `trusted` status is reserved for gating higher-risk behaviors (strict-trust mode).
+* Precedence is applied in this order: scope → trust → `skillFile` path. Scope is total and comes first; trust only breaks ties inside one scope.
 
 ### 4.4 `ranker.ts` (Calibrated Coverage Scorer)
 * Runs entirely in-process with zero external API calls.

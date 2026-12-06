@@ -32,7 +32,7 @@ Every phase must preserve these reconciled rules from the core specifications:
 - [x] **Frontmatter Parser (`src/parser.ts`):** BOM-safe `yaml` frontmatter, scalar `tags` coercion, bounded unknown-field sanitization, slug IDs, and token estimation.
 - [x] **Ranker (`src/ranker.ts`):** calibrated coverage scorer with decision bands (`85–100`, `70–84`, `55–69`, `< 55`), explainable reasons, and `--min-score` default `55`.
 - [x] **Minimal CLI (`src/cli.ts`):** `rank`, `scan`, and a scriptable `init`, with strict flag validation, exit codes, and a JSON error contract.
-- [x] **Unit & CLI Tests:** 46 Vitest tests over temp `HOME` fixtures covering the P0/P1 defect classes.
+- [x] **Unit & CLI Tests:** 76 Vitest tests over temp `HOME` fixtures covering the P0/P1 defect classes, config parsing, and trust resolution.
 
 ### Post-Audit Hardening (2026-12-06)
 - [x] Cross-root symlinks resolve correctly; 268 false `Symlink escapes configured root` issues are gone and the real inventory is 162 skills with 0 scan issues.
@@ -41,6 +41,14 @@ Every phase must preserve these reconciled rules from the core specifications:
 - [x] `zod` upgraded to `4.6.7` (dev toolchain upgraded too); `npm audit` reports 0 vulnerabilities.
 - [x] `--json` errors are structured (`ok:false`), exit codes are `0/2/3`, and `rank` surfaces scan issue/collision samples.
 - [x] `lint`, `test`, `typecheck`, and `pack` gates are green; `prepack` guarantees `dist/cli.js` in the tarball.
+
+### Phase 1 Config & Trust (2026-12-06, slice 1+2)
+- [x] `src/config.ts`: Zod schema for every documented section, platform config-path resolution, `~` expansion, and directory-provenance trust resolution.
+- [x] `scanner.ts` replaces the hardcoded `trust: "unknown"` with the resolver; the Phase 0 `scope === "global"` narrow for `--strict-trust` is replaced by a real trust gate.
+- [x] `scan` / `rank` accept `--config <file>`; `HEY_HI_HELLO_CONFIG` overrides the platform path. Explicit `--min-score` / `--top` beat `ranking.*` config.
+- [x] Invalid config → `CONFIG` error, exit `2`, structured JSON in `--json` mode.
+- [x] Precedence contract fixed: scope (total) → trust → `skillFile`.
+- [ ] Config-driven budgets, `visibility`, vault settings, `privacy`, and the `config` / `status` / `doctor` reporting commands.
 
 ### Exit Criteria
 - [x] Scans and ranks the user's 162 installed skills with **zero file mutations**.
@@ -55,7 +63,8 @@ Every phase must preserve these reconciled rules from the core specifications:
 **Objective:** Eliminate the skill system-prompt token tax and deliver a polished, cross-platform manual workflow across all five target agents.
 
 ### Tasks
-- [ ] **Configuration & Trust (`src/config.ts`):** Implement Zod-validated `~/.config/hey-hi-hello/config.yaml` with tri-state trust (`trusted` | `unknown` | `disabled`) and configurable budgets.
+- [x] **Configuration & Trust (`src/config.ts`) — core delivered:** Zod-validated config with a platform-correct config path (`XDG_CONFIG_HOME` / `~/Library/Application Support` / `%APPDATA%`), `~` expansion, and tri-state trust (`trusted` | `unknown` | `disabled`) resolved from `trusted_directories` / `disabled_directories` provenance. `scan` and `rank` accept `--config` and honor `HEY_HI_HELLO_CONFIG`; explicit flags beat config, config beats built-in defaults.
+- [ ] **Config remainder:** budgets (`max_activated`, `max_context_tokens`), `visibility.*`, vault settings, `privacy.*`, and the `config` command that reports the resolved state.
 - [x] **Five-Scope Precedence:** `Project > Agent-specific > Global > Shared > Vault` deduplication with canonical root classification is implemented in `scanner.ts`.
 - [ ] **Dependency Resolution & Budgeting:** Resolve declared skill dependencies recursively (with cycle detection) and enforce skill-count (max 8) and token-budget (12,000 default) caps with `deferred_budget` status.
 - [ ] **Reversible Skill Vault (`src/vault.ts`):**

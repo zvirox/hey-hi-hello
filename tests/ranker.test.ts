@@ -100,37 +100,41 @@ describe("rankSkills", () => {
     expect(result.selected).toHaveLength(0);
   });
 
-  it("applies strict trust only to custom global directories", () => {
-    const customUnknown = skill({
-      id: "custom-unknown",
-      name: "custom-unknown",
+  it("applies strict trust to any skill that is not explicitly trusted", () => {
+    const trusted = skill({
+      id: "trusted-skill",
+      name: "trusted-skill",
       description: "security audit",
-      scope: "global",
-      trust: "unknown",
-    });
-    const customTrusted = skill({
-      id: "custom-trusted",
-      name: "custom-trusted",
-      description: "security audit",
-      scope: "global",
+      scope: "shared",
       trust: "trusted",
     });
-    const sharedUnknown = skill({
-      id: "shared-unknown",
-      name: "shared-unknown",
+    const unknown = skill({
+      id: "unknown-skill",
+      name: "unknown-skill",
       description: "security audit",
       scope: "shared",
       trust: "unknown",
     });
+    const disabled = skill({
+      id: "disabled-skill",
+      name: "disabled-skill",
+      description: "security audit",
+      scope: "shared",
+      trust: "disabled",
+    });
 
-    const result = rankSkills("security audit", [customUnknown, customTrusted, sharedUnknown], {
+    const strict = rankSkills("security audit", [trusted, unknown, disabled], {
       strictTrust: true,
       minScore: 0,
     });
+    expect(strict.selected.map((item) => item.skill.id)).toEqual(["trusted-skill"]);
+    expect(strict.eligibleCount).toBe(1);
 
-    expect(result.selected.map((item) => item.skill.id).sort()).toEqual([
-      "custom-trusted",
-      "shared-unknown",
+    const relaxed = rankSkills("security audit", [trusted, unknown, disabled], { minScore: 0 });
+    expect(relaxed.eligibleCount).toBe(2);
+    expect(relaxed.selected.map((item) => item.skill.id).sort()).toEqual([
+      "trusted-skill",
+      "unknown-skill",
     ]);
   });
 
