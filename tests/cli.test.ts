@@ -339,10 +339,21 @@ describe("init command", () => {
     const bashBlock = installed.match(/```bash\n([\s\S]*?)```/);
     expect(bashBlock).not.toBeNull();
     const command = bashBlock?.[1]?.trim() ?? "";
-    expect(command).toMatch(/rank "<user task prompt>" --json$/);
+    expect(command).toMatch(/rank "<the user's task in their own words>" --json --top 3$/);
 
     const executed = spawnSync(command, { encoding: "utf8", shell: true, timeout: 30_000 });
     expect(executed.status).toBe(0);
+  });
+
+  it("keeps the installed entry skill small because it costs tokens every turn", () => {
+    const template = fs.readFileSync(path.resolve("SKILL.md"), "utf8");
+
+    expect(template.split("\n").length).toBeLessThanOrEqual(20);
+    expect(template).toMatch(
+      /^description: Use at the start of any coding, design, writing or analysis task/m,
+    );
+    expect(template).toContain("If `selected` is empty, continue normally. Do not retry.");
+    expect(template).toContain("Run this once per task, not once per step.");
   });
 
   it("resolves the invocation to hey-hi-hello when it is on PATH", () => {
