@@ -21,11 +21,11 @@ npx skills add zvirox/hey-hi-hello -g
 ```
 
 * Copies the root `SKILL.md` into the user's global agent skills directory.
-* Inside `SKILL.md`, the agent is instructed to invoke `hey-hi-hello rank "<prompt>" --json` if installed globally, or fall back to `npx -y hey-hi-hello rank "<prompt>" --json`.
+* Inside `SKILL.md`, the agent is instructed to invoke `hey-hi-hello rank "<prompt>" --json` if installed globally, or fall back to a version-pinned `npx -y hey-hi-hello@<version> rank "<prompt>" --json`.
 
-### Path B: Full Interactive Setup Wizard (Recommended)
+### Path B: Setup Installer (Recommended)
 
-Users who want automatic agent detection, optional hook wiring, and Skill Vault setup run:
+Users who want automatic agent detection and Skill Vault setup run:
 
 ```bash
 npx hey-hi-hello init
@@ -44,13 +44,15 @@ Or run unattended — in CI, scripts, or agent-driven setup:
 npx hey-hi-hello init --yes
 ```
 
-**What `hey-hi-hello init` does:**
+**What `hey-hi-hello init` does (current build):**
 
 1. Scans the host OS for installed coding agent configuration directories.
-2. Prompts the user (via `@clack/prompts`) to confirm which detected agents should receive the `hey-hi-hello` entry-point `SKILL.md`.
-3. Optionally configures pre-execution hooks for supported agents (e.g., Claude Code `UserPromptSubmit`).
-4. Optionally initializes the **Skill Vault** (`~/.hey-hi-hello/vault/`) to offload non-daily skills and eliminate system-prompt token bloat.
-5. Runs a quick diagnostic check (`doctor`) to verify paths and permissions.
+2. In a TTY, asks a single confirmation question; otherwise it requires `--yes` or `--agents`.
+3. Installs the packaged root `SKILL.md` into `~/.claude/skills/hey-hi-hello`, `~/.agents/skills/hey-hi-hello`, `~/.config/opencode/skills/hey-hi-hello`, or `~/.cursor/skills/hey-hi-hello` for the selected agents.
+4. Optionally creates the **Skill Vault** (`~/.hey-hi-hello/vault/`).
+5. Prints a machine-readable summary with `--json`.
+
+Hook wiring and `doctor` diagnostics are Phase 1 work; `--no-hooks` is accepted now as a no-op so CI scripts written against the Phase 1 interface keep working.
 
 ### Non-Interactive Contract (CI, Piped Shells, and Coding Agents)
 
@@ -58,11 +60,11 @@ Coding agents execute shell commands in non-TTY subshells, so a blocked prompt i
 
 | Rule | Behavior |
 | :--- | :--- |
-| **TTY auto-detection** | At startup, if `!process.stdin.isTTY || process.env.CI`, bypass `@clack/prompts` entirely. Never render an interactive prompt in a non-TTY process. |
-| **Explicit flags imply non-interactive** | Passing `--yes`, `--agents`, `--no-hooks`, or `--vault` disables prompting for that run. Explicit flags always win over detection. |
-| **Fail-closed fallback in non-TTY** | Without `--yes` or `--agents`, `init` is **fail-closed**: zero filesystem mutations, stable non-zero exit, and a single-line hint — `Non-interactive shell detected. Pass --yes for detected agents or --agents <list> to specify targets.` |
-| **Scriptable wizard parity** | `--yes` / `-y` installs to all **detected** agents with default config; `--agents claude,opencode,cursor` targets explicitly and creates the target path even when the agent was not detected; `--no-hooks` skips hook wiring; `--vault` initializes the Skill Vault. |
-| **Operational commands never prompt** | `rank`, `scan`, `explain`, `inventory`, `doctor`, and `vault` are plain text or `--json` only, in any TTY state. |
+| **TTY auto-detection** | At startup, if `!process.stdin.isTTY || process.env.CI`, `init` never renders an interactive prompt. Any prompt machinery is bypassed entirely. |
+| **Explicit flags imply non-interactive** | Passing `--yes`, `--agents`, or `--vault` disables prompting for that run. Explicit flags always win over detection. |
+| **Fail-closed fallback in non-TTY** | Without `--yes` or `--agents`, `init` is **fail-closed**: zero filesystem mutations, non-zero exit, and a single-line hint — `Non-interactive shell detected. Pass --yes for detected agents or --agents <list> to specify targets.` |
+| **Scriptable wizard parity** | `--yes` installs the entry point to all **detected** agents; `--agents claude,opencode,cursor` targets explicitly and creates the target path even when the agent was not detected; `--vault` creates the Vault directory. |
+| **Operational commands never prompt** | `rank` and `scan` are plain text or JSON only, in any TTY state, and never block on input. |
 
 Silent fallback is deliberately rejected: a non-TTY run without explicit flags exits with a deterministic non-zero code and names the flag it needs, rather than writing into agent directories the caller did not select.
 
@@ -80,7 +82,7 @@ Coding agents store skills in user-home (`~`) and project-root (`.`) dot-directo
 | **OpenAI Codex / Shared** | `~/.agents/skills/` | `.agents/skills/` | `~/.agents` exists |
 | **OpenCode** | `~/.config/opencode/skills/` | `.opencode/skills/` | `~/.config/opencode` exists |
 | **Cursor** | `~/.cursor/skills/` | `.cursor/skills/` | `~/.cursor` exists |
-| **Google Antigravity** | Version-validated global path + `~/.agents/skills/` | Workspace skills dir | Installed config check |
+| **Google Antigravity** | Version-validated global path + `~/.agents/skills/` (Phase 1) | Workspace skills dir | Installed config check. `init --agents antigravity` is rejected until the path is validated. |
 
 ### Cross-Platform Safety Rules
 
@@ -93,8 +95,8 @@ Coding agents store skills in user-home (`~`) and project-root (`.`) dot-directo
 **Decision:** Ship **CLI-only** for v1.
 
 * **Zero OS Gatekeeper Friction:** A native desktop GUI (Tauri/Electron) requires macOS notarization (Apple Developer Program), Windows SmartScreen code signing, and multi-format packaging (`.dmg`, `.msi`, `.deb`, `.rpm`, `.AppImage`). An npm CLI runs in seconds across all three OSes with zero signing overhead.
-* **Native Developer Workflow:** Target users operate inside terminals and coding agents. An interactive terminal wizard (`@clack/prompts`) fits naturally into their environment.
-* **Future Visual Upgrade Path:** If a visual interface is later needed for browsing 134+ skills, toggling trust states, or managing the Vault, v2+ can add a `hey-hi-hello ui` command that launches a local web dashboard on `http://localhost:4321`—requiring no OS packaging or code signing.
+* **Native Developer Workflow:** Target users operate inside terminals and coding agents. The Phase 0 installer asks a single confirmation question over `node:readline/prompts`; the richer wizard UI arrives with Phase 1.
+* **Future Visual Upgrade Path:** If a visual interface is later needed for browsing 150+ skills, toggling trust states, or managing the Vault, v2+ can add a `hey-hi-hello ui` command that launches a local web dashboard on `http://localhost:4321`—requiring no OS packaging or code signing.
 
 ## 4. Tech Stack (Zero-Native-Dependency)
 
@@ -106,16 +108,16 @@ Every dependency is chosen to keep `npx` downloads fast and guarantee zero C++ c
 | **Runtime** | Node.js 20+ LTS | Standard across developer machines running coding agents. |
 | **Bundler** | `tsup` | Bundles CLI into a single small ESM file (`dist/cli.js`) for fast cold starts. |
 | **CLI Framework** | `commander` | Lightweight subcommand routing (`init`, `rank`, `scan`, `explain`, `vault`, `doctor`). |
-| **Interactive Prompts** | `@clack/prompts` | Clean, accessible terminal UI for `init` and `vault` workflows. |
+| **Interactive Prompts** | `node:readline/prompts` | One confirmation question for `init`; `@clack/prompts` (Phase 1) for richer TTY flows. |
 | **Parsing & Validation** | `yaml` + `zod` | Safe `SKILL.md` frontmatter parsing and strict config validation. |
-| **Ranking Engine** | Pure TypeScript BM25 | Zero external dependencies; ranks 134 skills in `< 50 ms` in-process. |
+| **Ranking Engine** | Pure TypeScript calibrated lexical scorer | Zero external dependencies; ranks 162 skills in ~5–7 ms in-process. |
 | **Index Cache** | JSON (`~/.hey-hi-hello/index.json`) | **No `better-sqlite3` in v1.** Avoids native C++ build failures on Windows. Upgrade to Node's built-in `node:sqlite` only if inventories exceed 1,000+ skills. |
 | **Testing & Lint** | `vitest` + `biome` | Fast, minimal configuration. |
 
 ### Performance Expectations
 
-* **In-process ranking latency:** `< 50 ms` for 134 skills (from parsed/cached index to ranked JSON).
-* **CLI wall-clock latency (cold start):** `< 150 ms` via Node.js global install.
+* **In-process ranking latency:** `< 50 ms` for 157+ skills (measured ~5–7 ms over 162 skills).
+* **CLI wall-clock latency (cold start):** target `< 150 ms` via Node.js global install; Phase 0 measures ~180–210 ms until the Phase 1 index cache.
 
 ## 5. Repository Structure (`zvirox/hey-hi-hello`)
 
@@ -125,27 +127,31 @@ A single-package repository allows `npx skills add zvirox/hey-hi-hello` and `npx
 hey-hi-hello/
 ├── SKILL.md                  # Root entry-point skill (enables `npx skills add zvirox/hey-hi-hello`)
 ├── package.json              # Exposes `bin: { "hey-hi-hello": "./dist/cli.js" }`
-├── tsconfig.json             # Strict TypeScript config
+├── tsconfig.json             # Strict TypeScript config (src + tests)
 ├── biome.json                # Linting and formatting rules
+├── vitest.config.ts          # Vitest configuration
 ├── tsup.config.ts            # Single-file ESM CLI bundle config
+├── .gitignore                # node_modules/, dist/, *.tgz
 ├── docs/
 │   ├── PRD.md                # Product Requirements Document
+│   ├── ARCHITECTURE.md       # System architecture reference
 │   ├── DISTRIBUTION.md       # This document
-│   └── ARCHITECTURE.md       # System architecture reference
+│   └── PLAN.md               # Phased delivery plan & task checklist
 ├── src/
-│   ├── cli.ts                # Entry point & Commander subcommands
-│   ├── init.ts               # Interactive cross-platform setup wizard
-│   ├── scanner.ts            # OS-aware agent & SKILL.md discovery
-│   ├── parser.ts             # YAML frontmatter parser & token estimator
-│   ├── ranker.ts             # Pure-TS BM25 + tag/technology scorer
-│   ├── vault.ts              # Reversible `vault move` / `vault restore` + manifest
-│   ├── config.ts             # Zod schema & tri-state trust (trusted | unknown | disabled)
-│   └── doctor.ts             # Path, permission, symlink, and hook diagnostics
+│   ├── cli.ts                # Commander entry point, flags, JSON error contract
+│   ├── init.ts               # Entry-point installer + TTY confirmation
+│   ├── scanner.ts            # Root resolution, symlink safety, duplicate precedence
+│   ├── parser.ts             # YAML frontmatter parser, sanitizer, token estimator
+│   ├── ranker.ts             # Calibrated lexical scorer + decision bands
+│   ├── vault.ts              # Phase 1: reversible `vault move` / `vault restore` + manifest
+│   ├── config.ts             # Phase 1: Zod schema & tri-state trust resolution
+│   └── doctor.ts             # Phase 1: path, permission, symlink, and hook diagnostics
 ├── tests/
-│   ├── fixtures/             # Sample SKILL.md files (valid, malformed, symlinks)
-│   ├── scanner.test.ts
-│   ├── ranker.test.ts
-│   └── vault.test.ts
+│   ├── helpers.ts            # Temp-home + SKILL.md fixtures
+│   ├── parser.test.ts        # Frontmatter, BOM, caps, sanitizer, slugifier
+│   ├── scanner.test.ts       # Symlink, hardlink, precedence, custom roots
+│   ├── ranker.test.ts        # Score calibration, bands, strict trust
+│   └── cli.test.ts           # JSON contract, exit codes, init fail-closed
 └── README.md
 ```
 
@@ -162,6 +168,7 @@ hey-hi-hello/
 * `docs/` is excluded, keeping `npx hey-hi-hello` downloads minimal.
 * `SKILL.md` **must** ship: `init` copies it from the installed package into each selected agent's skills directory, so a global install without it would produce a broken setup.
 * `LICENSE` travels with the published artifact so the MIT terms follow the code.
+* `prepack` runs `tsup`, and `prepublishOnly` runs typecheck, lint, and tests, so a clean checkout cannot publish a tarball without a working `dist/cli.js`.
 
 ## 6. Vault & Trust Safety Guarantees in Distribution
 
@@ -171,7 +178,8 @@ hey-hi-hello/
 ## 7. Release & Publishing Workflow
 
 1. **Versioning:** Semantic Versioning (`semver`) managed via GitHub Releases.
-2. **CI Pipeline (GitHub Actions):**
+2. **CI Pipeline (GitHub Actions) — planned in Phase 4:**
    * Run `biome check`, `tsc --noEmit`, and `vitest run` on a matrix of `ubuntu-latest`, `macos-latest`, and `windows-latest`.
    * Verify `npx` execution and `SKILL.md` frontmatter validity.
-3. **Publish:** Automated `npm publish --provenance` on tagged releases (`v*.*.*`).
+   * Assert `npm pack --dry-run` includes `dist/cli.js`.
+3. **Publish:** Automated `npm publish --provenance` on tagged releases (`v*.*.*`). The local equivalents of these gates are `npm run check` and `npm pack --dry-run`.

@@ -1,0 +1,197 @@
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { cleanup, makeTempDir, writeSkill } from "./helpers.js";
+
+const CLI = path.resolve("dist/cli.js");
+
+let root: string;
+let home: string;
+let project: string;
+
+beforeEach(() => {
+  root = makeTempDir("hhh-cli-");
+  home = path.join(root, "home");
+  project = path.join(root, "project");
+  fs.mkdirSync(home, { recursive: true });
+  fs.mkdirSync(project, { recursive: true });
+});
+
+afterEach(() => {
+  cleanup(root);
+});
+
+function run(args: string[], options: { cwd?: string; home?: string } = {}) {
+  const result = spawnSync(process.execPath, [CLI, ...args], {
+    encoding: "utf8",
+    cwd: options.cwd ?? project,
+    env: {
+      ...process.env,
+      HOME: options.home ?? home,
+      CI: "",
+      NO_COLOR: "1",
+      VITEST: "",
+    },
+    timeout: 30_000,
+  });
+
+  return {
+    status: result.status,
+    stdout: result.stdout ?? "",
+    stderr: result.stderr ?? "",
+  };
+}
+
+function parseJson(result: { stdout: string }) {
+  return JSON.parse(result.stdout) as Record<string, unknown>;
+}
+
+describe("scan command", () => {
+  it("returns JSON and survives a recursive YAML alias", () => {
+    writeSkill(
+      home,
+      ".agents/skills/circular",
+      "name: circular\ndescription: circular alias\nloop: &a\n  self: *a",
+    );
+
+    const result = run(["scan", "--json"]);
+
+    expect(result.status).toBe(0);
+    const output = parseJson(result);
+    expect(output.ok).toBe(true);
+    expect((output.skills as unknown[]).length).toBe(1);
+  });
+
+  it("discovers BOM-prefixed skills with scalar tags", () => {
+    writeSkill(
+      home,
+      ".agents/skills/bom",
+      "name: bom\ndescription: bom\ntags: rust, cli",
+      "body",
+      true,
+    );
+
+    const result = run(["scan", "--json"]);
+    const output = parseJson(result);
+    const skills = output.skills as Array<{ id: string; tags: string[] }>;
+
+    expect(result.status).toBe(0);
+    expect(skills.map((skill) => skill.id)).toEqual(["bom"]);
+    expect(skills[0]?.tags).toEqual(["rust", "cli"]);
+  });
+});
+
+describe("rank command", () => {
+  it("validates --min-score and returns a structured usage error", () => {
+    for (const value of ["abc", "55abc", "1e2", "-5", "0x10"]) {
+      const result = run(["rank", "security audit", "--min-score", value, "--json"]);
+      expect(result.status).toBe(2);
+      const output = parseJson(result) as { ok: boolean; error: { code: string } };
+      expect(output.ok).toBe(false);
+      expect(output.error.code).toBe("USAGE");
+    }
+  });
+
+  it("rejects negative --top values", () => {
+    const result = run(["rank", "security audit", "--top", "-1", "--json"]);
+    expect(result.status).toBe(2);
+    expect((parseJson(result) as { error: { code: string } }).error.code).toBe("USAGE");
+  });
+
+  it("accepts a prompt beginning with a dash", () => {
+    const result = run(["rank", "-debug the failing test", "--json"]);
+    expect(result.status).toBe(0);
+    const output = parseJson(result) as { ok: boolean; query: string };
+    expect(output.ok).toBe(true);
+    expect(output.query).toBe("-debug the failing test");
+  });
+
+  it("resolves a relative custom path against --cwd", () => {
+    writeSkill(project, "custom-skills/custom-a", "name: custom-a\ndescription: custom skill");
+
+    const result = run([
+      "rank",
+      "custom",
+      "--custom",
+      "./custom-skills",
+      "--cwd",
+      project,
+      "--json",
+    ]);
+    const output = parseJson(result) as {
+      discoveredCount: number;
+      selected: Array<{ skill: { id: string } }>;
+    };
+
+    expect(result.status).toBe(0);
+    expect(output.discoveredCount).toBe(1);
+    expect(output.selected[0]?.skill.id).toBe("custom-a");
+  });
+
+  it("surfaces scan collisions in rank output", () => {
+    writeSkill(home, ".agents/skills/one", "name: duplicate\ndescription: security audit one");
+    writeSkill(home, ".agents/skills/two", "name: duplicate\ndescription: security audit two");
+
+    const result = run(["rank", "security audit", "--json"]);
+    const output = parseJson(result) as {
+      scan: { collisionsCount: number; collisionSamples: unknown[] };
+    };
+
+    expect(result.status).toBe(0);
+    expect(output.scan.collisionsCount).toBe(1);
+    expect(output.scan.collisionSamples).toHaveLength(1);
+  });
+
+  it("returns a structured usage error when the prompt is missing", () => {
+    const result = run(["rank", "--json"]);
+    expect(result.status).toBe(2);
+    expect((parseJson(result) as { error: { code: string } }).error.code).toBe("USAGE");
+  });
+});
+
+describe("init command", () => {
+  it("fails closed in a non-TTY shell without flags and mutates nothing", () => {
+    fs.mkdirSync(path.join(home, ".claude"), { recursive: true });
+
+    const result = run(["init", "--json"]);
+    const output = parseJson(result) as { ok: boolean; error: { code: string; message: string } };
+
+    expect(result.status).toBe(2);
+    expect(output.ok).toBe(false);
+    expect(output.error.code).toBe("USAGE");
+    expect(output.error.message).toContain("Non-interactive shell detected");
+    expect(fs.existsSync(path.join(home, ".claude/skills"))).toBe(false);
+  });
+
+  it("installs the entry-point skill into detected agents with --yes", () => {
+    fs.mkdirSync(path.join(home, ".claude"), { recursive: true });
+
+    const result = run(["init", "--yes", "--json"]);
+    const output = parseJson(result) as {
+      ok: boolean;
+      installed: Array<{ agent: string; status: string }>;
+    };
+
+    expect(result.status).toBe(0);
+    expect(output.ok).toBe(true);
+    expect(output.installed).toEqual([
+      expect.objectContaining({ agent: "claude", status: "installed" }),
+    ]);
+    expect(fs.existsSync(path.join(home, ".claude/skills/hey-hi-hello/SKILL.md"))).toBe(true);
+  });
+
+  it("creates the vault only when --vault is passed", () => {
+    fs.mkdirSync(path.join(home, ".claude"), { recursive: true });
+
+    const withoutVault = run(["init", "--yes", "--json"]);
+    expect(withoutVault.status).toBe(0);
+    expect(fs.existsSync(path.join(home, ".hey-hi-hello/vault"))).toBe(false);
+
+    const withVault = run(["init", "--yes", "--vault", "--json"]);
+    const output = parseJson(withVault) as { vaultStatus: string };
+    expect(withVault.status).toBe(0);
+    expect(output.vaultStatus).toBe("created");
+    expect(fs.existsSync(path.join(home, ".hey-hi-hello/vault"))).toBe(true);
+  });
+});

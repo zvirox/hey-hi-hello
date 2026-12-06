@@ -1,0 +1,175 @@
+import { describe, expect, it } from "vitest";
+import { DEFAULT_MIN_SCORE, rankSkills, scoreBand, tokenize } from "../src/ranker.js";
+import type { SkillRecord } from "../src/types.js";
+
+function skill(overrides: Partial<SkillRecord> = {}): SkillRecord {
+  return {
+    id: "default-skill",
+    name: "default-skill",
+    description: "default description",
+    tags: [],
+    sourcePath: "/tmp/default-skill",
+    skillFile: "/tmp/default-skill/SKILL.md",
+    scope: "shared",
+    trust: "unknown",
+    contentHash: `sha256:${"0".repeat(64)}`,
+    estimatedTokens: 10,
+    extraFrontmatter: {},
+    ...overrides,
+  };
+}
+
+describe("tokenize", () => {
+  it("splits hyphenated names so frontend-ui matches frontend ui", () => {
+    expect(tokenize("frontend-ui")).toEqual(["frontend", "ui"]);
+  });
+
+  it("keeps single-letter language names", () => {
+    expect(tokenize("C and R")).toEqual(["c", "r"]);
+  });
+
+  it("handles non-Latin text", () => {
+    expect(tokenize("数据分析")).toEqual(["数据分析"]);
+  });
+
+  it("stems common suffixes", () => {
+    expect(tokenize("testing tools")).toEqual(tokenize("test tool"));
+  });
+});
+
+describe("rankSkills", () => {
+  it("matches frontend ui to frontend-ui", () => {
+    const result = rankSkills(
+      "frontend ui",
+      [skill({ id: "frontend-ui", name: "frontend-ui", description: "frontend interfaces" })],
+      { minScore: DEFAULT_MIN_SCORE },
+    );
+
+    expect(result.selected).toHaveLength(1);
+    expect(result.selected[0]?.score).toBeGreaterThanOrEqual(70);
+  });
+
+  it("drops a single weak description match", () => {
+    const result = rankSkills(
+      "implement an accessible settings dashboard",
+      [
+        skill({
+          id: "update-cursor-settings",
+          name: "update-cursor-settings",
+          description: "update settings for cursor",
+        }),
+        skill({
+          id: "frontend-ui",
+          name: "frontend-ui",
+          description: "build accessible frontend interfaces, settings screens, and dashboards",
+        }),
+      ],
+      { minScore: DEFAULT_MIN_SCORE },
+    );
+
+    expect(result.selected.map((item) => item.skill.id)).toEqual(["frontend-ui"]);
+  });
+
+  it("keeps scores stable when unrelated skills are added", () => {
+    const target = skill({
+      id: "security-audit",
+      name: "security-audit",
+      description: "security guidance and vulnerability review",
+    });
+    const unrelated = Array.from({ length: 50 }, (_, index) =>
+      skill({
+        id: `unrelated-${index}`,
+        name: `unrelated-${index}`,
+        description: "cooking recipes and gardening tips",
+      }),
+    );
+
+    const alone = rankSkills("security audit", [target], { minScore: 0 });
+    const crowded = rankSkills("security audit", [target, ...unrelated], { minScore: 0 });
+
+    expect(alone.selected[0]?.score).toBe(crowded.selected[0]?.score);
+  });
+
+  it("excludes the router's own skill by default", () => {
+    const result = rankSkills(
+      "hey hi hello",
+      [skill({ id: "hey-hi-hello", name: "hey-hi-hello", description: "hey hi hello" })],
+      { minScore: 0 },
+    );
+
+    expect(result.selected).toHaveLength(0);
+  });
+
+  it("applies strict trust only to custom global directories", () => {
+    const customUnknown = skill({
+      id: "custom-unknown",
+      name: "custom-unknown",
+      description: "security audit",
+      scope: "global",
+      trust: "unknown",
+    });
+    const customTrusted = skill({
+      id: "custom-trusted",
+      name: "custom-trusted",
+      description: "security audit",
+      scope: "global",
+      trust: "trusted",
+    });
+    const sharedUnknown = skill({
+      id: "shared-unknown",
+      name: "shared-unknown",
+      description: "security audit",
+      scope: "shared",
+      trust: "unknown",
+    });
+
+    const result = rankSkills("security audit", [customUnknown, customTrusted, sharedUnknown], {
+      strictTrust: true,
+      minScore: 0,
+    });
+
+    expect(result.selected.map((item) => item.skill.id).sort()).toEqual([
+      "custom-trusted",
+      "shared-unknown",
+    ]);
+  });
+
+  it("returns non-empty results for a non-Latin query", () => {
+    const result = rankSkills(
+      "数据分析",
+      [
+        skill({
+          id: "data-analysis",
+          name: "数据分析",
+          description: "数据处理和可视化",
+        }),
+      ],
+      { minScore: 0 },
+    );
+
+    expect(result.selected).toHaveLength(1);
+    expect(result.selected[0]?.score).toBeGreaterThan(0);
+  });
+
+  it("clamps topK to a positive value", () => {
+    const result = rankSkills(
+      "security audit",
+      [
+        skill({ id: "one", name: "security-audit", description: "security audit" }),
+        skill({ id: "two", name: "security-review", description: "security audit" }),
+      ],
+      { topK: 0, minScore: 0 },
+    );
+
+    expect(result.selected).toHaveLength(1);
+  });
+});
+
+describe("scoreBand", () => {
+  it("uses the PRD decision bands", () => {
+    expect(scoreBand(85)).toBe("strong");
+    expect(scoreBand(70)).toBe("relevant");
+    expect(scoreBand(55)).toBe("supporting");
+    expect(scoreBand(54)).toBe("excluded");
+  });
+});

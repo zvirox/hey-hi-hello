@@ -1,0 +1,149 @@
+# Hey-Hi-Hello — Project Planning & Phased Roadmap
+
+**Repository:** `https://github.com/zvirox/hey-hi-hello`  
+**Package:** `hey-hi-hello` (TypeScript / Node.js 20+ LTS)  
+**Aligned With:** `docs/PRD.md`, `docs/DISTRIBUTION.md`, `docs/ARCHITECTURE.md`  
+**Status:** Phase 0 implemented and hardened; validation of latency and real-task benefit is still open
+
+---
+
+## 1. Non-Negotiable Engineering Invariants
+
+Every phase must preserve these reconciled rules from the core specifications:
+
+1. **Zero Native Dependencies (v1):** Pure TypeScript bundled via `tsup` (`dist/cli.js`). No `better-sqlite3` or C++ addons that break `npx` on Windows.
+2. **Tri-State Trust:** Skills are `trusted` | `unknown` | `disabled`. Newly discovered skills default to `unknown`. Default ranking filters out **only** `disabled` and malformed skills.
+3. **Total Five-Scope Precedence:** Duplicate skill IDs resolve deterministically in order: `Project > Agent-specific > Global > Shared > Vault`.
+4. **Read-Only by Default / Reversible Vault:** Discovery and ranking never mutate files or execute scripts. Opt-in `vault move` / `vault restore` operations write atomic, versioned entries (`{ version: 1, entries: [...] }`) with **absolute paths** and `contentHash` to `~/.hey-hi-hello/vault-manifest.json`.
+5. **Fail-Closed Non-TTY / CI Guard:** Operational commands (`rank`, `scan`, `explain`, `inventory`, `doctor`, `vault`) are 100% non-interactive. `init` detects `!process.stdin.isTTY || process.env.CI` and exits non-zero without touching the filesystem unless `--yes` (all detected agents) or `--agents <list>` (explicit targets) is passed.
+6. **Split Latency Budgets:** Track **in-process ranking** (`< 50 ms`) separately from **CLI wall-clock cold start** (`< 150 ms`).
+7. **Honest Activation Reporting:** Never report `loaded_verified` without explicit evidence from the host agent.
+
+---
+
+## 2. Phase 0 — Lean Prototype & Validation (Weekend MVP)
+
+**Objective:** Prove that local lexical ranking over ~157 real `SKILL.md` files selects the right skills fast enough to improve coding-agent output before building hooks or wizards.
+
+### Tasks
+- [x] **Repo Scaffold:** single-package TypeScript project (`package.json`, `tsconfig.json`, `biome.json`, `vitest.config.ts`, `tsup.config.ts`) with `bin: { "hey-hi-hello": "./dist/cli.js" }`.
+- [x] **Root Entry-Point Skill:** root `SKILL.md` (`hey-hi-hello`) instructing agents to call `hey-hi-hello rank "<prompt>" --json` with a version-pinned `npx` fallback.
+- [x] **Read-Only Scanner (`src/scanner.ts`):** canonicalizes every root, accepts symlinks into any configured root, rejects out-of-root targets, hard links, and oversized files, then applies `Project > Agent > Global > Shared > Vault` precedence.
+- [x] **Frontmatter Parser (`src/parser.ts`):** BOM-safe `yaml` frontmatter, scalar `tags` coercion, bounded unknown-field sanitization, slug IDs, and token estimation.
+- [x] **Ranker (`src/ranker.ts`):** calibrated coverage scorer with decision bands (`85–100`, `70–84`, `55–69`, `< 55`), explainable reasons, and `--min-score` default `55`.
+- [x] **Minimal CLI (`src/cli.ts`):** `rank`, `scan`, and a scriptable `init`, with strict flag validation, exit codes, and a JSON error contract.
+- [x] **Unit & CLI Tests:** 46 Vitest tests over temp `HOME` fixtures covering the P0/P1 defect classes.
+
+### Post-Audit Hardening (2026-12-06)
+- [x] Cross-root symlinks resolve correctly; 268 false `Symlink escapes configured root` issues are gone and the real inventory is 162 skills with 0 scan issues.
+- [x] Scalar `tags:` no longer drops real skills; UTF-8 BOM is stripped; whitespace-only names fail validation.
+- [x] Recursive YAML aliases, oversized tags, and 256 KB skill files are rejected instead of crashing or exhausting memory.
+- [x] `zod` upgraded to `4.6.7` (dev toolchain upgraded too); `npm audit` reports 0 vulnerabilities.
+- [x] `--json` errors are structured (`ok:false`), exit codes are `0/2/3`, and `rank` surfaces scan issue/collision samples.
+- [x] `lint`, `test`, `typecheck`, and `pack` gates are green; `prepack` guarantees `dist/cli.js` in the tarball.
+
+### Exit Criteria
+- [x] Scans and ranks the user's 162 installed skills with **zero file mutations**.
+- [x] **In-process ranking latency:** `< 50 ms` (measured ~5–7 ms).
+- [ ] **CLI wall-clock latency (cold start):** `< 150 ms` (measured ~180–210 ms; blocked on the Phase 1 `index.json` cache).
+- [ ] Manual `/hey-hi-hello` tested on **10 real tasks** in Claude Code or OpenCode with verifiable improvement in skill selection.
+
+---
+
+## 3. Phase 1 — Vault, Config & Reliable Manual Mode
+
+**Objective:** Eliminate the skill system-prompt token tax and deliver a polished, cross-platform manual workflow across all five target agents.
+
+### Tasks
+- [ ] **Configuration & Trust (`src/config.ts`):** Implement Zod-validated `~/.config/hey-hi-hello/config.yaml` with tri-state trust (`trusted` | `unknown` | `disabled`) and configurable budgets.
+- [x] **Five-Scope Precedence:** `Project > Agent-specific > Global > Shared > Vault` deduplication with canonical root classification is implemented in `scanner.ts`.
+- [ ] **Dependency Resolution & Budgeting:** Resolve declared skill dependencies recursively (with cycle detection) and enforce skill-count (max 8) and token-budget (12,000 default) caps with `deferred_budget` status.
+- [ ] **Reversible Skill Vault (`src/vault.ts`):**
+  - Implement `hey-hi-hello vault move <skill>` and `hey-hi-hello vault restore [skill | --all]`.
+  - Atomic writes (`vault-manifest.json.tmp` -> rename) using `{ version: 1, entries: [...] }` and resolved absolute paths.
+  - Hash verification on restore.
+- [ ] **Full Operational CLI:** Add `inventory`, `explain`, `config`, `status`, and `doctor` (checking paths, symlinks, permissions, and Windows copy-vs-symlink rules); `scan` already exists.
+- [ ] **Setup Wizard (`src/init.ts`) — partially complete:**
+  - [x] Non-TTY / CI fail-closed guard (`!process.stdin.isTTY || process.env.CI` exits non-zero with the flag hint and zero mutations).
+  - [x] Accessible scriptable flags: `--yes` / `-y`, `--agents <list>`, `--vault`, `--no-hooks`.
+  - [ ] Replace the single confirmation question with the accessible `@clack/prompts` flow, and add hook wiring.
+- [ ] **Index Cache:** Add `~/.hey-hi-hello/index.json` with `mtime`/content-hash invalidation. This is the blocker for the `< 150 ms` cold-start target.
+
+### Exit Criteria
+- `vault move` followed by `vault restore --all` is 100% lossless and verified by unit/integration tests.
+- `init` passes both interactive TTY and non-TTY/CI fail-closed tests.
+- Manual `/hey-hi-hello` workflow verified on Claude Code, OpenCode, Codex, Cursor, and Antigravity.
+
+---
+
+## 4. Phase 2 — Automatic Routing & First Agent Hooks
+
+**Objective:** Enable zero-mention pre-execution routing on agents that expose reliable lifecycle hooks, while keeping unsupported agents cleanly on manual fallback.
+
+### Tasks
+- [ ] **Adapter Contract (`src/adapters/types.ts`):** Implement `AgentAdapter`, `AgentCapabilities`, and two-mode `ActivationResult` (`direct_api` | `prompt_injection` | `cli_directive`).
+- [ ] **Claude Code Adapter (`src/adapters/claude.ts`):**
+  - Validate installed Claude Code `UserPromptSubmit` hook contract.
+  - Implement `prompt_injection` output returning top ranked skills and Vault/native paths.
+- [ ] **OpenCode Adapter (`src/adapters/opencode.ts`):**
+  - Validate OpenCode plugin lifecycle API and native `skill` tool.
+  - Implement `direct_api` activation with honest `loaded_verified` / `invocation_requested` reporting.
+- [ ] **Codex, Cursor & Antigravity Adapters:** Implement path discovery, capability detection, and explicit manual-fallback reporting.
+- [ ] **Recursion Prevention & Idempotency:** Add session-scoped routing state, unique routing event IDs, and bounded re-entry guards so injected prompts never loop.
+- [ ] **Failure Recovery:** Ensure hook or ranking errors report cleanly and allow the host agent to proceed with the user's original task.
+
+### Exit Criteria
+- Automatic routing fires before substantive coding in real Claude Code and OpenCode sessions without infinite recursion.
+- `hey-hi-hello status` accurately reports verified capabilities per installed agent.
+- Zero false `"loaded_verified"` claims across all adapters.
+
+---
+
+## 5. Phase 3 — Evaluation, Benchmarks & Optimization
+
+**Objective:** Measure ranking quality objectively and tune the engine before public release.
+
+### Tasks
+- [ ] **50-Prompt Benchmark Dataset (`tests/benchmarks/`):** Curate 50 human-reviewed prompts across Rust, TypeScript/APIs, Kotlin/Android, UI/UX, security auditing, debugging, performance, databases, Linux packaging, CI/CD, and architecture.
+- [ ] **Automated Evaluation Runner:** Compute `Precision@5`, `Recall@5`, false-activation rate, in-process latency, and cold-start latency.
+- [ ] **Scoring Weight Tuning:** Adjust BM25 and signal weights (`intent`, `description`, `tech`, `category`, `workspace`) based on benchmark error analysis.
+- [ ] **Conditional Scaling Upgrades (Only if Benchmark Requires):**
+  - Evaluate local semantic embeddings behind a feature flag if BM25 recall lags on ambiguous prompts.
+  - Evaluate Node's built-in `node:sqlite` only if inventories exceed 1,000+ skills.
+- [ ] **Additional Automatic Hooks:** Expand automatic routing to Codex, Cursor, and Antigravity if their official APIs support reliable prompt interception.
+
+### Exit Criteria
+- **Precision@5:** $\ge 85\%$ on the 50-prompt benchmark.
+- **Discovery Coverage:** 100% of valid fixture and configured paths.
+- **Zero regressions** in privacy (zero external network calls) and read-only scanning guarantees.
+
+---
+
+## 6. Phase 4 — Distribution, CI & Public Release (`v1.0.0`)
+
+**Objective:** Ship a clean, cross-platform npm package and GitHub release at `https://github.com/zvirox/hey-hi-hello`.
+
+### Tasks
+- [ ] **Tarball Hygiene:** Configure `package.json` `"files": ["dist", "SKILL.md", "README.md", "LICENSE"]` so `docs/` and `tests/` are excluded from npm downloads.
+- [ ] **Cross-Platform CI (GitHub Actions):** Run `biome check`, `tsc --noEmit`, and `vitest run` on `ubuntu-latest`, `macos-latest`, and `windows-latest`.
+- [ ] **Dual Install Verification:**
+  - Test `npx skills add zvirox/hey-hi-hello -g` end-to-end.
+  - Test `npx hey-hi-hello init --yes` and `npm install -g hey-hi-hello` across Linux, macOS, and Windows.
+- [ ] **Public Documentation:** Finalize `README.md` (quick start, Vault guide, agent matrix), `CONTRIBUTING.md`, `SECURITY.md`, and `CHANGELOG.md`.
+- [ ] **Automated Release:** Configure tagged GitHub Releases (`v*.*.*`) with `npm publish --provenance`.
+
+### Exit Criteria
+- Green CI across Linux, macOS, and Windows.
+- Both `npx` installation paths work out of the box on a clean machine.
+- `v1.0.0` published to npm and GitHub Releases.
+
+---
+
+## 7. Definition of Done (Per Feature)
+
+A feature or phase task is complete only when:
+1. TypeScript compiles cleanly under `strict: true` and passes `biome check`.
+2. Unit and integration tests pass via `vitest run`.
+3. Non-TTY / CI behavior and error paths are explicitly tested.
+4. No source skill files are modified outside opt-in `vault` commands.
+5. Documentation (`README.md` or `docs/`) reflects any CLI flag or config changes.

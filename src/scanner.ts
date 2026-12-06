@@ -1,0 +1,495 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { performance } from "node:perf_hooks";
+import { MAX_SKILL_BYTES, parseSkillContent } from "./parser.js";
+import {
+  type DiscoveryRoot,
+  SCOPE_PRECEDENCE,
+  type ScanCollision,
+  type ScanIssue,
+  type ScanResult,
+  type SkillRecord,
+  type TrustState,
+} from "./types.js";
+
+const IGNORED_DIRS = new Set([
+  ".git",
+  "node_modules",
+  "dist",
+  "build",
+  "target",
+  ".next",
+  "__pycache__",
+]);
+
+const MAX_SCAN_DEPTH = 4;
+
+const TRUST_PRECEDENCE: Record<TrustState, number> = {
+  trusted: 1,
+  unknown: 2,
+  disabled: 3,
+};
+
+interface ResolvedRoot {
+  root: DiscoveryRoot;
+  realPath: string;
+  isSymlink: boolean;
+}
+
+interface SkillHit {
+  filePath: string;
+  root: DiscoveryRoot;
+  viaSymlink: boolean;
+}
+
+function expandHome(value: string, home: string): string {
+  return value.replace(/^~(?=$|[\\/])/, home);
+}
+
+function samePath(left: string, right: string): boolean {
+  try {
+    return fs.realpathSync(left) === fs.realpathSync(right);
+  } catch {
+    return path.resolve(left) === path.resolve(right);
+  }
+}
+
+export function getDefaultDiscoveryRoots(
+  cwd: string,
+  customGlobalPaths: string[] = [],
+  home: string = os.homedir(),
+): DiscoveryRoot[] {
+  const resolvedCwd = path.resolve(cwd);
+  const resolvedHome = path.resolve(home);
+  const roots: DiscoveryRoot[] = [];
+
+  // When the project directory *is* the home directory, project roots and
+  // global roots are the same physical directories. Keeping both would label
+  // shared skills as project-scoped, so only the global set is registered.
+  if (!samePath(resolvedCwd, resolvedHome)) {
+    roots.push(
+      { path: path.resolve(resolvedCwd, ".claude/skills"), scope: "project", agent: "claude" },
+      { path: path.resolve(resolvedCwd, ".opencode/skills"), scope: "project", agent: "opencode" },
+      { path: path.resolve(resolvedCwd, ".cursor/skills"), scope: "project", agent: "cursor" },
+      { path: path.resolve(resolvedCwd, ".agents/skills"), scope: "project" },
+    );
+  }
+
+  roots.push(
+    // Agent-specific global directories
+    { path: path.resolve(resolvedHome, ".claude/skills"), scope: "agent", agent: "claude" },
+    {
+      path: path.resolve(resolvedHome, ".config/opencode/skills"),
+      scope: "agent",
+      agent: "opencode",
+    },
+    { path: path.resolve(resolvedHome, ".cursor/skills"), scope: "agent", agent: "cursor" },
+
+    // User-configured custom global directories (relative paths follow --cwd)
+    ...customGlobalPaths.map((entry) => {
+      const expanded = expandHome(entry, resolvedHome);
+      return {
+        path: path.isAbsolute(expanded)
+          ? path.resolve(expanded)
+          : path.resolve(resolvedCwd, expanded),
+        scope: "global" as const,
+      };
+    }),
+
+    // Shared Agent Skills directory
+    { path: path.resolve(resolvedHome, ".agents/skills"), scope: "shared" },
+
+    // Hey-Hi-Hello Vault
+    { path: path.resolve(resolvedHome, ".hey-hi-hello/vault"), scope: "vault" },
+  );
+
+  // Drop textual duplicates before touching the filesystem.
+  const seen = new Set<string>();
+  return roots.filter((root) => {
+    if (seen.has(root.path)) return false;
+    seen.add(root.path);
+    return true;
+  });
+}
+
+/**
+ * Resolve roots to canonical paths and collapse aliases.
+ *
+ * A canonical directory wins over a symlink alias. When both candidates are
+ * canonical, the higher-precedence scope wins, then the lexicographically
+ * smaller path makes the result deterministic.
+ */
+function resolveRoots(roots: DiscoveryRoot[]): ResolvedRoot[] {
+  const byRealPath = new Map<string, ResolvedRoot>();
+
+  for (const root of roots) {
+    let realPath: string;
+    try {
+      realPath = fs.realpathSync(root.path);
+    } catch {
+      continue;
+    }
+
+    let isSymlink = false;
+    try {
+      isSymlink = fs.lstatSync(root.path).isSymbolicLink();
+    } catch {
+      // The path exists (realpath succeeded), so this is only a transient race.
+    }
+
+    const candidate: ResolvedRoot = { root, realPath, isSymlink };
+    const existing = byRealPath.get(realPath);
+    if (!existing) {
+      byRealPath.set(realPath, candidate);
+      continue;
+    }
+
+    if (existing.isSymlink && !candidate.isSymlink) {
+      byRealPath.set(realPath, candidate);
+      continue;
+    }
+    if (existing.isSymlink === candidate.isSymlink) {
+      const existingRank = SCOPE_PRECEDENCE[existing.root.scope];
+      const candidateRank = SCOPE_PRECEDENCE[candidate.root.scope];
+      if (
+        candidateRank < existingRank ||
+        (candidateRank === existingRank &&
+          candidate.root.path.localeCompare(existing.root.path) < 0)
+      ) {
+        byRealPath.set(realPath, candidate);
+      }
+    }
+  }
+
+  return Array.from(byRealPath.values()).sort(
+    (left, right) =>
+      SCOPE_PRECEDENCE[left.root.scope] - SCOPE_PRECEDENCE[right.root.scope] ||
+      left.root.path.localeCompare(right.root.path),
+  );
+}
+
+export function isPathInsideAnyRoot(allowedRoots: string[], candidateRealPath: string): boolean {
+  const normalize = (value: string): string =>
+    process.platform === "win32" ? value.toLowerCase() : value;
+
+  return allowedRoots.some((root) => {
+    const rel = path.relative(normalize(root), normalize(candidateRealPath));
+    return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
+  });
+}
+
+function collectSkillFiles(
+  allowedRoots: string[],
+  currentDir: string,
+  depth: number,
+  results: SkillHit[],
+  issues: ScanIssue[],
+  visitedDirs: Set<string>,
+  viaSymlink: boolean,
+  root: DiscoveryRoot,
+): void {
+  if (depth > MAX_SCAN_DEPTH) return;
+
+  let realDir: string;
+  try {
+    realDir = fs.realpathSync(currentDir);
+  } catch {
+    issues.push({ path: currentDir, reason: "Unreadable directory (realpath failed)" });
+    return;
+  }
+  if (visitedDirs.has(realDir)) return;
+  visitedDirs.add(realDir);
+
+  let entries: fs.Dirent[];
+  try {
+    entries = fs.readdirSync(realDir, { withFileTypes: true });
+  } catch (err) {
+    issues.push({
+      path: realDir,
+      reason: `Unreadable directory: ${err instanceof Error ? err.message : String(err)}`,
+    });
+    return;
+  }
+
+  for (const entry of entries) {
+    if (IGNORED_DIRS.has(entry.name)) continue;
+
+    const fullPath = path.join(realDir, entry.name);
+
+    if (entry.isSymbolicLink()) {
+      let realTarget: string;
+      try {
+        realTarget = fs.realpathSync(fullPath);
+      } catch (err) {
+        issues.push({
+          path: fullPath,
+          reason: `Broken symlink: ${err instanceof Error ? err.message : String(err)}`,
+        });
+        continue;
+      }
+
+      if (!isPathInsideAnyRoot(allowedRoots, realTarget)) {
+        issues.push({
+          path: fullPath,
+          reason: `Symlink escapes configured roots (${realTarget})`,
+        });
+        continue;
+      }
+
+      let targetStat: fs.Stats;
+      try {
+        targetStat = fs.statSync(realTarget);
+      } catch (err) {
+        issues.push({
+          path: fullPath,
+          reason: `Broken symlink target: ${err instanceof Error ? err.message : String(err)}`,
+        });
+        continue;
+      }
+
+      if (targetStat.isDirectory()) {
+        collectSkillFiles(
+          allowedRoots,
+          realTarget,
+          depth + 1,
+          results,
+          issues,
+          visitedDirs,
+          true,
+          root,
+        );
+      } else if (targetStat.isFile() && entry.name.toLowerCase() === "skill.md") {
+        results.push({ filePath: realTarget, root, viaSymlink: true });
+      }
+      continue;
+    }
+
+    if (entry.isDirectory()) {
+      collectSkillFiles(
+        allowedRoots,
+        fullPath,
+        depth + 1,
+        results,
+        issues,
+        visitedDirs,
+        viaSymlink,
+        root,
+      );
+    } else if (entry.isFile() && entry.name.toLowerCase() === "skill.md") {
+      results.push({ filePath: fullPath, root, viaSymlink });
+    }
+  }
+}
+
+function parseSkillFile(
+  hit: SkillHit,
+  allowedRoots: string[],
+  issues: ScanIssue[],
+): SkillRecord | null {
+  const filePath = hit.filePath;
+
+  let realFilePath: string;
+  try {
+    realFilePath = fs.realpathSync(filePath);
+  } catch (err) {
+    issues.push({
+      path: filePath,
+      reason: `Failed to resolve file: ${err instanceof Error ? err.message : String(err)}`,
+    });
+    return null;
+  }
+
+  // Re-check immediately before reading; the discovery pass is not a trust boundary.
+  if (!isPathInsideAnyRoot(allowedRoots, realFilePath)) {
+    issues.push({
+      path: filePath,
+      reason: `Skill file escapes configured roots (${realFilePath})`,
+    });
+    return null;
+  }
+
+  let stat: fs.Stats;
+  try {
+    stat = fs.statSync(realFilePath);
+  } catch (err) {
+    issues.push({
+      path: filePath,
+      reason: `Failed to stat file: ${err instanceof Error ? err.message : String(err)}`,
+    });
+    return null;
+  }
+
+  if (stat.size > MAX_SKILL_BYTES) {
+    issues.push({
+      path: filePath,
+      reason: `Skill file exceeds ${MAX_SKILL_BYTES} bytes (${stat.size})`,
+    });
+    return null;
+  }
+
+  if (stat.nlink > 1) {
+    issues.push({
+      path: filePath,
+      reason: `Hard-linked skill file rejected (nlink=${stat.nlink})`,
+    });
+    return null;
+  }
+
+  let content: string;
+  try {
+    content = fs.readFileSync(realFilePath, "utf8");
+  } catch (err) {
+    issues.push({
+      path: filePath,
+      reason: `Failed to read file: ${err instanceof Error ? err.message : String(err)}`,
+    });
+    return null;
+  }
+
+  const parsed = parseSkillContent(content);
+  if (!parsed.ok) {
+    issues.push({ path: filePath, reason: parsed.reason });
+    return null;
+  }
+
+  const { value } = parsed;
+  const record: SkillRecord = {
+    id: value.id,
+    name: value.name,
+    description: value.description,
+    tags: value.tags,
+    sourcePath: path.dirname(realFilePath),
+    skillFile: realFilePath,
+    scope: hit.root.scope,
+    trust: "unknown",
+    contentHash: value.contentHash,
+    estimatedTokens: value.estimatedTokens,
+    extraFrontmatter: value.extraFrontmatter,
+    ...(value.category !== undefined ? { category: value.category } : {}),
+    ...(hit.root.agent !== undefined ? { agent: hit.root.agent } : {}),
+  };
+
+  return record;
+}
+
+function compareRecords(left: SkillRecord, right: SkillRecord): number {
+  return (
+    SCOPE_PRECEDENCE[left.scope] - SCOPE_PRECEDENCE[right.scope] ||
+    TRUST_PRECEDENCE[left.trust] - TRUST_PRECEDENCE[right.trust] ||
+    left.skillFile.localeCompare(right.skillFile)
+  );
+}
+
+function preferHit(candidate: SkillHit, existing: SkillHit): boolean {
+  if (candidate.viaSymlink !== existing.viaSymlink) return !candidate.viaSymlink;
+  const scopeDiff = SCOPE_PRECEDENCE[candidate.root.scope] - SCOPE_PRECEDENCE[existing.root.scope];
+  if (scopeDiff !== 0) return scopeDiff < 0;
+  return candidate.filePath.localeCompare(existing.filePath) < 0;
+}
+
+export function scanSkills(
+  options: {
+    cwd?: string;
+    customPaths?: string[];
+    homeDir?: string;
+  } = {},
+): ScanResult {
+  const start = performance.now();
+  const cwd = options.cwd ?? process.cwd();
+  const roots = getDefaultDiscoveryRoots(cwd, options.customPaths ?? [], options.homeDir);
+  const issues: ScanIssue[] = [];
+
+  for (const root of roots) {
+    if (root.scope === "global" && !fs.existsSync(root.path)) {
+      issues.push({
+        path: root.path,
+        reason: "Configured custom root does not exist",
+      });
+    }
+  }
+
+  const resolvedRoots = resolveRoots(roots);
+  const allowedRoots = resolvedRoots.map((entry) => entry.realPath);
+
+  const byPhysicalFile = new Map<string, SkillHit>();
+
+  for (const entry of resolvedRoots) {
+    const hits: SkillHit[] = [];
+    collectSkillFiles(
+      allowedRoots,
+      entry.realPath,
+      0,
+      hits,
+      issues,
+      new Set<string>(),
+      entry.isSymlink,
+      entry.root,
+    );
+
+    for (const hit of hits) {
+      let canonical: string;
+      try {
+        canonical = fs.realpathSync(hit.filePath);
+      } catch {
+        canonical = hit.filePath;
+      }
+
+      const normalizedHit: SkillHit = { ...hit, filePath: canonical };
+      const existing = byPhysicalFile.get(canonical);
+      if (!existing || preferHit(normalizedHit, existing)) {
+        byPhysicalFile.set(canonical, normalizedHit);
+      }
+    }
+  }
+
+  const chosenHits = Array.from(byPhysicalFile.values()).sort(
+    (left, right) =>
+      SCOPE_PRECEDENCE[left.root.scope] - SCOPE_PRECEDENCE[right.root.scope] ||
+      left.filePath.localeCompare(right.filePath),
+  );
+
+  const byId = new Map<string, SkillRecord>();
+  const collisions: ScanCollision[] = [];
+
+  for (const hit of chosenHits) {
+    const record = parseSkillFile(hit, allowedRoots, issues);
+    if (!record) continue;
+
+    const existing = byId.get(record.id);
+    if (!existing) {
+      byId.set(record.id, record);
+      continue;
+    }
+
+    if (compareRecords(record, existing) < 0) {
+      collisions.push({
+        skillId: record.id,
+        keptPath: record.skillFile,
+        keptScope: record.scope,
+        droppedPath: existing.skillFile,
+        droppedScope: existing.scope,
+      });
+      byId.set(record.id, record);
+    } else {
+      collisions.push({
+        skillId: record.id,
+        keptPath: existing.skillFile,
+        keptScope: existing.scope,
+        droppedPath: record.skillFile,
+        droppedScope: record.scope,
+      });
+    }
+  }
+
+  const skills = Array.from(byId.values()).sort((left, right) => left.id.localeCompare(right.id));
+
+  return {
+    ok: true,
+    skills,
+    checkedRoots: resolvedRoots.map((entry) => entry.root),
+    collisions,
+    issues,
+    scanMs: Number((performance.now() - start).toFixed(2)),
+  };
+}

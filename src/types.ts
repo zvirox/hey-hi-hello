@@ -1,0 +1,106 @@
+export type AgentType = "claude" | "codex" | "antigravity" | "opencode" | "cursor";
+
+export type TrustState = "trusted" | "unknown" | "disabled";
+
+/**
+ * Total duplicate precedence order (lowest number wins):
+ * project (1) > agent (2) > global (3) > shared (4) > vault (5)
+ */
+export type SkillScope = "project" | "agent" | "global" | "shared" | "vault";
+
+export const SCOPE_PRECEDENCE: Record<SkillScope, number> = {
+  project: 1,
+  agent: 2,
+  global: 3,
+  shared: 4,
+  vault: 5,
+};
+
+export interface DiscoveryRoot {
+  path: string;
+  scope: SkillScope;
+  agent?: AgentType;
+}
+
+export interface SkillRecord {
+  id: string;
+  name: string;
+  description: string;
+  category?: string;
+  tags: string[];
+  /** Directory containing the skill. */
+  sourcePath: string;
+  /** Absolute path to the SKILL.md file that was read. */
+  skillFile: string;
+  scope: SkillScope;
+  agent?: AgentType;
+  trust: TrustState;
+  /** Full sha256 digest, prefixed with `sha256:`. */
+  contentHash: string;
+  estimatedTokens: number;
+  /** Unknown frontmatter fields, bounded and sanitized for JSON output. */
+  extraFrontmatter: Record<string, unknown>;
+}
+
+export interface ScanCollision {
+  skillId: string;
+  keptPath: string;
+  keptScope: SkillScope;
+  droppedPath: string;
+  droppedScope: SkillScope;
+}
+
+export interface ScanIssue {
+  path: string;
+  reason: string;
+}
+
+export interface ScanResult {
+  ok: true;
+  skills: SkillRecord[];
+  checkedRoots: DiscoveryRoot[];
+  collisions: ScanCollision[];
+  issues: ScanIssue[];
+  scanMs: number;
+}
+
+export type RankBand = "strong" | "relevant" | "supporting" | "excluded";
+
+export interface RankedSkill {
+  skill: SkillRecord;
+  score: number;
+  band: RankBand;
+  matchedTerms: string[];
+  matchedFields: string[];
+  reason: string;
+}
+
+export interface ScanSummary {
+  checkedRoots: number;
+  issuesCount: number;
+  collisionsCount: number;
+  issueSamples: ScanIssue[];
+  collisionSamples: ScanCollision[];
+}
+
+export interface RankOutput {
+  ok: true;
+  query: string;
+  discoveredCount: number;
+  eligibleCount: number;
+  selected: RankedSkill[];
+  scan: ScanSummary;
+  timing: {
+    scanMs: number;
+    inProcessRankMs: number;
+    totalWallClockMs: number;
+  };
+}
+
+export interface ErrorOutput {
+  ok: false;
+  error: {
+    code: "USAGE" | "CONFIG" | "INTERNAL";
+    message: string;
+  };
+}

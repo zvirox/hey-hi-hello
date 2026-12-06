@@ -1,0 +1,453 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { performance } from "node:perf_hooks";
+import { createInterface } from "node:readline/promises";
+import { fileURLToPath } from "node:url";
+import { Command, CommanderError } from "commander";
+import { detectAgents, parseAgentList, runInit } from "./init.js";
+import { DEFAULT_MIN_SCORE, DEFAULT_TOP_K, rankSkills } from "./ranker.js";
+import { scanSkills } from "./scanner.js";
+import type { ErrorOutput, RankOutput, ScanIssue, ScanResult } from "./types.js";
+
+const MAX_TEXT_ISSUES = 20;
+
+type ErrorCode = "USAGE" | "CONFIG" | "INTERNAL";
+
+class CliError extends Error {
+  readonly code: ErrorCode;
+  readonly exitCode: number;
+
+  constructor(code: ErrorCode, message: string, exitCode = 2) {
+    super(message);
+    this.name = "CliError";
+    this.code = code;
+    this.exitCode = exitCode;
+  }
+}
+
+function readVersion(): string {
+  try {
+    const packageFile = fileURLToPath(new URL("../package.json", import.meta.url));
+    const parsed = JSON.parse(fs.readFileSync(packageFile, "utf8")) as { version?: string };
+    return parsed.version ?? "0.0.0";
+  } catch {
+    return "0.0.0";
+  }
+}
+
+/** Escape C0/C1 control characters (including ANSI and OSC 52) for human output. */
+export function sanitizeDisplay(value: string): string {
+  return value.replace(/\p{Cc}/gu, (character) => {
+    const code = character.charCodeAt(0).toString(16).padStart(2, "0");
+    return `\\x${code}`;
+  });
+}
+
+function formatJson(value: unknown, pretty: boolean): string {
+  return JSON.stringify(value, null, pretty ? 2 : 0);
+}
+
+function writeJson(value: unknown, pretty: boolean): void {
+  process.stdout.write(`${formatJson(value, pretty)}\n`);
+}
+
+function writeText(value: string): void {
+  process.stdout.write(`${value}\n`);
+}
+
+function resolveCwd(value: string): string {
+  const expanded = value.replace(/^~(?=$|[\\/])/, os.homedir());
+  const resolved = path.resolve(expanded);
+  let stat: fs.Stats;
+  try {
+    stat = fs.statSync(resolved);
+  } catch {
+    throw new CliError("USAGE", `--cwd does not exist: ${resolved}`);
+  }
+  if (!stat.isDirectory()) {
+    throw new CliError("USAGE", `--cwd is not a directory: ${resolved}`);
+  }
+  return resolved;
+}
+
+function parseBoundedInteger(flag: string, raw: string, min: number, max: number): number {
+  if (!/^\d+$/.test(raw)) {
+    throw new CliError("USAGE", `${flag} must be an integer between ${min} and ${max}.`);
+  }
+  const value = Number(raw);
+  if (!Number.isSafeInteger(value) || value < min || value > max) {
+    throw new CliError("USAGE", `${flag} must be an integer between ${min} and ${max}.`);
+  }
+  return value;
+}
+
+function printIssues(issues: ScanIssue[]): void {
+  if (issues.length === 0) return;
+  writeText("\nIssues:");
+  for (const issue of issues.slice(0, MAX_TEXT_ISSUES)) {
+    writeText(`  ! ${sanitizeDisplay(issue.path)}: ${sanitizeDisplay(issue.reason)}`);
+  }
+  if (issues.length > MAX_TEXT_ISSUES) {
+    writeText(`  … and ${issues.length - MAX_TEXT_ISSUES} more (use --json for the full list)`);
+  }
+}
+
+function printScan(result: ScanResult): void {
+  writeText(`Hey-Hi-Hello — Discovery Scan (${result.scanMs} ms)`);
+  writeText(`Roots checked: ${result.checkedRoots.length}`);
+  writeText(`Valid skills discovered: ${result.skills.length}`);
+  writeText(`Duplicate collisions resolved: ${result.collisions.length}`);
+  writeText(`Parse/symlink issues: ${result.issues.length}\n`);
+
+  for (const skill of result.skills) {
+    const agentTag = skill.agent === undefined ? "" : `/${skill.agent}`;
+    writeText(
+      `  - ${sanitizeDisplay(skill.id).padEnd(28)} [${skill.scope}${agentTag}/${skill.trust}] ~${skill.estimatedTokens} tok`,
+    );
+  }
+
+  printIssues(result.issues);
+}
+
+function printRank(output: RankOutput): void {
+  writeText("Hey-Hi-Hello — Skill Routing Report\n");
+  writeText(`Task: ${sanitizeDisplay(output.query)}`);
+  writeText(
+    `Discovered: ${output.discoveredCount} | Eligible: ${output.eligibleCount} | Selected: ${output.selected.length}`,
+  );
+  if (output.scan.issuesCount > 0 || output.scan.collisionsCount > 0) {
+    writeText(
+      `Scan warnings: ${output.scan.issuesCount} issue(s), ${output.scan.collisionsCount} collision(s)`,
+    );
+  }
+  writeText(
+    `Timing: scan ${output.timing.scanMs} ms | rank ${output.timing.inProcessRankMs} ms | process ${output.timing.totalWallClockMs} ms\n`,
+  );
+
+  if (output.selected.length === 0) {
+    writeText("No matching skills met the relevance threshold.");
+    return;
+  }
+
+  for (const item of output.selected) {
+    const trustTag = item.skill.trust === "unknown" ? " [unknown]" : "";
+    writeText(
+      `  • ${sanitizeDisplay(item.skill.id).padEnd(26)} score=${String(item.score).padStart(3)} (${item.band})${trustTag}`,
+    );
+    writeText(`    ${sanitizeDisplay(item.reason)} (${sanitizeDisplay(item.skill.skillFile)})`);
+  }
+}
+
+function scanSummary(result: ScanResult): RankOutput["scan"] {
+  return {
+    checkedRoots: result.checkedRoots.length,
+    issuesCount: result.issues.length,
+    collisionsCount: result.collisions.length,
+    issueSamples: result.issues.slice(0, 5),
+    collisionSamples: result.collisions.slice(0, 5),
+  };
+}
+
+function resolveAgentOption(
+  value: string | undefined,
+): ReturnType<typeof parseAgentList> | undefined {
+  if (value === undefined) return undefined;
+  try {
+    return parseAgentList(value);
+  } catch (err) {
+    throw new CliError("USAGE", err instanceof Error ? err.message : String(err));
+  }
+}
+
+function printInit(result: ReturnType<typeof runInit>): void {
+  writeText("Hey-Hi-Hello — Setup\n");
+  if (result.installed.length === 0) {
+    writeText("No agent entry-point skills were installed.");
+  } else {
+    for (const entry of result.installed) {
+      writeText(`  ${entry.status.padEnd(9)} ${entry.agent}: ${sanitizeDisplay(entry.path)}`);
+    }
+  }
+  if (result.vaultPath !== undefined) {
+    writeText(`  vault ${result.vaultStatus}: ${sanitizeDisplay(result.vaultPath)}`);
+  }
+  for (const warning of result.warnings) {
+    writeText(`  note: ${sanitizeDisplay(warning)}`);
+  }
+}
+
+function usageError(message: string): CliError {
+  return new CliError("USAGE", message);
+}
+
+/**
+ * Accept prompts that begin with a dash without requiring the caller to know
+ * about the `--` separator. Known flags are left alone.
+ */
+export function normalizeArgv(argv: string[]): string[] {
+  const rankIndex = argv.indexOf("rank");
+  if (rankIndex === -1) return argv;
+  if (argv.slice(rankIndex + 1).includes("--")) return argv;
+
+  const knownFlags = new Set([
+    "--json",
+    "--pretty",
+    "--strict-trust",
+    "--help",
+    "-h",
+    "--top",
+    "-k",
+    "--min-score",
+    "--cwd",
+    "--custom",
+  ]);
+
+  for (let index = rankIndex + 1; index < argv.length; index++) {
+    const argument = argv[index];
+    if (argument === undefined) break;
+    if (argument === "--") return argv;
+
+    if (argument === "--custom") {
+      index++;
+      while (index < argv.length && !argv[index]?.startsWith("-")) index++;
+      index--;
+      continue;
+    }
+
+    if (
+      argument === "--top" ||
+      argument === "-k" ||
+      argument === "--min-score" ||
+      argument === "--cwd"
+    ) {
+      index++;
+      continue;
+    }
+
+    if (/^-k\d+$/.test(argument)) continue;
+
+    if (argument.startsWith("-")) {
+      if (knownFlags.has(argument)) continue;
+      // Move trailing flags ahead of the separator so `rank -prompt --json`
+      // still parses --json as an option and the prompt as a single operand.
+      return [...argv.slice(0, index), ...argv.slice(index + 1), "--", argument];
+    }
+
+    break;
+  }
+
+  return argv;
+}
+
+const program = new Command();
+
+program
+  .name("hey-hi-hello")
+  .description("Local skill discovery and BM25 router for AI coding agents")
+  .version(readVersion())
+  .exitOverride();
+
+program
+  .command("scan")
+  .description("Discover and validate installed SKILL.md files (read-only)")
+  .option("--cwd <dir>", "Project directory to scan", process.cwd())
+  .option("--custom <paths...>", "Additional global skill directories")
+  .option("--json", "Output machine-readable JSON", false)
+  .option("--pretty", "Pretty-print JSON output", false)
+  .action((opts: { cwd: string; custom?: string[]; json: boolean; pretty: boolean }) => {
+    const result = scanSkills({
+      cwd: resolveCwd(opts.cwd),
+      ...(opts.custom ? { customPaths: opts.custom } : {}),
+    });
+
+    if (opts.json) {
+      writeJson(result, opts.pretty);
+      return;
+    }
+    printScan(result);
+  });
+
+program
+  .command("rank")
+  .description("Rank installed skills for a task prompt")
+  .argument("<prompt>", "Task prompt to analyze")
+  .option("-k, --top <number>", "Maximum skills to return", String(DEFAULT_TOP_K))
+  .option("--min-score <number>", "Minimum score (0-100)", String(DEFAULT_MIN_SCORE))
+  .option("--cwd <dir>", "Project directory to scan", process.cwd())
+  .option("--custom <paths...>", "Additional global skill directories")
+  .option("--strict-trust", "Require trusted status for custom global directories", false)
+  .option("--json", "Output machine-readable JSON", false)
+  .option("--pretty", "Pretty-print JSON output", false)
+  .action(
+    (
+      prompt: string,
+      opts: {
+        top: string;
+        minScore: string;
+        cwd: string;
+        custom?: string[];
+        strictTrust: boolean;
+        json: boolean;
+        pretty: boolean;
+      },
+    ) => {
+      if (prompt.trim().length === 0) {
+        throw usageError("The task prompt must not be empty.");
+      }
+
+      const cwd = resolveCwd(opts.cwd);
+      const topK = parseBoundedInteger("--top", opts.top, 1, 50);
+      const minScore = parseBoundedInteger("--min-score", opts.minScore, 0, 100);
+
+      const scan = scanSkills({
+        cwd,
+        ...(opts.custom ? { customPaths: opts.custom } : {}),
+      });
+
+      const ranked = rankSkills(prompt, scan.skills, {
+        topK,
+        minScore,
+        strictTrust: opts.strictTrust,
+        cwd,
+      });
+
+      const output: RankOutput = {
+        ok: true,
+        query: prompt,
+        discoveredCount: scan.skills.length,
+        eligibleCount: ranked.eligibleCount,
+        selected: ranked.selected,
+        scan: scanSummary(scan),
+        timing: {
+          scanMs: scan.scanMs,
+          inProcessRankMs: ranked.inProcessRankMs,
+          // performance.now() is measured from Node process start, so this
+          // includes module loading and argument parsing. Shell spawn overhead
+          // is still outside the process and must be measured externally.
+          totalWallClockMs: Number(performance.now().toFixed(2)),
+        },
+      };
+
+      if (opts.json) {
+        writeJson(output, opts.pretty);
+        return;
+      }
+      printRank(output);
+    },
+  );
+
+program
+  .command("init")
+  .description("Install the hey-hi-hello entry-point skill into detected agents")
+  .option("-y, --yes", "Install to all detected agents", false)
+  .option("--agents <list>", "Comma-separated agents: claude,codex,opencode,cursor")
+  .option("--vault", "Create the optional skill vault directory", false)
+  .option("--no-hooks", "Skip agent hook wiring (hooks are Phase 1)")
+  .option("--json", "Output machine-readable JSON", false)
+  .option("--pretty", "Pretty-print JSON output", false)
+  .action(
+    async (opts: {
+      yes: boolean;
+      agents?: string;
+      vault: boolean;
+      hooks: boolean;
+      json: boolean;
+      pretty: boolean;
+    }) => {
+      const agents = resolveAgentOption(opts.agents);
+      const nonInteractive = !process.stdin.isTTY || Boolean(process.env.CI);
+
+      if (!opts.yes && agents === undefined) {
+        if (nonInteractive) {
+          throw usageError(
+            "Non-interactive shell detected. Pass --yes for detected agents or --agents <list> to specify targets.",
+          );
+        }
+
+        const detected = detectAgents();
+        const names = detected.map((entry) => entry.agent).join(", ") || "none";
+        const prompt = createInterface({ input: process.stdin, output: process.stdout });
+        const answer = await prompt.question(
+          `Install hey-hi-hello for detected agents (${names})? [y/N] `,
+        );
+        prompt.close();
+
+        if (!/^y(es)?$/i.test(answer.trim())) {
+          writeText("Cancelled. No files were changed.");
+          return;
+        }
+      }
+
+      const result = runInit({
+        ...(opts.yes ? { yes: true } : {}),
+        ...(agents !== undefined ? { agents } : {}),
+        ...(opts.vault ? { vault: true } : {}),
+      });
+
+      if (opts.json) {
+        writeJson(result, opts.pretty);
+        return;
+      }
+      printInit(result);
+    },
+  );
+
+function errorFromCommander(error: CommanderError): CliError {
+  if (error.code === "commander.helpDisplayed" || error.code === "commander.version") {
+    return new CliError("USAGE", "", 0);
+  }
+  const message = error.message.replace(/^error:\s*/i, "").trim();
+  return new CliError("USAGE", message.length > 0 ? message : "Invalid command line.");
+}
+
+export async function main(argv: string[] = process.argv): Promise<number> {
+  const normalized = normalizeArgv(argv);
+  const wantsJson = normalized.includes("--json");
+
+  program.configureOutput({
+    writeOut: (text) => process.stdout.write(text),
+    writeErr: (text) => {
+      if (!wantsJson) process.stderr.write(text);
+    },
+  });
+
+  try {
+    await program.parseAsync(normalized);
+    return 0;
+  } catch (err) {
+    let cliError: CliError;
+
+    if (err instanceof CliError) {
+      cliError = err;
+    } else if (err instanceof CommanderError) {
+      cliError = errorFromCommander(err);
+    } else {
+      cliError = new CliError("INTERNAL", err instanceof Error ? err.message : String(err), 3);
+    }
+
+    if (cliError.exitCode === 0) return 0;
+
+    if (wantsJson) {
+      const output: ErrorOutput = {
+        ok: false,
+        error: { code: cliError.code, message: cliError.message },
+      };
+      writeJson(output, normalized.includes("--pretty"));
+    } else {
+      process.stderr.write(`error: ${cliError.message}\n`);
+    }
+    return cliError.exitCode;
+  }
+}
+
+if (!process.env.VITEST) {
+  main()
+    .then((code) => {
+      process.exitCode = code;
+    })
+    .catch((err: unknown) => {
+      process.stderr.write(`error: ${err instanceof Error ? err.message : String(err)}\n`);
+      process.exitCode = 3;
+    });
+}
