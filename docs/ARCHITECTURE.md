@@ -60,6 +60,26 @@ The system is built around four core architectural pillars:
                    HOST AGENT EXECUTES TASK
 ```
 
+Module view of a single `rank` run:
+
+```mermaid
+flowchart LR
+    subgraph Discovery
+        Roots["Configured roots<br/>project · agent · global · shared · vault"]
+        Scanner["scanner.ts<br/>canonical paths, caps, precedence"]
+        Parser["parser.ts<br/>frontmatter, BOM, tags, slug id"]
+    end
+    Config["config.ts<br/>trust from directory provenance"]
+    Ranker["ranker.ts<br/>coverage scorer + decision bands"]
+    Agent["Coding agent"]
+
+    Roots --> Scanner
+    Scanner --> Parser
+    Parser --> Ranker
+    Config --> Parser
+    Ranker -->|"ok: true, selected[]"| Agent
+```
+
 ---
 
 ## 3. Repository & Packaging Architecture
@@ -97,6 +117,8 @@ hey-hi-hello/
 ```
 
 **Packaging Rule:** `package.json` defines `"files": ["dist", "SKILL.md", "README.md", "LICENSE"]`. This keeps `docs/` and `tests/` out of the published npm tarball so `npx hey-hi-hello` downloads quickly. `prepack` runs `tsup`, so a clean checkout cannot publish without `dist/cli.js`.
+
+The full dependency table and its rationale live in [DISTRIBUTION.md §4](DISTRIBUTION.md#4-tech-stack-zero-native-dependency).
 
 ---
 
@@ -140,6 +162,19 @@ hey-hi-hello/
   * Decision bands (`85–100` strong, `70–84` relevant, `55–69` supporting, `< 55` exclude).
   * Default minimum score `55`, configurable via `--min-score`.
   * Dependency resolution and the hard skill/token caps are scheduled for Phase 3 in `docs/PLAN.md`.
+
+Relative signal quality — the weight each frontmatter field carries:
+
+| Signal | Field quality | Weight rationale |
+| :--- | :---: | :--- |
+| `name` | 1.00 | Direct statement of what the skill is |
+| `tags` | 0.92 | Author-curated keywords |
+| `category` | 0.85 | Structured but often absent |
+| `description` | 0.78 | Free text; the only field most real skills carry |
+| Project context | 0.70 | Weak corroboration from `package.json`, `Cargo.toml`, `pyproject.toml`, `go.mod` |
+
+Coverage is expanded with a square root and a small multi-field bonus, which is
+what stops a single weak description match from looking like a perfect one.
 
 ### 4.5 `vault.ts` (Opt-In Reversible Mutations)
 > **Status:** Phase 1. Phase 0 ships only the `init --vault` directory creation; move/restore is unimplemented.
