@@ -17,8 +17,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # macOS runners queue for a long time; one version there is enough to
-        # catch platform bugs, while Linux and Windows cover the version range.
+        # macOS coverage pins the Intel image: `macos-latest` is macOS 26 arm64,
+        # whose runners queue long enough that GitHub cancels the job before it
+        # starts. One macOS version is enough to catch platform bugs; Linux and
+        # Windows cover the Node version range.
         include:
           - os: ubuntu-latest
             node: "20.x"
@@ -28,7 +30,7 @@ jobs:
             node: "20.x"
           - os: windows-latest
             node: "22.x"
-          - os: macos-latest
+          - os: macos-15-intel
             node: "22.x"
     steps:
       - uses: actions/checkout@v7
