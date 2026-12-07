@@ -222,6 +222,25 @@ describe("rank command", () => {
     expect(output.selected[0]?.skill.id).toBe("custom-a");
   });
 
+  it("reports near misses in JSON but never in the human report", () => {
+    writeSkill(home, ".agents/skills/thin-match", "name: thin-match\ndescription: dashboards");
+    const prompt = "design an accessible settings dashboard with keyboard navigation please";
+
+    const json = run(["rank", prompt, "--json"]);
+    expectOk(json);
+    const output = parseJson(json) as {
+      selected: unknown[];
+      nearMisses: Array<{ skill: { id: string }; score: number }>;
+    };
+    expect(output.selected).toHaveLength(0);
+    expect(output.nearMisses[0]?.skill.id).toBe("thin-match");
+    expect(output.nearMisses[0]?.score).toBeLessThan(55);
+
+    const human = run(["rank", prompt]);
+    expectOk(human);
+    expect(human.stdout).not.toContain("thin-match");
+  });
+
   it("surfaces scan collisions in rank output", () => {
     writeSkill(home, ".agents/skills/one", "name: duplicate\ndescription: security audit one");
     writeSkill(home, ".agents/skills/two", "name: duplicate\ndescription: security audit two");

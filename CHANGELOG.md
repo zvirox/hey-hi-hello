@@ -14,6 +14,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   install from the same run is still reported, and the settings file is
   never overwritten or "repaired".
 
+### Added
+
+- `tests/eval/heldout/` — a 30-prompt held-out eval set, written blind
+  (without looking at the ranker's synonym/stop-word lists) in the phrasing
+  real users type. `npm run eval` prints tuning and held-out hit rates
+  separately; `npm run eval:heldout` runs the held-out set alone. The
+  held-out set is never tuned against.
+- `nearMisses` in `rank --json` and `explain` output: the top two skills
+  that matched but scored below the selection floor, with their scores.
+  The hook and the human report never show or use them.
+
 ### Changed
 
 - The `init` wizard loads `@clack/prompts` lazily (dynamic `import()` inside
@@ -21,6 +32,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `doctor`, and non-interactive `init` never load it. Measured on the
   reference Linux machine (170-skill inventory): `hook` ~168 ms → ~154 ms
   median wall clock, `rank` ~162 ms → ~149 ms.
+- Eval results, stated plainly: **96% top-1/top-3 on the 50-prompt tuning
+  set** (`npm run eval`, target 85% met), but **33% top-3 on the held-out
+  set** (`npm run eval:heldout`) — below target, mostly empty results where
+  messy phrasing scores under the floor. Three of the four tuning-set
+  empties were fixed from tuning evidence only (general synonym pairs
+  `slowly`→`slow`, `intermittently`→`intermittent`, `tailwind`→`css`; the
+  `go-concurrency` and `debugging` fixtures made realistic). The fourth
+  ("dashboard renders slowly after adding charts") now scores 51, still
+  under the floor, and stays a known miss.
 
 ### Dependencies
 

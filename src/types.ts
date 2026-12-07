@@ -129,6 +129,12 @@ export interface RankOutput {
   deferred: DeferredSkill[];
   /** Missing, disabled, or cyclic dependencies found while selecting. */
   dependencyIssues: DependencyIssue[];
+  /**
+   * Top skills that matched but scored below the floor. Diagnostics only:
+   * exposed by `rank --json` and `explain`; the hook and the human report
+   * never use them.
+   */
+  nearMisses: RankedSkill[];
   scan: ScanSummary;
   timing: {
     scanMs: number;

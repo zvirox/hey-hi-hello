@@ -243,6 +243,10 @@ const SYNONYMS: Record<string, string> = {
   plots: "chart",
   plotted: "chart",
   plotting: "chart",
+  slowly: "slow",
+  intermittently: "intermittent",
+  // Tailwind is a CSS framework; prompts naming it mean the CSS vocabulary.
+  tailwind: "css",
 };
 
 /**
@@ -576,6 +580,7 @@ export function rankSkills(
 ): {
   eligibleCount: number;
   selected: RankedSkill[];
+  nearMisses: RankedSkill[];
   deferred: DeferredSkill[];
   dependencyIssues: DependencyIssue[];
   explained?: RankExplanation;
@@ -785,6 +790,15 @@ export function rankSkills(
   }
   const ranked = selectedCandidates.map(toRanked);
 
+  // Diagnostics for empty results: the best skills that matched something
+  // but stayed under the floor. Never selected, never shown by the hook or
+  // the human report — only `rank --json` and `explain` surface these.
+  const nearMisses = scored
+    .filter((item) => item.matchedTerms.length > 0 && item.score < minScore)
+    .sort((left, right) => right.score - left.score || left.skill.id.localeCompare(right.skill.id))
+    .slice(0, 2)
+    .map(toRanked);
+
   let explained: RankExplanation | undefined;
   const explainId = options.explainId?.toLowerCase();
   if (explainId !== undefined) {
@@ -838,6 +852,7 @@ export function rankSkills(
   return {
     eligibleCount: eligible.length,
     selected: ranked,
+    nearMisses,
     deferred,
     dependencyIssues,
     ...(explained !== undefined ? { explained } : {}),

@@ -36,6 +36,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "eval": "tsx tests/eval/run.ts",
+    "eval:tuning": "tsx tests/eval/run.ts tuning",
+    "eval:heldout": "tsx tests/eval/run.ts heldout",
     "pretest": "npm run build",
     "lint": "biome check .",
     "format": "biome check --write .",

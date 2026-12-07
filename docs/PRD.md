@@ -538,7 +538,7 @@ A single "< 50ms" number conflates two different measurements and cannot be met 
 - **Open:** session-scoped recursion guards and routing event IDs (only the basic self-injection refusal exists today).
 
 ### Phase 3 — Evaluation, Optimization & Expansion
-- **Partial:** fix-plan eval built and run (50 prompts, **90% top-1/top-3** vs an 85% target) and scoring weights tuned against it. **Open:** the human-reviewed 50-prompt benchmark dataset, the metrics runner (Precision@5, Recall@5, false-activation rate), and benchmark-driven weight tuning.
+- **Partial:** fix-plan eval built and run — tuning set **96% top-1/top-3** (48/50, target 85% met) and a blind-written held-out set at **33%** (10/30, below target; never tuned against) — and scoring weights tuned against the tuning set only. **Open:** the human-reviewed 50-prompt benchmark dataset, the metrics runner (Precision@5, Recall@5, false-activation rate), and benchmark-driven weight tuning.
 - **Conditional (open):** SQLite caching and optional local semantic embeddings, only if benchmark recall gaps appear.
 - **Open:** expand automatic hooks to Codex, Antigravity, and Cursor as their official APIs support it (depends on the Phase 2 adapters).
 

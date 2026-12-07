@@ -589,3 +589,42 @@ describe("scoreBand", () => {
     expect(scoreBand(54)).toBe("excluded");
   });
 });
+
+describe("nearMisses", () => {
+  const messyPrompt = "design an accessible settings dashboard with keyboard navigation";
+
+  it("reports the best below-floor matches without selecting them", () => {
+    const skills = [
+      skill({
+        id: "strong-match",
+        description: "design accessible settings dashboards with keyboard navigation",
+      }),
+      skill({ id: "thin-match", description: "dashboards" }),
+      skill({ id: "no-match", description: "unrelated plumbing for pipes" }),
+    ];
+
+    const ranked = rankSkills(messyPrompt, skills, { topK: 5 });
+
+    expect(ranked.selected.map((item) => item.skill.id)).toContain("strong-match");
+    const nearIds = ranked.nearMisses.map((item) => item.skill.id);
+    expect(nearIds).not.toContain("strong-match");
+    expect(nearIds).not.toContain("no-match");
+    for (const miss of ranked.nearMisses) {
+      expect(miss.score).toBeLessThan(DEFAULT_MIN_SCORE);
+    }
+  });
+
+  it("caps near misses at two, best first", () => {
+    const skills = [
+      skill({ id: "alpha", description: "dashboard" }),
+      skill({ id: "beta", description: "dashboard" }),
+      skill({ id: "gamma", description: "dashboard" }),
+    ];
+
+    const ranked = rankSkills(messyPrompt, skills, { topK: 5 });
+
+    expect(ranked.selected).toHaveLength(0);
+    expect(ranked.nearMisses).toHaveLength(2);
+    expect(ranked.nearMisses[0]?.score).toBeGreaterThanOrEqual(ranked.nearMisses[1]?.score ?? 0);
+  });
+});

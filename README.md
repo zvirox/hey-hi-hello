@@ -160,9 +160,14 @@ Working today, verified on Linux:
 - `inventory` lists every skill with its location and trust, `explain`
   shows why one skill did or did not match a prompt, and `doctor` checks the
   whole install.
-- 215 automated tests; `scan` and `rank` never write to your files.
-- Ranking quality is measured, not assumed: `npm run eval` scores 90% top-3
-  on 50 synthetic prompts, above our 85% target.
+- 224 automated tests; `scan` and `rank` never write to your files.
+- Ranking quality is measured, not assumed — and reported in two numbers:
+  `npm run eval` scores **96% top-3** on its 50-prompt tuning set, but only
+  **33%** on a separate 30-prompt held-out set written blind (below our 85%
+  target; the misses are mostly empty results, where messy real-world
+  phrasing scores under the selection floor). We tune against the tuning
+  set only and never against the held-out set; `rank --json` and `explain`
+  report the near misses so those empties are diagnosable instead of silent.
 
 In development: hook mode for the other agents (Codex, OpenCode, and Cursor keep
 using the entry skill until then).

@@ -1,0 +1,122 @@
+[
+  {
+    "prompt": "our production api keeps timing out whenever the db gets busy",
+    "expected": ["sql-optimization"]
+  },
+  {
+    "prompt": "screen reader users cant submit the form, tab order is all messed up",
+    "expected": ["accessibility-audit"]
+  },
+  {
+    "prompt": "we need login with google and refresh tokens done properly",
+    "expected": ["auth-security"]
+  },
+  {
+    "prompt": "docker image is 1.2gb and rebuilding takes forever even when nothing changed",
+    "expected": ["docker-deploy"]
+  },
+  {
+    "prompt": "pod restarts every few minutes, it keeps hitting the memory limit",
+    "expected": ["kubernetes-ops"]
+  },
+  {
+    "prompt": "flaky pytest, passes on my laptop but fails in ci half the time",
+    "expected": ["python-testing", "ci-pipelines"]
+  },
+  {
+    "prompt": "how do i add a column to a huge live postgres table without locking it",
+    "expected": ["database-migrations"]
+  },
+  {
+    "prompt": "review my pr before i merge it, look for dumb mistakes",
+    "expected": ["code-review"]
+  },
+  {
+    "prompt": "this function is 900 lines, split it up without breaking anything",
+    "expected": ["refactoring"]
+  },
+  {
+    "prompt": "android screen rotation loses whatever i typed in the textfield",
+    "expected": ["mobile-android"]
+  },
+  {
+    "prompt": "the iphone app crashes on launch right after the update, heres the log",
+    "expected": ["mobile-ios"]
+  },
+  {
+    "prompt": "our react list of 5000 rows gets janky when scrolling fast",
+    "expected": ["react-performance"]
+  },
+  {
+    "prompt": "add a dark mode toggle that follows the system setting",
+    "expected": ["frontend-ui"]
+  },
+  {
+    "prompt": "make a weekly active users chart from this csv, need the trend",
+    "expected": ["data-analysis"]
+  },
+  {
+    "prompt": "we keep leaking tokens and secrets into logs and error messages",
+    "expected": ["security-audit"]
+  },
+  {
+    "prompt": "golang server has data races when two requests land at once, race detector is screaming",
+    "expected": ["go-concurrency"]
+  },
+  {
+    "prompt": "borrow checker wont let me move this vec into the closure, help with the rust code",
+    "expected": ["rust-development"]
+  },
+  {
+    "prompt": "github actions cache keys keep missing so builds take 20 minutes",
+    "expected": ["ci-pipelines"]
+  },
+  {
+    "prompt": "my bash cleanup script deleted the wrong files when a var was empty, terrifying",
+    "expected": ["shell-scripting"]
+  },
+  {
+    "prompt": "need spanish and arabic versions, dates and numbers look wrong in the arabic one",
+    "expected": ["i18n-localization"]
+  },
+  {
+    "prompt": "one graphql page load is firing 300 queries at the database",
+    "expected": ["graphql-api"]
+  },
+  {
+    "prompt": "train a simple classifier on this dataset, which baseline metrics should i trust",
+    "expected": ["machine-learning"]
+  },
+  {
+    "prompt": "we have zero visibility in prod, need metrics and traces wired up",
+    "expected": ["logging-observability"]
+  },
+  {
+    "prompt": "heap keeps growing in the node service until it dies, need a profile",
+    "expected": ["performance-profiling"]
+  },
+  {
+    "prompt": "i botched a rebase and lost commits, everything is on fire",
+    "expected": ["git-workflow"]
+  },
+  {
+    "prompt": "audit this payment api for injection and authz holes before we launch",
+    "expected": ["security-audit"]
+  },
+  {
+    "prompt": "design pagination and versioning for the new public rest endpoints",
+    "expected": ["api-design"]
+  },
+  {
+    "prompt": "the readme is stale, half the commands in it dont work anymore",
+    "expected": ["documentation-writing"]
+  },
+  {
+    "prompt": "something is wrong but no stack trace, bug only happens sometimes",
+    "expected": ["debugging"]
+  },
+  {
+    "prompt": "kotlin compose recomposes the whole screen on every keystroke",
+    "expected": ["mobile-android"]
+  }
+]

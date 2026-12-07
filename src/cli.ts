@@ -667,6 +667,7 @@ program
         discoveredCount: scan.skills.length,
         eligibleCount: ranked.eligibleCount,
         selected: ranked.selected,
+        nearMisses: ranked.nearMisses,
         deferred: ranked.deferred,
         dependencyIssues: ranked.dependencyIssues,
         scan: scanSummary(scan),
@@ -839,7 +840,10 @@ program
       }
 
       if (opts.json) {
-        writeJson({ ok: true, query: prompt, ...ranked.explained }, opts.pretty);
+        writeJson(
+          { ok: true, query: prompt, ...ranked.explained, nearMisses: ranked.nearMisses },
+          opts.pretty,
+        );
         return;
       }
       printExplanation(ranked.explained, prompt, resolveVisibility(loaded.config));
