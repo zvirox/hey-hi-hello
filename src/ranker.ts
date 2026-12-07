@@ -131,7 +131,13 @@ function stemOnce(token: string): string {
   if (token.endsWith("ed") && token.length > 4) {
     return undouble(token.slice(0, -2));
   }
-  if (token.endsWith("es") && token.length > 4) return token.slice(0, -2);
+  // Only sibilants take the full "es" ("boxes", "classes", "watches").
+  // Otherwise "updates" would become "updat" while "update" stays "update",
+  // and "pages" would stop matching "page".
+  if (token.endsWith("es") && token.length > 4) {
+    const base = token.slice(0, -2);
+    return /(?:s|x|z|ch|sh)$/.test(base) ? base : token.slice(0, -1);
+  }
   if (token.endsWith("s") && !token.endsWith("ss") && token.length > 3) {
     return token.slice(0, -1);
   }
@@ -147,6 +153,23 @@ function stem(token: string): string {
   }
   return current;
 }
+
+/**
+ * Canonical forms for common shorthand. Applied to prompts and skill text
+ * alike, before stemming; the report still shows the word the user wrote.
+ */
+const SYNONYMS: Record<string, string> = {
+  a11y: "accessibility",
+  accessible: "accessibility",
+  auth: "authentication",
+  authz: "authorization",
+  k8s: "kubernetes",
+  postgres: "postgresql",
+  js: "javascript",
+  ts: "typescript",
+  py: "python",
+  golang: "go",
+};
 
 /**
  * Unicode-aware tokenizer. Hyphens and dots separate words, so "frontend-ui"
@@ -173,7 +196,8 @@ export function tokenizeWords(text: string): AnalyzedToken[] {
   for (const raw of rawTokens) {
     const cleaned = raw.replace(/^[+#]+|[+#]+$/g, "");
     if (cleaned.length === 0 || STOP_WORDS.has(cleaned)) continue;
-    const token: AnalyzedToken = { word: cleaned, stem: stem(cleaned) };
+    const canonical = SYNONYMS[cleaned] ?? cleaned;
+    const token: AnalyzedToken = { word: cleaned, stem: stem(canonical) };
     if (!byStem.has(token.stem)) byStem.set(token.stem, token);
   }
   return Array.from(byStem.values());
@@ -306,6 +330,21 @@ export function rankSkills(
     df.set(term.stem, count);
   }
 
+  // Term informativeness over this inventory. A match on a rare word says far
+  // more than a match on "write" or "about", so coverage is normalized by the
+  // information each query term carries - including terms no skill contains,
+  // which stay maximally informative and therefore fully penalize a miss.
+  const idfQualityByStem = new Map<string, number>();
+  for (const term of queryTerms) {
+    const docFreq = df.get(term.stem) ?? 0;
+    const idf = Math.log(1 + REFERENCE_CORPUS_SIZE / (1 + docFreq));
+    idfQualityByStem.set(term.stem, 0.4 + 0.6 * (idf / (1 + idf)));
+  }
+  const denominator = Math.max(
+    1e-9,
+    queryTerms.reduce((sum, term) => sum + (idfQualityByStem.get(term.stem) ?? 0), 0),
+  );
+
   const scored = docs.map((doc) => {
     const matchedTerms = new Set<string>();
     const matchedFields = new Set<FieldName>();
@@ -313,9 +352,7 @@ export function rankSkills(
     let contextHits = 0;
 
     for (const term of queryTerms) {
-      const docFreq = df.get(term.stem) ?? 0;
-      const idf = Math.log(1 + REFERENCE_CORPUS_SIZE / (1 + docFreq));
-      const idfQuality = 0.4 + 0.6 * (idf / (1 + idf));
+      const idfQuality = idfQualityByStem.get(term.stem) ?? 0;
 
       const nameScore = fieldTermScore("name", doc.fields.name.get(term.stem) ?? 0, idfQuality);
       const tagScore = fieldTermScore("tags", doc.fields.tags.get(term.stem) ?? 0, idfQuality);
@@ -347,7 +384,6 @@ export function rankSkills(
       if (contextTokens.has(term.stem) && doc.allTerms.has(term.stem)) contextHits++;
     }
 
-    const denominator = Math.max(1, queryTerms.length);
     const coverage = coverageSum / denominator;
     const contextCoverage = contextHits / denominator;
 

@@ -40,6 +40,19 @@ describe("tokenize", () => {
     expect(tokenize("testing tools")).toEqual(tokenize("test tool"));
   });
 
+  it("stems plurals without breaking the singular", () => {
+    expect(tokenize("updates")).toEqual(tokenize("update"));
+    expect(tokenize("pages")).toEqual(tokenize("page"));
+    expect(tokenize("classes")).toEqual(tokenize("class"));
+    expect(tokenize("boxes")).toEqual(tokenize("box"));
+  });
+
+  it("maps common shorthand to one canonical stem", () => {
+    expect(tokenize("a11y")).toEqual(tokenize("accessibility"));
+    expect(tokenize("auth")).toEqual(tokenize("authentication"));
+    expect(tokenize("k8s")).toEqual(tokenize("kubernetes"));
+  });
+
   it("drops stop words from the original word, including set and get", () => {
     expect(tokenize("set the value and get make use of it")).toEqual(["value"]);
   });
@@ -99,6 +112,16 @@ describe("rankSkills", () => {
     );
 
     expect(result.selected.map((item) => item.skill.id)).toEqual(["frontend-ui"]);
+  });
+
+  it("matches accessibility shorthand in both directions", () => {
+    const result = rankSkills(
+      "make the form accessible",
+      [skill({ id: "a11y", name: "a11y", description: "accessibility labels and focus" })],
+      { minScore: 0 },
+    );
+
+    expect(result.selected[0]?.skill.id).toBe("a11y");
   });
 
   it("explains a selected skill", () => {

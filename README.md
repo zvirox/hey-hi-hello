@@ -147,7 +147,9 @@ Working today, verified on Linux:
 - `inventory` lists every skill with its location and trust, `explain`
   shows why one skill did or did not match a prompt, and `doctor` checks the
   whole install.
-- 151 automated tests; `scan` and `rank` never write to your files.
+- 154 automated tests; `scan` and `rank` never write to your files.
+- Ranking quality is measured, not assumed: `npm run eval` scores 72% top-3
+  on 50 prompts, below our 85% target. It is reported here rather than hidden.
 
 In development, in order:
 
