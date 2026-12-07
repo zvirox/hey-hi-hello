@@ -138,9 +138,7 @@ Every phase must preserve these reconciled rules from the core specifications:
 ### Tasks
 - [x] **Tarball Hygiene:** `package.json` `"files": ["dist", "SKILL.md", "README.md", "LICENSE"]` keeps `docs/` and `tests/` out of npm downloads; `CONTRIBUTING.md`, `SECURITY.md`, and `CHANGELOG.md` stay GitHub-only, and the CI pack job fails if that changes.
 - [x] **Cross-Platform CI (GitHub Actions):** `.github/workflows/ci.yml` runs `biome check`, `tsc --noEmit`, and `vitest run` on `ubuntu-latest`, `macos-latest`, and `windows-latest` against Node 20.x and 22.x (green runs pending the first push).
-- [ ] **Dual Install Verification:**
-  - Test `npx skills add zvirox/hey-hi-hello -g` end-to-end.
-  - Test `npx hey-hi-hello init --yes` and `npm install -g hey-hi-hello` across Linux, macOS, and Windows.
+- [x] **Dual Install Verification:** `npm install hey-hi-hello` on Linux verified from the published registry: 0.1.0 installs with its four dependencies, `--version` prints, `init --yes` writes the entry skill into a scratch `HOME`, and `status` / `rank` run. Still open: `npx skills add zvirox/hey-hi-hello -g`, and a real install on macOS and Windows hardware.
 - [x] **Public Documentation:** `README.md` (quick start, vault guide, agent matrix), `CONTRIBUTING.md`, `SECURITY.md`, and `CHANGELOG.md` all present and linked from the README.
 - [x] **Automated Release:** `.github/workflows/release.yml` publishes from a trusted publisher on a GitHub Release with `npm publish --provenance`; no npm token is stored in the repo. Blocked on the maintainer adding the trusted publisher at npmjs.com (GitHub Actions, `zvirox/hey-hi-hello`, workflow `release.yml`, environment `release`).
 
