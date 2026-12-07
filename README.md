@@ -12,7 +12,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-22C55E?style=flat-square&labelColor=0F172A" alt="License: MIT" /></a>
   <a href="#install"><img src="https://img.shields.io/badge/node-%3E%3D20-22C55E?style=flat-square&logo=node.js&logoColor=white&labelColor=0F172A" alt="Requires Node.js 20 or newer" /></a>
   <a href="https://github.com/zvirox/hey-hi-hello/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/zvirox/hey-hi-hello/ci.yml?branch=main&style=flat-square&label=CI&labelColor=0F172A" alt="CI status" /></a>
-  <a href="https://www.npmjs.com/package/hey-hi-hello"><img src="https://img.shields.io/badge/npm-pending publishing-F59E0B?style=flat-square&logo=npm&logoColor=white&labelColor=0F172A" alt="npm: not published yet" /></a>
+  <a href="https://www.npmjs.com/package/hey-hi-hello"><img src="https://img.shields.io/badge/npm-v0.1.0-22C55E?style=flat-square&logo=npm&logoColor=white&labelColor=0F172A" alt="npm v0.1.0" /></a>
 </p>
 
 <a id="top"></a>
@@ -81,14 +81,13 @@ quote a saving figure in this README.
 
 ## Install
 
-Requires **Node.js 20 or newer**. The package is not on npm yet, so today you
-install from a clone:
+Requires **Node.js 20.12 or newer**. Install the published package:
 
 ```sh
-git clone https://github.com/zvirox/hey-hi-hello.git
-cd hey-hi-hello && npm ci && npm run build
-npm install -g . && hey-hi-hello --version
+npm install -g hey-hi-hello && hey-hi-hello --version
 ```
+
+Or run it once without installing: `npx hey-hi-hello rank "<your task>"`.
 
 ## Turn on automatic mode
 
@@ -168,8 +167,10 @@ Working today, verified on Linux:
 In development: hook mode for the other agents (Codex, OpenCode, and Cursor keep
 using the entry skill until then).
 
-Known limitations: npm publishing comes last, so there is no `npx` yet; and
-Windows and macOS are implemented but not yet tested.
+Known limitations: Windows and macOS are implemented and CI runs on both, but
+nobody has installed on a real Mac or Windows box yet; and a `0.0.0-stage`
+point release exists from the manual first publish and is superseded by
+`0.1.0` on `latest`.
 
 ## Docs
 

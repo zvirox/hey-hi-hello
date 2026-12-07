@@ -4,7 +4,29 @@ All notable changes to this project are documented here, newest first. The forma
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.1.0] — Unreleased
+## [0.1.1] — Unreleased
+
+### Fixed
+
+- Config-path tests no longer follow the machine's `XDG_CONFIG_HOME`. GitHub
+  runners set it, so the temp-home fixtures landed nowhere and three tests
+  failed on Linux, macOS, and Windows; the tests now clear the config-location
+  environment variables for their duration.
+- Line endings are pinned to LF in `.gitattributes` (`* text=auto eol=lf`), so a
+  Windows checkout with `core.autocrlf` enabled no longer produces CRLF files
+  that fail Biome's formatter check.
+
+### Added
+
+- `.github/workflows/ci.yml`: `npm run check` on ubuntu/macos/windows against
+  Node 20.x and 22.x, plus a job that asserts the tarball contents and audits
+  the runtime dependencies.
+- `.github/workflows/release.yml`: trusted-publisher release on a GitHub
+  Release, `npm publish --provenance` with `id-token: write` and no token in the
+  repo.
+- `CONTRIBUTING.md`, `SECURITY.md`, and this changelog.
+
+## [0.1.0] — 2026-12-07
 
 Not yet published to npm. Everything below is on `main` and is verified by
 `npm run check` (215 tests).
