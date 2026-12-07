@@ -10,6 +10,7 @@ import { runHook } from "./hook.js";
 import { detectAgents, parseAgentList, runInit } from "./init.js";
 import { rankSkills } from "./ranker.js";
 import { scanSkills } from "./scanner.js";
+import { type StatusReport, collectStatus, formatTokens } from "./status.js";
 import { sanitizeDisplay } from "./text.js";
 import type { ErrorOutput, RankOutput, ScanIssue, ScanResult } from "./types.js";
 import { VaultError, type VaultResult, vaultMove, vaultRestore } from "./vault.js";
@@ -230,6 +231,33 @@ function printVault(result: VaultResult): void {
 function vaultError(err: unknown): never {
   if (err instanceof VaultError) throw new CliError("USAGE", err.message);
   throw err;
+}
+
+function printStatus(report: StatusReport): void {
+  writeText("Hey-Hi-Hello — Status\n");
+
+  if (report.agents.length === 0) {
+    writeText("No agent skill directories found.");
+    return;
+  }
+
+  for (const agent of report.agents) {
+    writeText(
+      `  ${agent.agent.padEnd(9)} native ${String(agent.nativeSkills).padStart(3)} skills ~${formatTokens(agent.nativeTokens).padStart(6)} tok` +
+        `   vault ${String(agent.vaultSkills).padStart(3)} skills ~${formatTokens(agent.vaultTokens).padStart(6)} tok`,
+    );
+  }
+
+  const totals = report.totals;
+  writeText("");
+  writeText(
+    `  Estimated injection per turn: before ~${formatTokens(totals.beforeTokens)} tok -> after ~${formatTokens(totals.afterTokens)} tok` +
+      ` (saved ~${formatTokens(totals.savedTokens)} tok)`,
+  );
+  writeText(
+    `  Vaulted skills: ${totals.vaultSkills} of ${totals.nativeSkills + totals.vaultSkills}`,
+  );
+  writeText(`\n  Estimate = ${report.estimate}; actual tokens vary by model.`);
 }
 
 /**
@@ -481,6 +509,20 @@ program
       printVault(result);
     },
   );
+
+program
+  .command("status")
+  .description("Show installed vs vaulted skills and the estimated per-turn token saving")
+  .option("--json", "Output machine-readable JSON", false)
+  .option("--pretty", "Pretty-print JSON output", false)
+  .action((opts: { json: boolean; pretty: boolean }) => {
+    const report = collectStatus();
+    if (opts.json) {
+      writeJson(report, opts.pretty);
+      return;
+    }
+    printStatus(report);
+  });
 
 program
   .command("hook")

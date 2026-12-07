@@ -1,0 +1,109 @@
+import fs from "node:fs";
+import os from "node:os";
+import { agentSkillRoots } from "./init.js";
+import { estimateTokens } from "./parser.js";
+import type { AgentType } from "./types.js";
+import {
+  discoverNativeSkills,
+  loadManifest,
+  readSkillSummary,
+  resolveManifestPath,
+} from "./vault.js";
+
+export interface AgentStatus {
+  agent: AgentType;
+  /** Skills still in this agent's native folder (injected every turn). */
+  nativeSkills: number;
+  nativeTokens: number;
+  /** Skills parked in the vault (not injected). */
+  vaultSkills: number;
+  vaultTokens: number;
+}
+
+export interface StatusReport {
+  ok: true;
+  agents: AgentStatus[];
+  totals: {
+    nativeSkills: number;
+    nativeTokens: number;
+    vaultSkills: number;
+    vaultTokens: number;
+    /** Everything that would be injected with an empty vault. */
+    beforeTokens: number;
+    /** What is injected now. */
+    afterTokens: number;
+    savedTokens: number;
+  };
+  /** How tokens are estimated, so the number is never mistaken for a measurement. */
+  estimate: string;
+}
+
+/**
+ * Estimated tokens an agent injects per turn for one skill: the characters of
+ * its name and description divided by four. This is an estimate, not a
+ * tokenizer measurement, and is labeled as one everywhere it is shown.
+ */
+export function estimateSkillTokens(skillDir: string): number {
+  const { name, description } = readSkillSummary(skillDir);
+  return estimateTokens(`${name}${description}`);
+}
+
+export function collectStatus(homeDir: string = os.homedir()): StatusReport {
+  const byAgent = new Map<AgentType, AgentStatus>();
+  const entry = (agent: AgentType): AgentStatus => {
+    let status = byAgent.get(agent);
+    if (status === undefined) {
+      status = { agent, nativeSkills: 0, nativeTokens: 0, vaultSkills: 0, vaultTokens: 0 };
+      byAgent.set(agent, status);
+    }
+    return status;
+  };
+
+  // Every configured root gets a row, even if it is empty or missing.
+  for (const root of agentSkillRoots(homeDir)) {
+    try {
+      if (fs.statSync(root.skillsDir).isDirectory()) entry(root.agent);
+    } catch {
+      // Not installed; omitted from the report.
+    }
+  }
+
+  for (const skill of discoverNativeSkills(homeDir)) {
+    const status = entry(skill.agent);
+    status.nativeSkills++;
+    status.nativeTokens += estimateSkillTokens(skill.path);
+  }
+
+  const manifest = loadManifest(resolveManifestPath(homeDir));
+  for (const item of manifest.entries) {
+    const status = entry(item.agent);
+    status.vaultSkills++;
+    status.vaultTokens += estimateSkillTokens(item.vaultPath);
+  }
+
+  const agents = Array.from(byAgent.values()).sort((left, right) =>
+    left.agent.localeCompare(right.agent),
+  );
+  const nativeTokens = agents.reduce((sum, agent) => sum + agent.nativeTokens, 0);
+  const vaultTokens = agents.reduce((sum, agent) => sum + agent.vaultTokens, 0);
+
+  return {
+    ok: true,
+    agents,
+    totals: {
+      nativeSkills: agents.reduce((sum, agent) => sum + agent.nativeSkills, 0),
+      nativeTokens,
+      vaultSkills: agents.reduce((sum, agent) => sum + agent.vaultSkills, 0),
+      vaultTokens,
+      beforeTokens: nativeTokens + vaultTokens,
+      afterTokens: nativeTokens,
+      savedTokens: vaultTokens,
+    },
+    estimate: "name + description characters / 4 (an estimate, not a tokenizer count)",
+  };
+}
+
+/** Human-readable number with thousands separators, locale-independent. */
+export function formatTokens(value: number): string {
+  return String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+}

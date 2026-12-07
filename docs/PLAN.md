@@ -71,7 +71,7 @@ Every phase must preserve these reconciled rules from the core specifications:
   - [x] `hey-hi-hello vault move <skill> | --all [--keep ids]` and `hey-hi-hello vault restore [skill | --all]`, dry run by default with `--yes` to apply.
   - [x] Atomic manifest writes (`manifest.json.<pid>.tmp` -> rename) using `{ version: 1, entries: [...] }` with resolved absolute paths.
   - [x] Hash verification on restore, symlink-aware moves, and a copy-verify-delete fallback across filesystems.
-- [ ] **Full Operational CLI:** Add `inventory`, `explain`, `config`, `status`, and `doctor` (checking paths, symlinks, permissions, and Windows copy-vs-symlink rules); `scan` already exists.
+- [ ] **Full Operational CLI:** Add `inventory`, `explain`, `config`, and `doctor` (checking paths, symlinks, permissions, and Windows copy-vs-symlink rules); `scan` and `status` already exist.
 - [ ] **Setup Wizard (`src/init.ts`) — partially complete:**
   - [x] Non-TTY / CI fail-closed guard (`!process.stdin.isTTY || process.env.CI` exits non-zero with the flag hint and zero mutations).
   - [x] Accessible scriptable flags: `--yes` / `-y`, `--agents <list>`, `--vault`, `--hook <agent>` / `--remove`, `--no-hooks`.

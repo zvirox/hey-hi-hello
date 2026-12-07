@@ -107,8 +107,9 @@ hey-hi-hello/
 │   ├── scanner.ts            # Root resolution, symlink safety, duplicate precedence
 │   ├── parser.ts             # YAML frontmatter parser, sanitizer, token estimator
 │   ├── ranker.ts             # Calibrated lexical scorer + decision bands
-│   ├── vault.ts              # Phase 1: reversible vault move/restore + manifest
-│   ├── config.ts             # Phase 1: Zod schema & tri-state trust resolution
+│   ├── vault.ts              # Reversible vault move/restore + atomic manifest
+│   ├── status.ts             # Native vs vaulted skills and the estimated token saving
+│   ├── config.ts             # Zod schema & tri-state trust resolution
 │   └── doctor.ts             # Phase 1: diagnostics for paths, symlinks, hooks
 ├── tests/
 │   ├── helpers.ts            # Temp-home + SKILL.md fixtures

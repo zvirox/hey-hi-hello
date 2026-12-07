@@ -464,6 +464,42 @@ describe("vault command", () => {
   });
 });
 
+describe("status command", () => {
+  it("reports the estimated saving after a vault move", () => {
+    writeSkill(home, ".claude/skills/alpha", "name: alpha\ndescription: alpha skill");
+    writeSkill(home, ".claude/skills/beta", "name: beta\ndescription: beta skill");
+
+    const before = run(["status", "--json"]);
+    expect(before.status).toBe(0);
+    const beforeOutput = parseJson(before) as {
+      totals: { beforeTokens: number; afterTokens: number; savedTokens: number };
+    };
+    expect(beforeOutput.totals.beforeTokens).toBe(beforeOutput.totals.afterTokens);
+    expect(beforeOutput.totals.savedTokens).toBe(0);
+
+    run(["vault", "move", "beta", "--yes", "--json"]);
+    const after = run(["status", "--json"]);
+    const afterOutput = parseJson(after) as {
+      totals: { beforeTokens: number; afterTokens: number; savedTokens: number };
+    };
+
+    expect(after.status).toBe(0);
+    expect(afterOutput.totals.savedTokens).toBeGreaterThan(0);
+    expect(afterOutput.totals.afterTokens).toBeLessThan(afterOutput.totals.beforeTokens);
+  });
+
+  it("prints a readable estimate in text mode", () => {
+    writeSkill(home, ".claude/skills/alpha", "name: alpha\ndescription: alpha skill");
+
+    const result = run(["status"]);
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("Hey-Hi-Hello — Status");
+    expect(result.stdout).toContain("native");
+    expect(result.stdout).toContain("Estimate =");
+  });
+});
+
 describe("packaging", () => {
   it("ships an executable dist/cli.js with a node shebang and a matching bin field", () => {
     const pkg = JSON.parse(fs.readFileSync("package.json", "utf8")) as {

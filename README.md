@@ -74,8 +74,8 @@ hey-hi-hello vault move --all --yes
 hey-hi-hello vault restore --all --yes
 ```
 
-The `status` command will show your own before-and-after numbers — we do not
-quote a saving figure until it can be measured.
+The `status` command shows your own before-and-after numbers — we do not
+quote a saving figure in this README.
 
 ## Install
 
@@ -122,6 +122,7 @@ with `hey-hi-hello init --hook claude --remove`.
 | `hey-hi-hello init --yes` | Installs the entry skill into your agents. |
 | `hey-hi-hello init --hook claude` | Wires automatic routing into Claude Code. |
 | `hey-hi-hello vault move --all` | Moves unused skills into the vault (dry run; `--yes` applies). |
+| `hey-hi-hello status` | Shows the estimated tokens saved per turn. |
 
 `scan`, `rank` and `init` take `--json` for machine-readable output. Every flag
 and exit code is in [docs/CLI.md](docs/CLI.md).
@@ -138,15 +139,15 @@ Working today, verified on Linux:
 - Wires Claude Code's `UserPromptSubmit` hook on request (`init --hook
   claude`), confirmed in a real headless Claude Code session.
 - Moves skills into the vault and restores them losslessly
-  (`vault move/restore`, dry run by default, hash-verified).
-- 134 automated tests; `scan` and `rank` never write to your files.
+  (`vault move/restore`, dry run by default, hash-verified), and `status`
+  reports the estimated per-turn token saving.
+- 141 automated tests; `scan` and `rank` never write to your files.
 
 In development, in order:
 
 - Hook mode for the other agents (Codex, OpenCode, Cursor keep using the entry
   skill until then).
-- `status` to show the measured token saving, then `explain`, `inventory`,
-  `doctor`, and the remaining config budgets.
+- `explain`, `inventory`, `doctor`, and the remaining config budgets.
 
 Known limitations: npm publishing comes last, so there is no `npx` yet; and
 Windows and macOS are implemented but not yet tested.
