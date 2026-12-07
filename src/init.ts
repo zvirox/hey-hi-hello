@@ -81,6 +81,8 @@ export interface InitOptions {
   yes?: boolean;
   agents?: AgentType[];
   vault?: boolean;
+  /** Vault directory; defaults to `<home>/.hey-hi-hello/vault`. */
+  vaultDir?: string;
   sourceSkillFile?: string;
   /** Wire this agent's automatic hook. Only Claude Code is supported so far. */
   hook?: "claude";
@@ -210,7 +212,7 @@ export function runInit(options: InitOptions = {}): InitResult {
   let vaultPath: string | undefined;
   let vaultStatus: "created" | "exists" | undefined;
   if (options.vault) {
-    vaultPath = path.join(homeDir, ".hey-hi-hello/vault");
+    vaultPath = options.vaultDir ?? path.join(homeDir, ".hey-hi-hello/vault");
     const existed = fs.existsSync(vaultPath);
     fs.mkdirSync(vaultPath, { recursive: true });
     vaultStatus = existed ? "exists" : "created";

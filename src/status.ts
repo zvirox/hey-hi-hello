@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import os from "node:os";
+import { type AppConfig, DEFAULT_CONFIG, resolveConfigPath, resolveVaultPath } from "./config.js";
 import { agentSkillRoots } from "./init.js";
 import { estimateTokens } from "./parser.js";
 import type { AgentType } from "./types.js";
@@ -23,6 +24,14 @@ export interface AgentStatus {
 
 export interface StatusReport {
   ok: true;
+  config: {
+    path: string;
+    exists: boolean;
+    vaultEnabled: boolean;
+    vaultPath: string;
+    visibility: AppConfig["visibility"];
+    privacy: AppConfig["privacy"];
+  };
   agents: AgentStatus[];
   totals: {
     nativeSkills: number;
@@ -39,6 +48,14 @@ export interface StatusReport {
   estimate: string;
 }
 
+export interface StatusOptions {
+  config?: AppConfig;
+  configPath?: string;
+  configExists?: boolean;
+  /** Vault directory; defaults to the path resolved from config. */
+  vaultDir?: string;
+}
+
 /**
  * Estimated tokens an agent injects per turn for one skill: the characters of
  * its name and description divided by four. This is an estimate, not a
@@ -49,7 +66,12 @@ export function estimateSkillTokens(skillDir: string): number {
   return estimateTokens(`${name}${description}`);
 }
 
-export function collectStatus(homeDir: string = os.homedir()): StatusReport {
+export function collectStatus(
+  homeDir: string = os.homedir(),
+  options: StatusOptions = {},
+): StatusReport {
+  const config = options.config ?? DEFAULT_CONFIG;
+  const vaultPath = options.vaultDir ?? resolveVaultPath(config, homeDir);
   const byAgent = new Map<AgentType, AgentStatus>();
   const entry = (agent: AgentType): AgentStatus => {
     let status = byAgent.get(agent);
@@ -75,7 +97,7 @@ export function collectStatus(homeDir: string = os.homedir()): StatusReport {
     status.nativeTokens += estimateSkillTokens(skill.path);
   }
 
-  const manifest = loadManifest(resolveManifestPath(homeDir));
+  const manifest = loadManifest(resolveManifestPath(homeDir, vaultPath));
   for (const item of manifest.entries) {
     const status = entry(item.agent);
     status.vaultSkills++;
@@ -90,6 +112,14 @@ export function collectStatus(homeDir: string = os.homedir()): StatusReport {
 
   return {
     ok: true,
+    config: {
+      path: options.configPath ?? resolveConfigPath(homeDir),
+      exists: options.configExists ?? false,
+      vaultEnabled: config.vault.enabled,
+      vaultPath,
+      visibility: config.visibility,
+      privacy: config.privacy,
+    },
     agents,
     totals: {
       nativeSkills: agents.reduce((sum, agent) => sum + agent.nativeSkills, 0),

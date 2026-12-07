@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { ConfigError, loadConfig } from "./config.js";
+import { type AppConfig, ConfigError, loadConfig, resolveVaultPath } from "./config.js";
 import { claudeSettingsPath, listOurHookCommands } from "./hook-settings.js";
 import { HOOK_MARKER } from "./hook.js";
 import { INDEX_FILE_NAME, loadIndex, resolveStateDir } from "./index.js";
@@ -20,6 +20,10 @@ export interface DoctorCheck {
 
 export interface DoctorReport {
   ok: boolean;
+  config?: {
+    path: string;
+    exists: boolean;
+  };
   checks: DoctorCheck[];
 }
 
@@ -27,6 +31,8 @@ export interface DoctorOptions {
   homeDir?: string;
   cwd?: string;
   pathEnv?: string;
+  /** Config file; defaults to the platform config path. */
+  configPath?: string;
 }
 
 function errorMessage(err: unknown): string {
@@ -59,9 +65,12 @@ export function checkRunnable(
     : { ok: false, detail: `${executable} is not on PATH` };
 }
 
-function checkConfig(homeDir: string): DoctorCheck {
+function checkConfig(homeDir: string, configPath?: string): DoctorCheck {
   try {
-    const loaded = loadConfig({ homeDir });
+    const loaded = loadConfig({
+      homeDir,
+      ...(configPath !== undefined ? { path: configPath } : {}),
+    });
     return {
       name: "config",
       status: "ok",
@@ -174,9 +183,10 @@ function checkHook(homeDir: string, cwd: string, pathEnv: string): DoctorCheck {
   };
 }
 
-function checkVault(homeDir: string): DoctorCheck {
+function checkVault(homeDir: string, config?: AppConfig): DoctorCheck {
   try {
-    const manifest = loadManifest(resolveManifestPath(homeDir));
+    const vaultPath = config !== undefined ? resolveVaultPath(config, homeDir) : undefined;
+    const manifest = loadManifest(resolveManifestPath(homeDir, vaultPath));
     const missing: string[] = [];
     const changed: string[] = [];
     const reappeared: string[] = [];
@@ -190,11 +200,19 @@ function checkVault(homeDir: string): DoctorCheck {
       if (pathExists(entry.originalPath)) reappeared.push(entry.skillId);
     }
 
-    if (missing.length > 0 || changed.length > 0 || reappeared.length > 0) {
-      const parts: string[] = [];
-      if (missing.length > 0) parts.push(`missing from vault: ${missing.join(", ")}`);
-      if (changed.length > 0) parts.push(`content changed: ${changed.join(", ")}`);
-      if (reappeared.length > 0) parts.push(`original path exists again: ${reappeared.join(", ")}`);
+    const parts: string[] = [];
+    if (missing.length > 0) parts.push(`missing from vault: ${missing.join(", ")}`);
+    if (changed.length > 0) parts.push(`content changed: ${changed.join(", ")}`);
+    if (reappeared.length > 0) parts.push(`original path exists again: ${reappeared.join(", ")}`);
+    if (config !== undefined && !config.vault.enabled && manifest.entries.length > 0) {
+      parts.push(
+        `vault.enabled is false; ${manifest.entries.length} vaulted skill${
+          manifest.entries.length === 1 ? " will" : "s will"
+        } not be discovered`,
+      );
+    }
+
+    if (parts.length > 0) {
       return { name: "vault manifest", status: "warn", detail: parts.join("; ") };
     }
 
@@ -206,6 +224,27 @@ function checkVault(homeDir: string): DoctorCheck {
   } catch (err) {
     return { name: "vault manifest", status: "fail", detail: errorMessage(err) };
   }
+}
+
+function checkPrivacy(config?: AppConfig): DoctorCheck {
+  const external = config?.privacy.external_embedding_api === true;
+  const stored = config?.privacy.store_prompt_content === true;
+  if (!external && !stored) {
+    return {
+      name: "privacy",
+      status: "ok",
+      detail: "local-only; prompts are not stored and no network calls are made",
+    };
+  }
+
+  const requested: string[] = [];
+  if (external) requested.push("external_embedding_api");
+  if (stored) requested.push("store_prompt_content");
+  return {
+    name: "privacy",
+    status: "warn",
+    detail: `${requested.join(", ")} requested but not implemented; ranking stays local and prompts are not stored`,
+  };
 }
 
 function checkCache(homeDir: string): DoctorCheck {
@@ -234,12 +273,28 @@ export function runDoctor(options: DoctorOptions = {}): DoctorReport {
   const cwd = options.cwd ?? process.cwd();
   const pathEnv = options.pathEnv ?? process.env.PATH ?? "";
 
+  let loaded: ReturnType<typeof loadConfig> | undefined;
+  try {
+    loaded = loadConfig({
+      homeDir,
+      ...(options.configPath !== undefined ? { path: options.configPath } : {}),
+    });
+  } catch {
+    // `checkConfig` reports the failure; vault and privacy checks use defaults.
+    loaded = undefined;
+  }
+
   const checks = [
-    checkConfig(homeDir),
+    checkConfig(homeDir, options.configPath),
     checkEntrySkills(homeDir, pathEnv),
     checkHook(homeDir, cwd, pathEnv),
-    checkVault(homeDir),
+    checkVault(homeDir, loaded?.config),
+    checkPrivacy(loaded?.config),
     checkCache(homeDir),
   ];
-  return { ok: checks.every((check) => check.status !== "fail"), checks };
+  return {
+    ok: checks.every((check) => check.status !== "fail"),
+    ...(loaded !== undefined ? { config: { path: loaded.path, exists: loaded.exists } } : {}),
+    checks,
+  };
 }

@@ -48,7 +48,7 @@ Every phase must preserve these reconciled rules from the core specifications:
 - [x] `scan` / `rank` accept `--config <file>`; `HEY_HI_HELLO_CONFIG` overrides the platform path. Explicit `--min-score` / `--top` beat `ranking.*` config.
 - [x] Invalid config → `CONFIG` error, exit `2`, structured JSON in `--json` mode.
 - [x] Precedence contract fixed: scope (total) → trust → `skillFile`.
-- [ ] Config-driven budgets, `visibility`, vault settings, `privacy`, and the `config` / `status` / `doctor` reporting commands.
+- [x] Config-driven budgets, `visibility`, vault settings, `privacy`, and the `config` / `status` / `doctor` reporting commands.
 
 ### Exit Criteria
 - [x] Scans and ranks the user's 162 installed skills with **zero file mutations**.
@@ -64,7 +64,7 @@ Every phase must preserve these reconciled rules from the core specifications:
 
 ### Tasks
 - [x] **Configuration & Trust (`src/config.ts`) — core delivered:** Zod-validated config with a platform-correct config path (`XDG_CONFIG_HOME` / `~/Library/Application Support` / `%APPDATA%`), `~` expansion, and tri-state trust (`trusted` | `unknown` | `disabled`) resolved from `trusted_directories` / `disabled_directories` provenance. `scan` and `rank` accept `--config` and honor `HEY_HI_HELLO_CONFIG`; explicit flags beat config, config beats built-in defaults.
-- [ ] **Config remainder:** budgets (`max_activated`, `max_context_tokens`), `visibility.*`, vault settings, `privacy.*`, and the `config` command that reports the resolved state.
+- [x] **Config remainder:** budgets (`max_activated`, `max_context_tokens`), `visibility.*` in human output, vault settings used by discovery/vault/status/doctor, `privacy.*` reported by `doctor`, and the `config` command that reports the resolved state.
 - [x] **Five-Scope Precedence:** `Project > Agent-specific > Global > Shared > Vault` deduplication with canonical root classification is implemented in `scanner.ts`.
 - [x] **Dependency Resolution & Budgeting:** Resolve declared skill dependencies recursively (with cycle detection) and enforce skill-count (max 8) and token-budget (12,000 default) caps with `deferred_budget` status.
 - [x] **Reversible Skill Vault (`src/vault.ts`):**

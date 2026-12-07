@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { DEFAULT_CONFIG } from "../src/config.js";
 import { collectStatus, estimateSkillTokens, formatTokens } from "../src/status.js";
 import { vaultMove } from "../src/vault.js";
 import { cleanup, makeTempDir, writeSkill } from "./helpers.js";
@@ -96,5 +97,42 @@ describe("formatTokens", () => {
     expect(formatTokens(999)).toBe("999");
     expect(formatTokens(1234)).toBe("1,234");
     expect(formatTokens(1234567)).toBe("1,234,567");
+  });
+});
+
+describe("collectStatus config reporting", () => {
+  it("reports the resolved config, vault, visibility, and privacy", () => {
+    const configPath = path.join(home, "config.yaml");
+    const config = {
+      ...DEFAULT_CONFIG,
+      vault: { enabled: false, path: "~/custom-vault" },
+      visibility: { ...DEFAULT_CONFIG.visibility, level: "minimal" as const },
+      privacy: { external_embedding_api: false, store_prompt_content: true },
+    };
+
+    const report = collectStatus(home, {
+      config,
+      configPath,
+      configExists: true,
+      vaultDir: path.join(home, "custom-vault"),
+    });
+
+    expect(report.config).toEqual({
+      path: configPath,
+      exists: true,
+      vaultEnabled: false,
+      vaultPath: path.join(home, "custom-vault"),
+      visibility: config.visibility,
+      privacy: config.privacy,
+    });
+  });
+
+  it("defaults to the platform config path and resolved vault directory", () => {
+    const report = collectStatus(home);
+
+    expect(report.config.path).toBe(path.join(home, ".config/hey-hi-hello/config.yaml"));
+    expect(report.config.exists).toBe(false);
+    expect(report.config.vaultPath).toBe(path.join(home, ".hey-hi-hello/vault"));
+    expect(report.config.vaultEnabled).toBe(true);
   });
 });

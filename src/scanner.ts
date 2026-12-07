@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { performance } from "node:perf_hooks";
-import { type AppConfig, DEFAULT_CONFIG, createTrustResolver } from "./config.js";
+import { type AppConfig, DEFAULT_CONFIG, createTrustResolver, resolveVaultPath } from "./config.js";
 import {
   type CachedDirectory,
   type CachedEntry,
@@ -73,10 +73,16 @@ function samePath(left: string, right: string): boolean {
   }
 }
 
+export interface DiscoveryVaultOptions {
+  enabled: boolean;
+  path: string;
+}
+
 export function getDefaultDiscoveryRoots(
   cwd: string,
   customGlobalPaths: string[] = [],
   home: string = os.homedir(),
+  vault?: DiscoveryVaultOptions,
 ): DiscoveryRoot[] {
   const resolvedCwd = path.resolve(cwd);
   const resolvedHome = path.resolve(home);
@@ -118,8 +124,13 @@ export function getDefaultDiscoveryRoots(
     // Shared Agent Skills directory
     { path: path.resolve(resolvedHome, ".agents/skills"), scope: "shared" },
 
-    // Hey-Hi-Hello Vault
-    { path: path.resolve(resolvedHome, ".hey-hi-hello/vault"), scope: "vault" },
+    // Hey-Hi-Hello Vault. Direct callers that omit the vault options keep the
+    // historical default root; scanSkills always passes the resolved config.
+    ...(vault === undefined
+      ? [{ path: path.resolve(resolvedHome, ".hey-hi-hello/vault"), scope: "vault" as const }]
+      : vault.enabled
+        ? [{ path: path.resolve(vault.path), scope: "vault" as const }]
+        : []),
   );
 
   // Drop textual duplicates before touching the filesystem.
@@ -476,8 +487,12 @@ export function scanSkills(
 ): ScanResult {
   const start = performance.now();
   const cwd = options.cwd ?? process.cwd();
-  const roots = getDefaultDiscoveryRoots(cwd, options.customPaths ?? [], options.homeDir);
+  const homeDir = options.homeDir ?? os.homedir();
   const config = options.config ?? DEFAULT_CONFIG;
+  const roots = getDefaultDiscoveryRoots(cwd, options.customPaths ?? [], homeDir, {
+    enabled: config.vault.enabled,
+    path: resolveVaultPath(config, homeDir),
+  });
   const issues: ScanIssue[] = [];
 
   for (const root of roots) {
@@ -492,7 +507,6 @@ export function scanSkills(
   const resolvedRoots = resolveRoots(roots);
   const allowedRoots = resolvedRoots.map((entry) => entry.realPath);
 
-  const homeDir = options.homeDir ?? os.homedir();
   const useCache = options.useCache ?? true;
   const indexPath = options.indexPath ?? path.join(resolveStateDir(homeDir), INDEX_FILE_NAME);
   const scanSignature = computeScanSignature(resolvedRoots.map((entry) => entry.root));

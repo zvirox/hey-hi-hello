@@ -5,7 +5,8 @@ from `src/config.ts`.
 
 ## Where the config is read from
 
-`scan`, `rank`, and `config` read, in order:
+`scan`, `rank`, `explain`, `inventory`, `status`, `doctor`, `vault`, and
+`config` read, in order:
 
 1. `--config <file>` (CLI flag)
 2. `HEY_HI_HELLO_CONFIG` (environment variable)
@@ -17,12 +18,12 @@ from `src/config.ts`.
 ## Full reference
 
 ```yaml
-mode: manual                  # manual | auto (Phase 2)
+mode: manual                  # manual | automatic | both (Phase 2)
 vault:
-  enabled: false
+  enabled: true
   path: ~/.hey-hi-hello/vault
 visibility:
-  level: transparent          # transparent | compact | quiet
+  level: transparent          # minimal | transparent | verbose
   show_scores: false
   show_reasons: true
   show_activation_status: true
@@ -62,10 +63,12 @@ ranking:
 | `ranking.max_context_tokens` | `12000` | Yes | Cumulative `estimatedTokens` cap for selected skills |
 | `dependencies` | `{}` | Yes | Skill id → required skill ids; activated together and counted against both budgets |
 | `ranking.strategy` | `bm25` | Parsed only | Reserved for Phase 3 hybrid retrieval |
-| `vault.enabled` / `vault.path` | `false` / `~/.hey-hi-hello/vault` | Parsed only | Reported by `config`; vault commands still use the default path |
+| `vault.enabled` | `true` | Yes | Include the vault directory in discovery; `false` hides vaulted skills |
+| `vault.path` | `~/.hey-hi-hello/vault` | Yes | Vault directory used by discovery, `vault move`/`restore`, `status`, and `doctor` |
+| `visibility.level` | `transparent` | Yes | `minimal` hides scores/reasons/status/trust, `verbose` shows all, `transparent` honors the switches |
+| `visibility.show_*` | see above | Yes | Individual switches for human `rank`, `explain`, and `inventory` output; JSON is always complete |
 | `mode` | `manual` | Parsed only | Phase 2 automatic routing |
-| `visibility.*` | see `src/config.ts` | Parsed only | Phase 1 reporting verbosity |
-| `privacy.*` | `false` | Parsed only | Phase 1 local debugging options |
+| `privacy.*` | `false` | Parsed only | `doctor` warns when enabled; prompts are never stored and ranking stays local |
 
 `rank` and `explain` enforce the four ranking budgets. Skills that clear
 `minimum_score` but do not fit are reported as `deferred` with a reason:
@@ -83,6 +86,15 @@ chain in `dependencyIssues` and `explain` shows it for that skill.
 
 "Enforced? = Parsed only" means the key is accepted and validated but has no
 effect yet; the phase column says when it will.
+
+`vault.enabled: false` does not delete anything: it only removes the vault
+directory from discovery, so a moved skill stops being injected *and* stops
+being routed. `doctor` warns when a non-empty vault is hidden this way.
+
+`privacy.external_embedding_api` and `privacy.store_prompt_content` are
+accepted for forward compatibility. Neither is implemented: no prompt content
+is written to disk or sent anywhere, and enabling either switch only makes
+`doctor` report the request.
 
 ## How trust is decided
 

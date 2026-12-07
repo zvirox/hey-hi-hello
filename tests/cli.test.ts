@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -103,7 +103,7 @@ describe("config command", () => {
     expect(output.ok).toBe(true);
     expect(output.exists).toBe(false);
     expect(output.config.ranking.minimum_score).toBe(55);
-    expect(output.config.vault.enabled).toBe(false);
+    expect(output.config.vault.enabled).toBe(true);
     expect(output.derived.vaultPath).toBe(path.join(home, ".hey-hi-hello/vault"));
   });
 
@@ -717,6 +717,19 @@ describe("status command", () => {
     expect(result.stdout).toContain("native");
     expect(result.stdout).toContain("Estimate =");
   });
+
+  it("exits cleanly when the consumer closes the pipe", async () => {
+    writeSkill(home, ".claude/skills/alpha", "name: alpha\ndescription: alpha skill");
+    const child = spawn(process.execPath, [CLI, "status"], {
+      cwd: project,
+      env: { ...process.env, HOME: home, CI: "", NO_COLOR: "1", VITEST: "" },
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    child.stdout.once("data", () => child.stdout.destroy());
+    const code = await new Promise<number | null>((resolve) => child.on("close", resolve));
+
+    expect(code).toBe(0);
+  });
 });
 
 describe("inventory and explain commands", () => {
@@ -1036,5 +1049,83 @@ describe("init hook wiring", () => {
       expect(result.status, args.join(" ")).toBe(2);
       expect((parseJson(result) as { error: { code: string } }).error.code).toBe("USAGE");
     }
+  });
+});
+
+describe("configured vault path", () => {
+  it("moves and discovers skills through vault.path from --config", () => {
+    writeSkill(home, ".claude/skills/alpha", "name: alpha\ndescription: alpha skill");
+    const vaultPath = path.join(root, "custom-vault");
+    const configPath = path.join(root, "vault-config.yaml");
+    fs.writeFileSync(configPath, `vault:\n  path: "${vaultPath}"\n`);
+
+    const moved = run(["vault", "move", "alpha", "--yes", "--json", "--config", configPath]);
+    expect(moved.status).toBe(0);
+    expect(fs.existsSync(path.join(vaultPath, "claude/alpha/SKILL.md"))).toBe(true);
+    expect(fs.existsSync(path.join(home, ".claude/skills/alpha"))).toBe(false);
+
+    const inventory = run(["inventory", "--json", "--config", configPath]);
+    const output = parseJson(inventory) as {
+      skills: Array<{ id: string; location: string; path: string }>;
+    };
+    expect(output.skills.find((skill) => skill.id === "alpha")).toMatchObject({
+      location: "vault",
+      path: path.join(vaultPath, "claude/alpha/SKILL.md"),
+    });
+
+    const restored = run(["vault", "restore", "alpha", "--yes", "--json", "--config", configPath]);
+    expect(restored.status).toBe(0);
+    expect(fs.existsSync(path.join(home, ".claude/skills/alpha"))).toBe(true);
+  });
+
+  it("warns when moving with vault.enabled=false", () => {
+    writeSkill(home, ".claude/skills/alpha", "name: alpha\ndescription: alpha skill");
+    const configPath = path.join(root, "off-config.yaml");
+    fs.writeFileSync(configPath, "vault:\n  enabled: false\n");
+
+    const moved = run(["vault", "move", "alpha", "--yes", "--json", "--config", configPath]);
+    const output = parseJson(moved) as { warnings: string[] };
+
+    expect(moved.status).toBe(0);
+    expect(output.warnings[0]).toContain("vault.enabled is false");
+  });
+});
+
+describe("visibility config", () => {
+  it("hides scores, reasons, and activation status at minimal", () => {
+    writeSkill(
+      home,
+      ".agents/skills/frontend-ui",
+      "name: frontend-ui\ndescription: build accessible dashboards",
+    );
+    const configPath = path.join(root, "minimal.yaml");
+    fs.writeFileSync(configPath, "visibility:\n  level: minimal\n");
+
+    const result = run(["rank", "build accessible dashboard", "--config", configPath]);
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("frontend-ui");
+    expect(result.stdout).not.toContain("score=");
+    expect(result.stdout).not.toContain("Matched");
+    expect(result.stdout).not.toContain("Discovered:");
+    expect(result.stdout).not.toContain("[unknown]");
+  });
+
+  it("shows every detail at verbose", () => {
+    writeSkill(
+      home,
+      ".agents/skills/frontend-ui",
+      "name: frontend-ui\ndescription: build accessible dashboards",
+    );
+    const configPath = path.join(root, "verbose.yaml");
+    fs.writeFileSync(configPath, "visibility:\n  level: verbose\n");
+
+    const result = run(["rank", "build accessible dashboard", "--config", configPath]);
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("score=");
+    expect(result.stdout).toContain("Matched");
+    expect(result.stdout).toContain("[unknown]");
+    expect(result.stdout).toContain("Discovered:");
   });
 });

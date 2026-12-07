@@ -48,7 +48,7 @@ const VisibilitySectionSchema = z.object({
 });
 
 const VaultSectionSchema = z.object({
-  enabled: z.boolean().default(false),
+  enabled: z.boolean().default(true),
   path: z.string().trim().min(1).max(1024).default("~/.hey-hi-hello/vault"),
 });
 
@@ -123,7 +123,7 @@ const VISIBILITY_DEFAULTS = {
 };
 
 const VAULT_DEFAULTS = {
-  enabled: false,
+  enabled: true,
   path: "~/.hey-hi-hello/vault",
 };
 
@@ -145,6 +145,44 @@ export const ConfigSchema = z.object({
 export type AppConfig = z.infer<typeof ConfigSchema>;
 
 export const DEFAULT_CONFIG: AppConfig = ConfigSchema.parse({});
+
+export interface ResolvedVisibility {
+  showScores: boolean;
+  showReasons: boolean;
+  showActivationStatus: boolean;
+  showTrust: boolean;
+}
+
+/**
+ * Effective human-output flags. `minimal` hides detail regardless of the
+ * individual switches and `verbose` shows everything; `transparent` honors
+ * the switches. JSON output always carries the full record.
+ */
+export function resolveVisibility(config: AppConfig): ResolvedVisibility {
+  const visibility = config.visibility;
+  if (visibility.level === "minimal") {
+    return {
+      showScores: false,
+      showReasons: false,
+      showActivationStatus: false,
+      showTrust: false,
+    };
+  }
+  if (visibility.level === "verbose") {
+    return {
+      showScores: true,
+      showReasons: true,
+      showActivationStatus: true,
+      showTrust: true,
+    };
+  }
+  return {
+    showScores: visibility.show_scores,
+    showReasons: visibility.show_reasons,
+    showActivationStatus: visibility.show_activation_status,
+    showTrust: visibility.show_trust,
+  };
+}
 
 export interface LoadConfigOptions {
   /** Explicit config file, or read from `HEY_HI_HELLO_CONFIG`. */

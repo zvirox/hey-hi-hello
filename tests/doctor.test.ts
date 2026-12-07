@@ -29,3 +29,37 @@ describe("doctor vault check", () => {
     expect(vault?.detail).toContain("2 entries");
   });
 });
+
+describe("doctor config reporting", () => {
+  it("reports the config source and warns when privacy switches are on", () => {
+    const configPath = path.join(home, ".config/hey-hi-hello/config.yaml");
+    fs.mkdirSync(path.dirname(configPath), { recursive: true });
+    fs.writeFileSync(
+      configPath,
+      "privacy:\n  external_embedding_api: true\n  store_prompt_content: true\n",
+    );
+
+    const report = runDoctor({ homeDir: home });
+    const privacy = report.checks.find((check) => check.name === "privacy");
+
+    expect(report.config).toEqual({ path: configPath, exists: true });
+    expect(privacy?.status).toBe("warn");
+    expect(privacy?.detail).toContain("external_embedding_api");
+    expect(privacy?.detail).toContain("store_prompt_content");
+    expect(privacy?.detail).toContain("not implemented");
+  });
+
+  it("warns when vaulted skills are hidden by vault.enabled=false", () => {
+    writeSkill(home, ".agents/skills/alpha", "name: alpha\ndescription: alpha skill");
+    vaultMove({ homeDir: home, all: true, yes: true });
+    const configPath = path.join(home, ".config/hey-hi-hello/config.yaml");
+    fs.mkdirSync(path.dirname(configPath), { recursive: true });
+    fs.writeFileSync(configPath, "vault:\n  enabled: false\n");
+
+    const report = runDoctor({ homeDir: home });
+    const vault = report.checks.find((check) => check.name === "vault manifest");
+
+    expect(vault?.status).toBe("warn");
+    expect(vault?.detail).toContain("will not be discovered");
+  });
+});

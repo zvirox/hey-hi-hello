@@ -5,7 +5,14 @@ import { performance } from "node:perf_hooks";
 import { createInterface } from "node:readline/promises";
 import { fileURLToPath } from "node:url";
 import { Command, CommanderError } from "commander";
-import { type AppConfig, ConfigError, loadConfig, resolveVaultPath } from "./config.js";
+import {
+  type AppConfig,
+  ConfigError,
+  type ResolvedVisibility,
+  loadConfig,
+  resolveVaultPath,
+  resolveVisibility,
+} from "./config.js";
 import { type DoctorReport, runDoctor } from "./doctor.js";
 import { runHook } from "./hook.js";
 import { detectAgents, parseAgentList, runInit } from "./init.js";
@@ -136,13 +143,16 @@ function printScan(result: ScanResult): void {
   printIssues(result.issues);
 }
 
-function printRank(output: RankOutput): void {
+function printRank(output: RankOutput, visibility: ResolvedVisibility): void {
   writeText("Hey-Hi-Hello — Skill Routing Report\n");
   writeText(`Task: ${sanitizeDisplay(output.query)}`);
-  const deferredSuffix = output.deferred.length > 0 ? ` | Deferred: ${output.deferred.length}` : "";
-  writeText(
-    `Discovered: ${output.discoveredCount} | Eligible: ${output.eligibleCount} | Selected: ${output.selected.length}${deferredSuffix}`,
-  );
+  if (visibility.showActivationStatus) {
+    const deferredSuffix =
+      output.deferred.length > 0 ? ` | Deferred: ${output.deferred.length}` : "";
+    writeText(
+      `Discovered: ${output.discoveredCount} | Eligible: ${output.eligibleCount} | Selected: ${output.selected.length}${deferredSuffix}`,
+    );
+  }
   if (output.scan.issuesCount > 0 || output.scan.collisionsCount > 0) {
     writeText(
       `Scan warnings: ${output.scan.issuesCount} issue(s), ${output.scan.collisionsCount} collision(s)`,
@@ -156,19 +166,25 @@ function printRank(output: RankOutput): void {
     writeText("No matching skills met the relevance threshold.");
   } else {
     for (const item of output.selected) {
-      const trustTag = item.skill.trust === "unknown" ? " [unknown]" : "";
-      writeText(
-        `  • ${sanitizeDisplay(item.skill.id).padEnd(26)} score=${String(item.score).padStart(3)} (${item.band})${trustTag}`,
-      );
-      writeText(`    ${sanitizeDisplay(item.reason)} (${sanitizeDisplay(item.skill.skillFile)})`);
+      const trustTag = visibility.showTrust && item.skill.trust === "unknown" ? " [unknown]" : "";
+      const scoreTag = visibility.showScores
+        ? ` score=${String(item.score).padStart(3)} (${item.band})`
+        : "";
+      writeText(`  • ${sanitizeDisplay(item.skill.id)}${scoreTag}${trustTag}`);
+      if (visibility.showReasons) {
+        writeText(`    ${sanitizeDisplay(item.reason)} (${sanitizeDisplay(item.skill.skillFile)})`);
+      }
     }
   }
 
-  if (output.deferred.length > 0) {
+  if (visibility.showActivationStatus && output.deferred.length > 0) {
     writeText(`\nDeferred to stay within budget: ${output.deferred.length}`);
     for (const item of output.deferred) {
+      const scoreTag = visibility.showScores
+        ? ` score=${String(item.score).padStart(3)} (${item.band})`
+        : "";
       writeText(
-        `  - ${sanitizeDisplay(item.skill.id).padEnd(26)} score=${String(item.score).padStart(3)} (${item.band}) - ${formatDeferReason(item.reason)}`,
+        `  - ${sanitizeDisplay(item.skill.id)}${scoreTag} - ${formatDeferReason(item.reason)}`,
       );
     }
   }
@@ -230,6 +246,11 @@ function printInit(result: ReturnType<typeof runInit>): void {
 
 function printDoctor(report: DoctorReport): void {
   writeText("Hey-Hi-Hello — Doctor\n");
+  if (report.config !== undefined) {
+    writeText(
+      `  source ${sanitizeDisplay(report.config.path)}${report.config.exists ? "" : " (not found; defaults in effect)"}\n`,
+    );
+  }
   for (const check of report.checks) {
     writeText(
       `  ${check.status.padEnd(5)} ${check.name.padEnd(15)} ${sanitizeDisplay(check.detail)}`,
@@ -309,22 +330,27 @@ function inventoryEntries(result: ScanResult): InventoryEntry[] {
   }));
 }
 
-function printInventory(entries: InventoryEntry[]): void {
+function printInventory(entries: InventoryEntry[], visibility: ResolvedVisibility): void {
   writeText(`Hey-Hi-Hello — Inventory (${entries.length} skills)\n`);
   for (const entry of entries) {
     const agentTag = entry.agent === undefined ? "" : `/${entry.agent}`;
+    const trustTag = visibility.showTrust ? `/${entry.trust}` : "";
     writeText(
-      `  ${entry.id.padEnd(28)} ${`${entry.scope}${agentTag}/${entry.trust}`.padEnd(22)} ${entry.location.padEnd(6)} ${sanitizeDisplay(entry.path)}`,
+      `  ${entry.id.padEnd(28)} ${`${entry.scope}${agentTag}${trustTag}`.padEnd(22)} ${entry.location.padEnd(6)} ${sanitizeDisplay(entry.path)}`,
     );
   }
   if (entries.length === 0) writeText("No skills discovered.");
 }
 
-function printExplanation(explanation: RankExplanation, prompt: string): void {
+function printExplanation(
+  explanation: RankExplanation,
+  prompt: string,
+  visibility: ResolvedVisibility,
+): void {
   const skill = explanation.skill;
   writeText("Hey-Hi-Hello — Explain\n");
   writeText(`  skill:  ${sanitizeDisplay(skill.id)} (${sanitizeDisplay(skill.skillFile)})`);
-  writeText(`  scope:  ${skill.scope}   trust: ${skill.trust}`);
+  writeText(`  scope:  ${skill.scope}${visibility.showTrust ? `   trust: ${skill.trust}` : ""}`);
   writeText(`  prompt: ${sanitizeDisplay(prompt)}`);
 
   if (!explanation.eligible) {
@@ -334,14 +360,18 @@ function printExplanation(explanation: RankExplanation, prompt: string): void {
     return;
   }
 
-  writeText(
-    `  score:  ${explanation.score} (${explanation.band})   minimum: ${explanation.minScore}`,
-  );
-  writeText(
-    explanation.matchedTerms.length > 0
-      ? `  matched: ${sanitizeDisplay(explanation.matchedTerms.join(", "))} in ${explanation.matchedFields.join(", ")}`
-      : "  matched: nothing",
-  );
+  if (visibility.showScores) {
+    writeText(
+      `  score:  ${explanation.score} (${explanation.band})   minimum: ${explanation.minScore}`,
+    );
+  }
+  if (visibility.showReasons) {
+    writeText(
+      explanation.matchedTerms.length > 0
+        ? `  matched: ${sanitizeDisplay(explanation.matchedTerms.join(", "))} in ${explanation.matchedFields.join(", ")}`
+        : "  matched: nothing",
+    );
+  }
 
   if (explanation.selected) {
     writeText(
@@ -391,6 +421,9 @@ function printVault(result: VaultResult): void {
   } else {
     writeText(`\n${result.changed} skill(s) ${result.action === "move" ? "moved" : "restored"}.`);
   }
+  for (const warning of result.warnings) {
+    writeText(`  note: ${sanitizeDisplay(warning)}`);
+  }
 }
 
 function vaultError(err: unknown): never {
@@ -400,6 +433,21 @@ function vaultError(err: unknown): never {
 
 function printStatus(report: StatusReport): void {
   writeText("Hey-Hi-Hello — Status\n");
+  const config = report.config;
+  writeText(
+    `  config      ${sanitizeDisplay(config.path)}${config.exists ? "" : " (not found; defaults in effect)"}`,
+  );
+  writeText(
+    `  vault       ${config.vaultEnabled ? "enabled" : "disabled"} · ${sanitizeDisplay(config.vaultPath)}`,
+  );
+  writeText(
+    `  visibility  ${config.visibility.level} · scores ${config.visibility.show_scores ? "on" : "off"}` +
+      ` · reasons ${config.visibility.show_reasons ? "on" : "off"}`,
+  );
+  writeText(
+    `  privacy     ${config.privacy.external_embedding_api ? "external embeddings requested (not implemented)" : "local-only"}` +
+      ` · prompts ${config.privacy.store_prompt_content ? "storage requested (not implemented)" : "never stored"}\n`,
+  );
 
   if (report.agents.length === 0) {
     writeText("No agent skill directories found.");
@@ -632,7 +680,7 @@ program
         writeJson(output, opts.pretty);
         return;
       }
-      printRank(output);
+      printRank(output, resolveVisibility(loaded.config));
     },
   );
 
@@ -644,6 +692,7 @@ program
   .option("--all", "Every skill (move skips the entry skill and --keep)", false)
   .option("--keep <ids...>", "Skill ids never moved (only with move --all)")
   .option("--agent <list>", "Comma-separated agents: claude,codex,opencode,cursor")
+  .option("--config <file>", "Config file (defaults to the platform config path)")
   .option("--yes", "Apply the plan (default is a dry run)", false)
   .option("--json", "Output machine-readable JSON", false)
   .option("--pretty", "Pretty-print JSON output", false)
@@ -655,6 +704,7 @@ program
         all: boolean;
         keep?: string[];
         agent?: string;
+        config?: string;
         yes: boolean;
         json: boolean;
         pretty: boolean;
@@ -673,11 +723,14 @@ program
         throw usageError("--keep only applies to vault move --all.");
       }
 
+      const loaded = loadAppConfig(opts.config);
+      const vaultDir = resolveVaultPath(loaded.config);
       const agents = resolveAgentOption(opts.agent);
       const shared = {
         ...(opts.all ? { all: true } : {}),
         ...(skill !== undefined ? { skillIds: [skill] } : {}),
         ...(agents !== undefined ? { agents } : {}),
+        vaultDir,
         yes: opts.yes,
       };
 
@@ -691,6 +744,16 @@ program
         vaultError(err);
       }
 
+      if (
+        action === "move" &&
+        !loaded.config.vault.enabled &&
+        result.items.some((item) => item.status === "planned" || item.status === "moved")
+      ) {
+        result.warnings.push(
+          `vault.enabled is false in ${loaded.path}; moved skills will not be discovered until you enable it`,
+        );
+      }
+
       if (opts.json) {
         writeJson(result, opts.pretty);
         return;
@@ -702,10 +765,17 @@ program
 program
   .command("status")
   .description("Show installed vs vaulted skills and the estimated per-turn token saving")
+  .option("--config <file>", "Config file (defaults to the platform config path)")
   .option("--json", "Output machine-readable JSON", false)
   .option("--pretty", "Pretty-print JSON output", false)
-  .action((opts: { json: boolean; pretty: boolean }) => {
-    const report = collectStatus();
+  .action((opts: { config?: string; json: boolean; pretty: boolean }) => {
+    const loaded = loadAppConfig(opts.config);
+    const report = collectStatus(undefined, {
+      config: loaded.config,
+      configPath: loaded.path,
+      configExists: loaded.exists,
+      vaultDir: resolveVaultPath(loaded.config),
+    });
     if (opts.json) {
       writeJson(report, opts.pretty);
       return;
@@ -716,16 +786,18 @@ program
 program
   .command("inventory")
   .description("List every discovered skill with scope, trust, and native/vault location")
+  .option("--config <file>", "Config file (defaults to the platform config path)")
   .option("--json", "Output machine-readable JSON", false)
   .option("--pretty", "Pretty-print JSON output", false)
-  .action((opts: { json: boolean; pretty: boolean }) => {
-    const scan = scanSkills({ cwd: process.cwd(), config: loadAppConfig(undefined).config });
+  .action((opts: { config?: string; json: boolean; pretty: boolean }) => {
+    const loaded = loadAppConfig(opts.config);
+    const scan = scanSkills({ cwd: process.cwd(), config: loaded.config });
     const entries = inventoryEntries(scan);
     if (opts.json) {
       writeJson({ ok: true, skills: entries }, opts.pretty);
       return;
     }
-    printInventory(entries);
+    printInventory(entries, resolveVisibility(loaded.config));
   });
 
 program
@@ -766,17 +838,18 @@ program
         writeJson({ ok: true, query: prompt, ...ranked.explained }, opts.pretty);
         return;
       }
-      printExplanation(ranked.explained, prompt);
+      printExplanation(ranked.explained, prompt, resolveVisibility(loaded.config));
     },
   );
 
 program
   .command("doctor")
   .description("Check config, entry skill, hook, vault manifest, and index cache")
+  .option("--config <file>", "Config file (defaults to the platform config path)")
   .option("--json", "Output machine-readable JSON", false)
   .option("--pretty", "Pretty-print JSON output", false)
-  .action((opts: { json: boolean; pretty: boolean }) => {
-    const report = runDoctor();
+  .action((opts: { config?: string; json: boolean; pretty: boolean }) => {
+    const report = runDoctor(opts.config !== undefined ? { configPath: opts.config } : {});
     if (opts.json) {
       writeJson(report, opts.pretty);
       return;
@@ -856,7 +929,9 @@ program
       const result = runInit({
         ...(opts.yes ? { yes: true } : {}),
         ...(agents !== undefined ? { agents } : {}),
-        ...(opts.vault ? { vault: true } : {}),
+        ...(opts.vault
+          ? { vault: true, vaultDir: resolveVaultPath(loadAppConfig(undefined).config) }
+          : {}),
         ...(hookAgent !== undefined ? { hook: hookAgent } : {}),
         ...(opts.remove ? { hookRemove: true, installSkills: false } : {}),
       });
@@ -917,7 +992,17 @@ export async function main(argv: string[] = process.argv): Promise<number> {
   }
 }
 
+function installPipeGuard(stream: NodeJS.WriteStream): void {
+  stream.on("error", (err: NodeJS.ErrnoException) => {
+    // A closed consumer (`hey-hi-hello status | head`) is not an error.
+    if (err.code === "EPIPE") process.exit(0);
+    throw err;
+  });
+}
+
 if (!process.env.VITEST) {
+  installPipeGuard(process.stdout);
+  installPipeGuard(process.stderr);
   main()
     .then((code) => {
       process.exitCode = code;

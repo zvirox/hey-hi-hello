@@ -241,3 +241,53 @@ describe("scanSkills discovery", () => {
     expect(result.collisions).toHaveLength(1);
   });
 });
+
+describe("vault config in discovery", () => {
+  it("discovers a vault at the configured path", () => {
+    const vaultPath = path.join(home, "parked-skills");
+    fs.mkdirSync(path.join(vaultPath, "alpha"), { recursive: true });
+    fs.writeFileSync(
+      path.join(vaultPath, "alpha/SKILL.md"),
+      "---\nname: alpha\ndescription: alpha skill\n---\n",
+    );
+
+    const config: AppConfig = {
+      ...DEFAULT_CONFIG,
+      vault: { enabled: true, path: vaultPath },
+    };
+    const result = scanSkills({ cwd: project, homeDir: home, config, useCache: false });
+
+    expect(result.skills.find((skill) => skill.id === "alpha")).toMatchObject({
+      scope: "vault",
+      skillFile: path.join(vaultPath, "alpha/SKILL.md"),
+    });
+  });
+
+  it("skips the vault entirely when vault.enabled is false", () => {
+    writeSkill(home, ".agents/skills/native", "name: native\ndescription: native skill");
+    const vaultPath = path.join(home, "parked-skills");
+    fs.mkdirSync(path.join(vaultPath, "parked"), { recursive: true });
+    fs.writeFileSync(
+      path.join(vaultPath, "parked/SKILL.md"),
+      "---\nname: parked\ndescription: parked skill\n---\n",
+    );
+
+    const config: AppConfig = {
+      ...DEFAULT_CONFIG,
+      vault: { enabled: false, path: vaultPath },
+    };
+    const result = scanSkills({ cwd: project, homeDir: home, config, useCache: false });
+
+    expect(result.skills.map((skill) => skill.id)).toEqual(["native"]);
+  });
+
+  it("does not treat the configured vault as a custom global path", () => {
+    const config: AppConfig = {
+      ...DEFAULT_CONFIG,
+      vault: { enabled: false, path: path.join(home, "parked-skills") },
+    };
+    const result = scanSkills({ cwd: project, homeDir: home, config, useCache: false });
+
+    expect(result.issues.some((issue) => issue.path.includes("parked-skills"))).toBe(false);
+  });
+});

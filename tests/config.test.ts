@@ -9,6 +9,8 @@ import {
   loadConfig,
   resolveConfigPath,
   resolveTrust,
+  resolveVaultPath,
+  resolveVisibility,
 } from "../src/config.js";
 import { cleanup, makeTempDir } from "./helpers.js";
 
@@ -41,7 +43,7 @@ describe("DEFAULT_CONFIG", () => {
     expect(DEFAULT_CONFIG.ranking.max_context_tokens).toBe(12_000);
     expect(DEFAULT_CONFIG.safety.default_trust).toBe("unknown");
     expect(DEFAULT_CONFIG.safety.strict_trust).toBe(false);
-    expect(DEFAULT_CONFIG.vault.enabled).toBe(false);
+    expect(DEFAULT_CONFIG.vault.enabled).toBe(true);
     expect(DEFAULT_CONFIG.privacy.external_embedding_api).toBe(false);
     expect(DEFAULT_CONFIG.dependencies).toEqual({});
   });
@@ -264,5 +266,78 @@ describe("trust resolution", () => {
     expect(resolveTrust(DEFAULT_CONFIG, { sourcePath: "/nowhere" }, { homeDir: home })).toBe(
       "unknown",
     );
+  });
+});
+
+describe("resolveVisibility", () => {
+  it("honors the individual switches at transparent", () => {
+    const config = {
+      ...DEFAULT_CONFIG,
+      visibility: {
+        ...DEFAULT_CONFIG.visibility,
+        show_scores: true,
+        show_reasons: false,
+        show_activation_status: false,
+        show_trust: false,
+      },
+    };
+
+    expect(resolveVisibility(config)).toEqual({
+      showScores: true,
+      showReasons: false,
+      showActivationStatus: false,
+      showTrust: false,
+    });
+  });
+
+  it("hides all detail at minimal and shows all at verbose", () => {
+    const minimal = resolveVisibility({
+      ...DEFAULT_CONFIG,
+      visibility: { ...DEFAULT_CONFIG.visibility, level: "minimal", show_scores: true },
+    });
+    const verbose = resolveVisibility({
+      ...DEFAULT_CONFIG,
+      visibility: {
+        ...DEFAULT_CONFIG.visibility,
+        level: "verbose",
+        show_scores: false,
+        show_reasons: false,
+      },
+    });
+
+    expect(minimal).toEqual({
+      showScores: false,
+      showReasons: false,
+      showActivationStatus: false,
+      showTrust: false,
+    });
+    expect(verbose).toEqual({
+      showScores: true,
+      showReasons: true,
+      showActivationStatus: true,
+      showTrust: true,
+    });
+  });
+});
+
+describe("resolveVaultPath", () => {
+  it("expands ~ and relative paths against home", () => {
+    expect(resolveVaultPath(DEFAULT_CONFIG, home)).toBe(path.join(home, ".hey-hi-hello/vault"));
+
+    const relative = {
+      ...DEFAULT_CONFIG,
+      vault: { ...DEFAULT_CONFIG.vault, path: "parked/skills" },
+    };
+    expect(resolveVaultPath(relative, home)).toBe(path.join(home, "parked/skills"));
+  });
+
+  it("keeps an absolute path as written", () => {
+    const custom = path.join(root, "custom-vault");
+    expect(
+      resolveVaultPath(
+        { ...DEFAULT_CONFIG, vault: { ...DEFAULT_CONFIG.vault, path: custom } },
+        home,
+      ),
+    ).toBe(custom);
   });
 });

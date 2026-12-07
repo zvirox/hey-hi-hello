@@ -57,6 +57,8 @@ export interface VaultResult {
   items: VaultItem[];
   /** Count of items that were (or would be) moved/restored. */
   changed: number;
+  /** Non-fatal notes, for example a disabled vault after a move. */
+  warnings: string[];
 }
 
 export interface NativeSkill {
@@ -71,8 +73,11 @@ export function resolveVaultDir(homeDir: string = os.homedir()): string {
   return path.join(homeDir, ".hey-hi-hello", "vault");
 }
 
-export function resolveManifestPath(homeDir: string = os.homedir()): string {
-  return path.join(resolveVaultDir(homeDir), "manifest.json");
+export function resolveManifestPath(
+  homeDir: string = os.homedir(),
+  vaultDir: string = resolveVaultDir(homeDir),
+): string {
+  return path.join(vaultDir, "manifest.json");
 }
 
 /**
@@ -310,6 +315,8 @@ export function movePath(source: string, destination: string, expectedHash: stri
 
 export interface VaultMoveOptions {
   homeDir?: string;
+  /** Vault directory; defaults to `<home>/.hey-hi-hello/vault`. */
+  vaultDir?: string;
   /** Move every native skill except protected ones. */
   all?: boolean;
   /** Skill ids to move when `all` is not set. */
@@ -328,8 +335,8 @@ function inAgentFilter(agent: AgentType, agents: AgentType[] | undefined): boole
 
 export function vaultMove(options: VaultMoveOptions = {}): VaultResult {
   const homeDir = options.homeDir ?? os.homedir();
-  const vaultPath = resolveVaultDir(homeDir);
-  const manifestPath = resolveManifestPath(homeDir);
+  const vaultPath = options.vaultDir ?? resolveVaultDir(homeDir);
+  const manifestPath = resolveManifestPath(homeDir, vaultPath);
   const manifest = loadManifest(manifestPath);
   const keep = new Set([ENTRY_SKILL_ID, ...(options.keep ?? [])]);
   const wanted = new Set(options.skillIds ?? []);
@@ -413,11 +420,14 @@ export function vaultMove(options: VaultMoveOptions = {}): VaultResult {
     manifestPath,
     items,
     changed: items.filter((item) => item.status === "moved").length,
+    warnings: [],
   };
 }
 
 export interface VaultRestoreOptions {
   homeDir?: string;
+  /** Vault directory; defaults to `<home>/.hey-hi-hello/vault`. */
+  vaultDir?: string;
   all?: boolean;
   skillIds?: string[];
   agents?: AgentType[];
@@ -426,8 +436,8 @@ export interface VaultRestoreOptions {
 
 export function vaultRestore(options: VaultRestoreOptions = {}): VaultResult {
   const homeDir = options.homeDir ?? os.homedir();
-  const vaultPath = resolveVaultDir(homeDir);
-  const manifestPath = resolveManifestPath(homeDir);
+  const vaultPath = options.vaultDir ?? resolveVaultDir(homeDir);
+  const manifestPath = resolveManifestPath(homeDir, vaultPath);
   const manifest = loadManifest(manifestPath);
   const wanted = new Set(options.skillIds ?? []);
 
@@ -496,5 +506,6 @@ export function vaultRestore(options: VaultRestoreOptions = {}): VaultResult {
     manifestPath,
     items,
     changed: items.filter((item) => item.status === "restored").length,
+    warnings: [],
   };
 }

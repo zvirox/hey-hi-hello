@@ -15,12 +15,12 @@ into your agent skill directories, can merge a hook into
 | `scan` | Discovers and validates every `SKILL.md` across configured roots, then reports issues, duplicate collisions, and per-skill scope and trust. Read-only. |
 | `config` | Shows the resolved configuration (defaults plus your file), the path it was read from, and the expanded vault path. Read-only. |
 | `rank "<prompt>"` | Ranks the discovered inventory against a task prompt and returns scored, banded selections with match reasons and absolute file paths. Required dependencies are included; skills that clear the score floor but not a budget or dependency are returned as `deferred` with a reason. |
-| `vault move <skill> \| --all` | Moves skill folders from the native agent directories into `~/.hey-hi-hello/vault/`, recording each move in `vault/manifest.json`. Dry run unless `--yes`. |
+| `vault move <skill> \| --all` | Moves skill folders from the native agent directories into the configured vault (default `~/.hey-hi-hello/vault/`), recording each move in `vault/manifest.json`. Dry run unless `--yes`. |
 | `vault restore <skill> \| --all` | Puts vaulted skills back exactly where they were after verifying their content hashes. Dry run unless `--yes`. |
-| `status` | Per agent and in total: native vs vaulted skills and the estimated tokens injected per turn, before and after. Read-only. |
+| `status` | Per agent and in total: native vs vaulted skills and the estimated tokens injected per turn, before and after, plus the resolved config path, vault, visibility, and privacy state. Read-only. |
 | `inventory` | Every discovered skill with scope, trust, agent, and whether it lives natively or in the vault. Read-only. |
 | `explain <skill> "<prompt>"` | Why one skill was or was not selected for a prompt: score, band, matched terms and fields, or the reason it was excluded (disabled, strict trust, no match, below minimum). |
-| `doctor` | Health check: config validity, entry skill installed and its command runnable, hook installed and actually executed, vault manifest consistent with disk, index cache readable. Read-only. |
+| `doctor` | Health check: config validity, entry skill installed and its command runnable, hook installed and actually executed, vault manifest consistent with disk, privacy switches, index cache readable. Read-only. |
 | `hook` | Reads a Claude Code `UserPromptSubmit` event as JSON on stdin and prints the matching skill files. Wired automatically by `init --hook claude`; not meant to be run by hand. Always exits `0` and prints nothing on error. |
 | `init` | Installs the `hey-hi-hello` entry-point `SKILL.md` into the agents it detects (`claude`, `codex`, `opencode`, `cursor`), optionally wires the Claude Code hook, and optionally creates the vault directory. |
 
@@ -32,7 +32,7 @@ into your agent skill directories, can merge a hook into
 | `--pretty` | `scan`, `config`, `rank`, `vault`, `status`, `inventory`, `explain`, `doctor`, `init` | off | Indented JSON for humans |
 | `--cwd <dir>` | `scan`, `rank` | working directory | Also the base for relative `--custom` paths |
 | `--custom <paths...>` | `scan`, `rank` | none | Extra global skill directories, resolved against `--cwd` |
-| `--config <file>` | `scan`, `config`, `rank`, `explain` | platform config path | Overrides the config location for this run |
+| `--config <file>` | `scan`, `config`, `rank`, `explain`, `inventory`, `status`, `doctor`, `vault` | platform config path | Overrides the config location for this run |
 | `--no-cache` | `scan`, `rank` | cache on | Ignore and rebuild the local index cache for this run |
 | `--top <n>` | `rank` | `ranking.primary_limit` (5) | Overrides the count budgets (`primary_limit`, `supporting_limit`, `max_activated`) for this run; the token budget still applies |
 | `--min-score <0-100>` | `rank` | `ranking.minimum_score` (55) | Explicit flag beats config |
@@ -56,6 +56,19 @@ Agents and scripts should pass `--json`: one compact JSON document on stdout,
 hey-hi-hello rank "security audit an API" --json
 hey-hi-hello scan --json --pretty
 ```
+
+## Human output and visibility
+
+Human output (`rank`, `explain`, `inventory`) follows `visibility`:
+
+- `level: minimal` prints only the selected skill ids and paths.
+- `level: transparent` (default) honors `show_scores`, `show_reasons`,
+  `show_activation_status`, and `show_trust`. Defaults: scores off, reasons,
+  activation status, and the `[unknown]` trust tag on.
+- `level: verbose` shows all of it.
+
+`--json` is never trimmed: scripts always receive scores, reasons, trust, and
+deferred entries regardless of the visibility level.
 
 ## Exit codes
 
@@ -87,8 +100,9 @@ no filesystem changes, exit code `2`, and one line naming the flag it needs.
 
 Agents load every installed skill's name and description on every turn. The
 vault moves the skills you are not using out of the native folders, so the
-agent stops paying for them. Nothing is deleted: files move into
-`~/.hey-hi-hello/vault/` and every move is recorded.
+agent stops paying for them. Nothing is deleted: files move into the vault
+(`~/.hey-hi-hello/vault/` unless `vault.path` says otherwise) and every move is
+recorded.
 
 ```sh
 hey-hi-hello vault move --all                 # dry run: prints exactly what would move
@@ -97,9 +111,11 @@ hey-hi-hello vault restore --all              # dry run
 hey-hi-hello vault restore --all --yes
 ```
 
-- The manifest (`~/.hey-hi-hello/vault/manifest.json`) records the original
-  path, vault path, content hash, timestamp, agent, and link target for each
-  skill.
+- The manifest (`manifest.json` inside the vault) records the original path,
+  vault path, content hash, timestamp, agent, and link target for each skill.
+- `vault.path` is honored by discovery and by both vault actions. With
+  `vault.enabled: false`, discovery skips the vault entirely (and `doctor`
+  warns), so moved skills stop being routed as well as injected.
 - The `hey-hi-hello` entry skill is never moved.
 - A move is refused when the vault destination already exists. A restore is
   refused when the content hash no longer matches or the original path exists
