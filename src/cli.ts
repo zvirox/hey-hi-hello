@@ -14,7 +14,7 @@ import {
 } from "./config.js";
 import { type DoctorReport, runDoctor } from "./doctor.js";
 import { runHook } from "./hook.js";
-import { type HookAgent, parseAgentList, runInit } from "./init.js";
+import { type HookAgent, parseAgentList, runInit, runInitRefresh } from "./init.js";
 import { type RankExplanation, rankSkills } from "./ranker.js";
 import { scanSkills } from "./scanner.js";
 import { type StatusReport, collectStatus, formatTokens } from "./status.js";
@@ -228,6 +228,31 @@ function printInit(result: ReturnType<typeof runInit>): void {
   }
   if (result.vaultPath !== undefined) {
     writeText(`  vault ${result.vaultStatus}: ${sanitizeDisplay(result.vaultPath)}`);
+  }
+  for (const hook of result.hooks) {
+    const backup =
+      hook.backupPath !== undefined ? ` (backup: ${sanitizeDisplay(hook.backupPath)})` : "";
+    writeText(
+      `  hook ${hook.status.padEnd(9)} ${hook.agent ?? "hook"}: ${sanitizeDisplay(hook.path)}${backup}`,
+    );
+  }
+  if (result.hookError !== undefined) {
+    writeText(`  hook ${"failed".padEnd(9)} (see error below)`);
+  }
+  for (const warning of result.warnings) {
+    writeText(`  note: ${sanitizeDisplay(warning)}`);
+  }
+}
+
+function printRefresh(result: ReturnType<typeof runInitRefresh>): void {
+  writeText("Hey-Hi-Hello — Refresh\n");
+  for (const entry of result.agents) {
+    const note = entry.status === "skipped" ? " (not installed)" : "";
+    const backup =
+      entry.backupPath !== undefined ? ` (backup: ${sanitizeDisplay(entry.backupPath)})` : "";
+    writeText(
+      `  ${entry.status.padEnd(9)} ${entry.agent}: ${sanitizeDisplay(entry.path)}${note}${backup}`,
+    );
   }
   for (const hook of result.hooks) {
     const backup =
@@ -879,6 +904,11 @@ program
   .option("--hook <agent>", "Wire the automatic prompt hook (supported: claude, codex, opencode)")
   .option("--remove", "Remove the hook instead of installing it (requires --hook)", false)
   .option("--no-hooks", "Refuse hook wiring (cannot be combined with --hook)")
+  .option(
+    "--refresh",
+    "Re-render already-installed entry skills (and refresh already-wired hooks) from the packaged template; offline, installs nothing new",
+    false,
+  )
   .option("--json", "Output machine-readable JSON", false)
   .option("--pretty", "Pretty-print JSON output", false)
   .action(
@@ -889,9 +919,37 @@ program
       hook?: string;
       remove: boolean;
       hooks: boolean;
+      refresh: boolean;
       json: boolean;
       pretty: boolean;
     }) => {
+      if (
+        opts.refresh &&
+        (opts.yes ||
+          opts.agents !== undefined ||
+          opts.vault ||
+          opts.hook !== undefined ||
+          !opts.hooks)
+      ) {
+        throw usageError(
+          "--refresh cannot be combined with --yes, --agents, --vault, --hook, or --no-hooks.",
+        );
+      }
+      if (opts.refresh) {
+        const refresh = runInitRefresh();
+        if (opts.json) {
+          if (refresh.hookError !== undefined) {
+            throw new CliError("CONFIG", refresh.hookError);
+          }
+          writeJson(refresh, opts.pretty);
+          return;
+        }
+        printRefresh(refresh);
+        if (refresh.hookError !== undefined) {
+          throw new CliError("CONFIG", refresh.hookError);
+        }
+        return;
+      }
       if (opts.remove && opts.hook === undefined) {
         throw usageError("--remove requires --hook <agent>.");
       }

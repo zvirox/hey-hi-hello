@@ -9,10 +9,16 @@ import {
   codexHooksPath,
   installClaudeHook,
   installCodexHook,
+  listOurHookCommands,
   removeClaudeHook,
   removeCodexHook,
 } from "./hook-settings.js";
-import { installOpenCodeHook, opencodePluginDir, removeOpenCodeHook } from "./opencode-hook.js";
+import {
+  OPENCODE_PLUGIN_ID,
+  installOpenCodeHook,
+  opencodePluginDir,
+  removeOpenCodeHook,
+} from "./opencode-hook.js";
 import type { AgentType } from "./types.js";
 
 /**
@@ -354,6 +360,153 @@ export function runInit(options: InitOptions = {}): InitResult {
     installed,
     ...(vaultPath !== undefined ? { vaultPath } : {}),
     ...(vaultStatus !== undefined ? { vaultStatus } : {}),
+    hooks,
+    ...(hookError !== undefined ? { hookError } : {}),
+    warnings,
+  };
+}
+
+export interface InitRefreshOptions {
+  homeDir?: string;
+  sourceSkillFile?: string;
+  /** Override the command rendered into refreshed entry skills (tests). */
+  invocationCommand?: string;
+  /** Override argv form of the invocation, for the OpenCode plugin (tests). */
+  invocationArgv?: string[];
+  /** Codex home override; defaults to $CODEX_HOME or ~/.codex (tests). */
+  codexHome?: string;
+  /** XDG config home override for the OpenCode plugin path (tests). */
+  opencodeConfigHome?: string;
+}
+
+export interface RefreshAgentResult {
+  agent: AgentType;
+  path: string;
+  status: "updated" | "unchanged" | "skipped";
+  backupPath?: string;
+}
+
+export interface InitRefreshResult {
+  ok: true;
+  agents: RefreshAgentResult[];
+  hooks: HookChange[];
+  /**
+   * Set when an already-installed hook could not be refreshed (its file was
+   * left untouched). The CLI turns this into a CONFIG error and exit 2,
+   * after reporting the entry-skill results — same contract as init --hook.
+   */
+  hookError?: string;
+  warnings: string[];
+}
+
+/** Timestamped sibling backup path for an entry skill we are about to replace. */
+function backupEntrySkillPath(file: string): string {
+  const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+  let candidate = `${file}.bak-${stamp}`;
+  let counter = 1;
+  while (fs.existsSync(candidate)) {
+    candidate = `${file}.bak-${stamp}-${counter}`;
+    counter++;
+  }
+  return candidate;
+}
+
+/**
+ * Offline refresh of what an upgrade left stale: re-render the entry skill
+ * into every agent directory where ours is already installed, and update
+ * the command of hooks that are already wired. Never installs into a new
+ * agent and never adds a hook. A stamped file is ours and is overwritten
+ * directly; an unstamped file (older install or hand-edited) is backed up
+ * first so edits are never lost silently.
+ */
+export function runInitRefresh(options: InitRefreshOptions = {}): InitRefreshResult {
+  const homeDir = options.homeDir ?? os.homedir();
+  const sourceFile = options.sourceSkillFile ?? defaultSourceSkillFile();
+  const warnings: string[] = [];
+
+  let sourceContent: string;
+  try {
+    sourceContent = fs.readFileSync(sourceFile, "utf8");
+  } catch (err) {
+    throw new Error(
+      `Cannot read the packaged SKILL.md at ${sourceFile}: ${err instanceof Error ? err.message : String(err)}`,
+    );
+  }
+  const invocationArgv = options.invocationArgv ?? resolveInvocationArgv();
+  const invocation = options.invocationCommand ?? formatInvocationCommand(invocationArgv);
+  const entryContent = renderEntrySkill(sourceContent, invocation);
+
+  const agents: RefreshAgentResult[] = [];
+  for (const root of agentSkillRoots(homeDir)) {
+    const file = path.join(root.skillsDir, "hey-hi-hello", "SKILL.md");
+    if (!fs.existsSync(file)) {
+      agents.push({ agent: root.agent, path: file, status: "skipped" });
+      continue;
+    }
+    const existing = fs.readFileSync(file, "utf8");
+    if (existing === entryContent) {
+      agents.push({ agent: root.agent, path: file, status: "unchanged" });
+      continue;
+    }
+    let backupPath: string | undefined;
+    if (parseEntryStamp(existing) === null) {
+      backupPath = backupEntrySkillPath(file);
+      fs.writeFileSync(backupPath, existing, { encoding: "utf8", mode: 0o600 });
+    }
+    fs.writeFileSync(file, entryContent, "utf8");
+    agents.push({
+      agent: root.agent,
+      path: file,
+      status: "updated",
+      ...(backupPath !== undefined ? { backupPath } : {}),
+    });
+  }
+
+  const hooks: HookChange[] = [];
+  const hookErrors: string[] = [];
+  const refreshCommandHook = (
+    settingsPath: string,
+    install: (path: string, command: string) => HookChange,
+  ): void => {
+    try {
+      if (listOurHookCommands(settingsPath).length === 0) return;
+      hooks.push(install(settingsPath, `${invocation} hook`));
+    } catch (err) {
+      const message = hookFailureMessage(err, settingsPath);
+      if (message === undefined) throw err;
+      hookErrors.push(message);
+    }
+  };
+  refreshCommandHook(claudeSettingsPath(homeDir), installClaudeHook);
+  refreshCommandHook(codexHooksPath(homeDir, options.codexHome), installCodexHook);
+
+  const pluginDir = opencodePluginDir(homeDir, options.opencodeConfigHome);
+  if (fs.existsSync(pluginDir)) {
+    let ours = false;
+    try {
+      ours = fs
+        .readFileSync(path.join(pluginDir, "index.ts"), "utf8")
+        .includes(`id: "${OPENCODE_PLUGIN_ID}"`);
+    } catch {
+      ours = false;
+    }
+    if (ours) {
+      try {
+        hooks.push(installOpenCodeHook(homeDir, invocationArgv, options.opencodeConfigHome));
+      } catch (err) {
+        const message = hookFailureMessage(err, pluginDir);
+        if (message === undefined) throw err;
+        hookErrors.push(message);
+      }
+    } else {
+      warnings.push(`OpenCode plugin at ${pluginDir} is not ours; left untouched.`);
+    }
+  }
+
+  const hookError = hookErrors.length > 0 ? hookErrors.join("; ") : undefined;
+  return {
+    ok: true,
+    agents,
     hooks,
     ...(hookError !== undefined ? { hookError } : {}),
     warnings,

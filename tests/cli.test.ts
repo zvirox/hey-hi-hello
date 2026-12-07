@@ -2,7 +2,7 @@ import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { resolveInvocationCommand } from "../src/init.js";
+import { renderEntrySkill, resolveInvocationCommand } from "../src/init.js";
 import { cleanup, makeTempDir, writeSkill } from "./helpers.js";
 
 const CLI = path.resolve("dist/cli.js");
@@ -1279,6 +1279,210 @@ describe("init hook wiring", () => {
       expect(result.status, args.join(" ")).toBe(2);
       expect((parseJson(result) as { error: { code: string } }).error.code).toBe("USAGE");
     }
+  });
+});
+
+describe("init --refresh", () => {
+  const templateContent = (): string => fs.readFileSync(path.resolve("SKILL.md"), "utf8");
+  const entryPath = (skillsDir: string): string =>
+    path.join(home, skillsDir, "hey-hi-hello/SKILL.md");
+  const pkgVersion = (): string =>
+    (JSON.parse(fs.readFileSync(path.resolve("package.json"), "utf8")) as { version: string })
+      .version;
+
+  function writeEntry(skillsDir: string, content: string): string {
+    const file = entryPath(skillsDir);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, content);
+    return file;
+  }
+
+  type RefreshOutput = {
+    agents: Array<{ agent: string; status: string; backupPath?: string }>;
+    hooks: Array<{ status: string; agent?: string }>;
+  };
+
+  it("updates a stale stamped copy in place and creates no backup", () => {
+    const file = writeEntry(
+      ".claude/skills",
+      renderEntrySkill(templateContent(), "old-command", "0.0.0"),
+    );
+
+    const result = run(["init", "--refresh", "--json"]);
+    expectOk(result);
+    const output = parseJson(result) as RefreshOutput;
+
+    expect(output.agents.find((entry) => entry.agent === "claude")?.status).toBe("updated");
+    const refreshed = fs.readFileSync(file, "utf8");
+    expect(refreshed).toContain(`v${pkgVersion()}`);
+    expect(refreshed).not.toContain("{{");
+    expect(refreshed).not.toContain("old-command");
+    expect(fs.readdirSync(path.dirname(file)).filter((f) => f.includes(".bak-"))).toHaveLength(0);
+  });
+
+  it("reports unchanged for a same-version copy", () => {
+    const file = writeEntry(
+      ".claude/skills",
+      renderEntrySkill(templateContent(), resolveInvocationCommand()),
+    );
+    const before = fs.readFileSync(file, "utf8");
+
+    const result = run(["init", "--refresh", "--json"]);
+    expectOk(result);
+    const output = parseJson(result) as RefreshOutput;
+
+    expect(output.agents.find((entry) => entry.agent === "claude")?.status).toBe("unchanged");
+    expect(fs.readFileSync(file, "utf8")).toBe(before);
+  });
+
+  it("skips agents without the entry skill and creates nothing", () => {
+    const result = run(["init", "--refresh", "--json"]);
+    expectOk(result);
+    const output = parseJson(result) as RefreshOutput;
+
+    expect(output.agents).toHaveLength(4);
+    expect(output.agents.every((entry) => entry.status === "skipped")).toBe(true);
+    expect(fs.existsSync(path.join(home, ".cursor"))).toBe(false);
+    expect(fs.existsSync(path.join(home, ".claude"))).toBe(false);
+  });
+
+  it.skipIf(process.platform === "win32")(
+    "backs up an unstamped (hand-edited) copy before updating it",
+    () => {
+      const file = writeEntry(".claude/skills", "# hand edited\n");
+
+      const result = run(["init", "--refresh", "--json"]);
+      expectOk(result);
+      const output = parseJson(result) as RefreshOutput;
+      const claude = output.agents.find((entry) => entry.agent === "claude");
+
+      expect(claude?.status).toBe("updated");
+      expect(claude?.backupPath).toBeDefined();
+      expect(fs.readFileSync(claude?.backupPath ?? "", "utf8")).toBe("# hand edited\n");
+      expect(fs.statSync(claude?.backupPath ?? "").mode & 0o777).toBe(0o600);
+      expect(fs.readFileSync(file, "utf8")).toContain(`v${pkgVersion()}`);
+    },
+  );
+
+  it("updates a stale Claude hook command in place without duplicating it", () => {
+    const settings = path.join(home, ".claude/settings.json");
+    fs.mkdirSync(path.dirname(settings), { recursive: true });
+    fs.writeFileSync(
+      settings,
+      JSON.stringify(
+        {
+          hooks: {
+            UserPromptSubmit: [
+              { hooks: [{ type: "command", command: "other-tool run" }] },
+              { hooks: [{ type: "command", command: "old-path/hey-hi-hello hook" }] },
+            ],
+          },
+        },
+        null,
+        2,
+      ),
+    );
+    writeEntry(".claude/skills", renderEntrySkill(templateContent(), "old-command", "0.0.0"));
+
+    const result = run(["init", "--refresh", "--json"]);
+    expectOk(result);
+
+    const parsed = JSON.parse(fs.readFileSync(settings, "utf8")) as {
+      hooks: Record<string, Array<{ hooks: Array<{ command?: string }> }>>;
+    };
+    const commands = (parsed.hooks.UserPromptSubmit ?? []).flatMap((group) =>
+      (group.hooks ?? []).map((hook) => hook.command ?? ""),
+    );
+    expect(commands).toContain("other-tool run");
+    const ours = commands.filter((command) => command.includes("hey-hi-hello"));
+    expect(ours).toHaveLength(1);
+    expect(ours[0]).not.toBe("old-path/hey-hi-hello hook");
+    expect(ours[0]).toMatch(/ hook$/);
+  });
+
+  it("updates a stale Codex hook command in place too", () => {
+    const hooksFile = path.join(home, ".codex/hooks.json");
+    fs.mkdirSync(path.dirname(hooksFile), { recursive: true });
+    fs.writeFileSync(
+      hooksFile,
+      JSON.stringify(
+        {
+          hooks: {
+            UserPromptSubmit: [{ hooks: [{ type: "command", command: "old/hey-hi-hello hook" }] }],
+          },
+        },
+        null,
+        2,
+      ),
+    );
+
+    const result = run(["init", "--refresh", "--json"]);
+    expectOk(result);
+
+    const parsed = JSON.parse(fs.readFileSync(hooksFile, "utf8")) as {
+      hooks: Record<string, Array<{ hooks: Array<{ command?: string }> }>>;
+    };
+    const commands = (parsed.hooks.UserPromptSubmit ?? []).flatMap((group) =>
+      (group.hooks ?? []).map((hook) => hook.command ?? ""),
+    );
+    expect(commands).toHaveLength(1);
+    expect(commands[0]).not.toBe("old/hey-hi-hello hook");
+    expect(commands[0]).toMatch(/ hook$/);
+  });
+
+  it("adds no hook when none was installed", () => {
+    const settings = path.join(home, ".claude/settings.json");
+    fs.mkdirSync(path.dirname(settings), { recursive: true });
+    const original = `${JSON.stringify({ model: "opus" }, null, 2)}\n`;
+    fs.writeFileSync(settings, original);
+
+    const result = run(["init", "--refresh", "--json"]);
+    expectOk(result);
+    const output = parseJson(result) as RefreshOutput;
+
+    expect(output.hooks.find((hook) => hook.agent === "claude")).toBeUndefined();
+    expect(fs.readFileSync(settings, "utf8")).toBe(original);
+  });
+
+  it("leaves a corrupt settings file byte-identical and exits 2 (entry skill still refreshed)", () => {
+    const settings = path.join(home, ".claude/settings.json");
+    fs.mkdirSync(path.dirname(settings), { recursive: true });
+    fs.writeFileSync(settings, "{oops");
+    const file = writeEntry(
+      ".claude/skills",
+      renderEntrySkill(templateContent(), "old-command", "0.0.0"),
+    );
+
+    const result = run(["init", "--refresh", "--json"]);
+    const output = parseJson(result) as { error: { code: string; message: string } };
+
+    expect(result.status).toBe(2);
+    expect(output.error.code).toBe("CONFIG");
+    expect(fs.readFileSync(settings, "utf8")).toBe("{oops");
+    expect(fs.readFileSync(file, "utf8")).toContain(`v${pkgVersion()}`);
+  });
+
+  it("rejects combinations with install flags", () => {
+    for (const args of [
+      ["init", "--refresh", "--yes"],
+      ["init", "--refresh", "--agents", "claude"],
+      ["init", "--refresh", "--vault"],
+      ["init", "--refresh", "--hook", "claude"],
+    ]) {
+      const result = run([...args, "--json"]);
+      expect(result.status, args.join(" ")).toBe(2);
+      expect((parseJson(result) as { error: { code: string } }).error.code).toBe("USAGE");
+    }
+  });
+
+  it("reports per-agent results in human mode", () => {
+    writeEntry(".claude/skills", renderEntrySkill(templateContent(), "old-command", "0.0.0"));
+
+    const result = run(["init", "--refresh"]);
+    expectOk(result);
+    expect(result.stdout).toContain("updated");
+    expect(result.stdout).toContain("claude:");
+    expect(result.stdout).toContain("skipped");
   });
 });
 
