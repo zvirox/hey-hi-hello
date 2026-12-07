@@ -12,7 +12,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-22C55E?style=flat-square&labelColor=0F172A" alt="License: MIT" /></a>
   <a href="#install"><img src="https://img.shields.io/badge/node-%3E%3D20-22C55E?style=flat-square&logo=node.js&logoColor=white&labelColor=0F172A" alt="Requires Node.js 20 or newer" /></a>
   <a href="https://github.com/zvirox/hey-hi-hello/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/zvirox/hey-hi-hello/ci.yml?branch=main&style=flat-square&label=CI&labelColor=0F172A" alt="CI status" /></a>
-  <a href="https://www.npmjs.com/package/hey-hi-hello"><img src="https://img.shields.io/badge/npm-v0.1.0-22C55E?style=flat-square&logo=npm&logoColor=white&labelColor=0F172A" alt="npm v0.1.0" /></a>
+  <a href="https://www.npmjs.com/package/hey-hi-hello"><img src="https://img.shields.io/npm/v/hey-hi-hello?style=flat-square&logo=npm&logoColor=white&labelColor=0F172A&color=22C55E" alt="npm version" /></a>
 </p>
 
 <a id="top"></a>
@@ -168,9 +168,7 @@ In development: hook mode for the other agents (Codex, OpenCode, and Cursor keep
 using the entry skill until then).
 
 Known limitations: Windows and macOS are implemented and CI runs on both, but
-nobody has installed on a real Mac or Windows box yet; and a `0.0.0-stage`
-point release exists from the manual first publish and is superseded by
-`0.1.0` on `latest`.
+nobody has installed on a real Mac or Windows box yet.
 
 ## Docs
 
