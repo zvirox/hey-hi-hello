@@ -3,7 +3,9 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { type AppConfig, DEFAULT_CONFIG } from "../src/config.js";
 import {
+  type CachedDirectory,
   type CachedRoot,
+  INDEX_VERSION,
   type IndexDocument,
   canReuseRoot,
   computeScanSignature,
@@ -68,7 +70,7 @@ describe("index document", () => {
 
   it("round-trips a written document", () => {
     const document: IndexDocument = {
-      version: 1,
+      version: INDEX_VERSION,
       updatedAt: new Date().toISOString(),
       scanSignature: "sha256:test",
       roots: [],
@@ -85,10 +87,12 @@ describe("index document", () => {
     const dir = path.join(home, ".agents/skills");
     fs.mkdirSync(path.join(dir, "foo"), { recursive: true });
 
+    const stamp = directoryStamp(dir);
+    expect(stamp).not.toBeNull();
     const cached = {
       rootPath: dir,
       scope: "shared" as const,
-      dirs: [{ path: dir, mtimeMs: 1, size: 2 }],
+      dirs: [{ ...(stamp as CachedDirectory), mtimeMs: 1, size: 2 }],
       hits: [],
     } satisfies CachedRoot;
 
@@ -98,11 +102,10 @@ describe("index document", () => {
   it("does not reuse a root after a file is added", () => {
     const dir = path.join(home, ".agents/skills");
     fs.mkdirSync(dir, { recursive: true });
-    const stat = fs.statSync(dir);
     const cached = {
       rootPath: dir,
       scope: "shared" as const,
-      dirs: [{ path: dir, mtimeMs: stat.mtimeMs, size: stat.size }],
+      dirs: [directoryStamp(dir) as CachedDirectory],
       hits: [],
     } satisfies CachedRoot;
 
@@ -110,14 +113,42 @@ describe("index document", () => {
 
     fs.mkdirSync(path.join(dir, "late"), { recursive: true });
 
-    // Thrown rather than asserted: a bare toBe diff crashes vitest's formatter
-    // on Node 20 (`Map.groupBy` is missing), which hides the values we need.
-    if (canReuseRoot(cached)) {
-      const now = directoryStamp(dir);
-      throw new Error(
-        `cache still reusable after a child was added. cached=${JSON.stringify(cached.dirs)} now=${JSON.stringify(now)} platform=${process.platform}`,
-      );
-    }
+    expect(canReuseRoot(cached)).toBe(false);
+  });
+
+  it("catches a new child even when the directory mtime did not move", () => {
+    // Windows does not bump a directory's mtime when a child *directory* is
+    // created. Model that exactly: the cached stamp keeps its mtime and size
+    // while the directory's contents have changed underneath it.
+    const dir = path.join(home, ".agents/skills");
+    fs.mkdirSync(dir, { recursive: true });
+    const before = directoryStamp(dir) as CachedDirectory;
+
+    fs.mkdirSync(path.join(dir, "late"), { recursive: true });
+    const after = directoryStamp(dir) as CachedDirectory;
+
+    const cached = {
+      rootPath: dir,
+      scope: "shared" as const,
+      dirs: [{ ...before, mtimeMs: after.mtimeMs, size: after.size }],
+      hits: [],
+    } satisfies CachedRoot;
+
+    expect(canReuseRoot(cached)).toBe(false);
+  });
+
+  it("catches a rename that keeps the entry count", () => {
+    const dir = path.join(home, ".agents/skills");
+    fs.mkdirSync(path.join(dir, "before"), { recursive: true });
+    const cached = {
+      rootPath: dir,
+      scope: "shared" as const,
+      dirs: [directoryStamp(dir) as CachedDirectory],
+      hits: [],
+    } satisfies CachedRoot;
+
+    fs.renameSync(path.join(dir, "before"), path.join(dir, "after"));
+
     expect(canReuseRoot(cached)).toBe(false);
   });
 });

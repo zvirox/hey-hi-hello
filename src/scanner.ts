@@ -231,9 +231,6 @@ function collectSkillFiles(
   if (visitedDirs.has(realDir)) return;
   visitedDirs.add(realDir);
 
-  const stamp = directoryStamp(realDir);
-  if (stamp) dirs.push(stamp);
-
   let entries: fs.Dirent[];
   try {
     entries = fs.readdirSync(realDir, { withFileTypes: true });
@@ -244,6 +241,14 @@ function collectSkillFiles(
     });
     return;
   }
+
+  // Pass the names we already read: the stamp needs them, and a second readdir
+  // per directory is pure overhead on the cold path.
+  const stamp = directoryStamp(
+    realDir,
+    entries.map((entry) => entry.name),
+  );
+  if (stamp) dirs.push(stamp);
 
   for (const entry of entries) {
     if (IGNORED_DIRS.has(entry.name)) continue;

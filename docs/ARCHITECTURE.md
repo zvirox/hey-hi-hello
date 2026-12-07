@@ -239,6 +239,14 @@ export interface ActivationResult {
 
 ---
 
+The cache stores one stamp per visited directory: `mtimeMs`, `size`, the entry
+count, and a digest of the sorted entry names. `mtime` alone is not enough —
+on Windows, creating a child *directory* does not change the parent's `mtime`,
+so a warm run would keep serving a file list that no longer exists. The entry
+count and name digest catch additions, removals, and renames on every platform
+at the cost of one `readdir` per directory instead of reading every skill file.
+Bumping `INDEX_VERSION` invalidates older caches wholesale.
+
 ## 5. Storage & Performance Architecture
 
 ### Local State Files (`~/.hey-hi-hello/`)

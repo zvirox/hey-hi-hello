@@ -5,7 +5,7 @@ import path from "node:path";
 import type { AgentType, DiscoveryRoot, SkillScope } from "./types.js";
 
 /** Bumped whenever the cached shape or the discovery rules change. */
-export const INDEX_VERSION = 1;
+export const INDEX_VERSION = 2;
 
 /** State directory name under the user's home. */
 export const STATE_DIR_NAME = ".hey-hi-hello";
@@ -19,6 +19,14 @@ export interface CachedDirectory {
   path: string;
   mtimeMs: number;
   size: number;
+  /**
+   * Entries directly inside the directory. Windows does not bump a directory's
+   * mtime when a child *directory* is created, so mtime alone silently trusts a
+   * stale cache there; the entry count catches the addition.
+   */
+  entryCount: number;
+  /** Digest of the sorted entry names, so a rename that keeps the count is caught too. */
+  nameHash: string;
 }
 
 export interface CachedRoot {
@@ -133,21 +141,20 @@ export function saveIndex(indexPath: string, document: IndexDocument): void {
 }
 
 /**
- * Reuse a cached root's discovery only when every directory still has the
- * recorded mtime and size. Directory mtime is the invalidation signal for
- * additions, removals, and renames anywhere in that subtree, so a warm run
- * never has to walk the tree to trust the cached file list.
+ * Reuse a cached root's discovery only when every directory still matches.
+ *
+ * mtime and size are the fast signals, but they are not sufficient: on Windows
+ * creating a child directory does not change the parent's mtime, so a warm run
+ * would keep serving a file list that no longer exists. The entry count and a
+ * digest of the entry names are what make this correct on every platform, and
+ * they cost one `readdir` per directory rather than a read of every skill file.
  */
 export function canReuseRoot(cached: CachedRoot): boolean {
   for (const dir of cached.dirs) {
-    let stat: fs.Stats;
-    try {
-      stat = fs.statSync(dir.path);
-    } catch {
-      return false;
-    }
-    if (!stat.isDirectory()) return false;
-    if (stat.mtimeMs !== dir.mtimeMs || stat.size !== dir.size) return false;
+    const current = directoryStamp(dir.path);
+    if (current === null) return false;
+    if (current.mtimeMs !== dir.mtimeMs || current.size !== dir.size) return false;
+    if (current.entryCount !== dir.entryCount || current.nameHash !== dir.nameHash) return false;
   }
   return true;
 }
@@ -163,11 +170,21 @@ export function findCachedEntry(
   return document.entries.find((entry) => entry.file === filePath);
 }
 
-export function directoryStamp(directoryPath: string): CachedDirectory | null {
+export function directoryStamp(
+  directoryPath: string,
+  knownEntries?: readonly string[],
+): CachedDirectory | null {
   try {
     const stat = fs.statSync(directoryPath);
     if (!stat.isDirectory()) return null;
-    return { path: directoryPath, mtimeMs: stat.mtimeMs, size: stat.size };
+    const names = [...(knownEntries ?? fs.readdirSync(directoryPath))].sort();
+    return {
+      path: directoryPath,
+      mtimeMs: stat.mtimeMs,
+      size: stat.size,
+      entryCount: names.length,
+      nameHash: createHash("sha1").update(names.join("\0")).digest("hex"),
+    };
   } catch {
     return null;
   }

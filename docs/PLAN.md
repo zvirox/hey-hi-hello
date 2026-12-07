@@ -53,8 +53,7 @@ Every phase must preserve these reconciled rules from the core specifications:
 ### Exit Criteria
 - [x] Scans and ranks the user's 162 installed skills with **zero file mutations**.
 - [x] **In-process ranking latency:** `< 50 ms` (measured ~5–7 ms).
-- [ ] **CLI wall-clock latency (cold start):** `< 150 ms` (measured ~216 ms cold vs ~125–133 ms warm on the current inventory; the cache removes the file walk, not the process start).
-- [ ] Manual `/hey-hi-hello` tested on **10 real tasks** in Claude Code or OpenCode with verifiable improvement in skill selection.
+- [ ] **CLI wall-clock latency (cold start):** `< 150 ms` (measured ~216 ms cold vs ~149–153 ms warm on the current inventory; the cache removes the file walk, not the process start).- [ ] Manual `/hey-hi-hello` tested on **10 real tasks** in Claude Code or OpenCode with verifiable improvement in skill selection.
 
 ---
 
@@ -78,7 +77,7 @@ Every phase must preserve these reconciled rules from the core specifications:
   - [x] Accessible scriptable flags: `--yes` / `-y`, `--agents <list>`, `--vault`, `--hook <agent>` / `--remove`, `--no-hooks`.
   - [x] Claude Code hook wiring: `hey-hi-hello hook` plus `init --hook claude [--remove]`, which merges into `~/.claude/settings.json` after backing it up.
   - [x] Accessible `@clack/prompts` flow replaces the single confirmation. Verified in a real TTY (tmux): detected agents pre-selected, vault and hook questions, plan summary, cancel installs nothing, `--json`/CI fail closed.
-- [x] **Index Cache:** `~/.hey-hi-hello/index.json` with `mtime`/content-hash invalidation. Repeat runs measured ~125–133 ms on the current 170-skill inventory; the first uncached run is still ~216 ms, above the `< 150 ms` cold-start target.
+- [x] **Index Cache:** `~/.hey-hi-hello/index.json` with per-directory `mtime`/`size`/entry-count/name-digest invalidation. Repeat runs measure ~149–153 ms on the current 170-skill inventory; the first uncached run is still ~216 ms, above the `< 150 ms` cold-start target. The extra readdir per directory (versus mtime alone) is what makes a Windows warm run correct — NTFS does not bump a parent directory's mtime when a child directory is created.
 
 ### Exit Criteria
 - `vault move --all` followed by `vault restore --all` is 100% lossless: unit/integration tests, plus a real 442-skill inventory where all 5,395 entries and 4,339 file hashes matched after restore.

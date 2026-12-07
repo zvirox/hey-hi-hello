@@ -523,7 +523,7 @@ A single "< 50ms" number conflates two different measurements and cannot be met 
 - Single TypeScript CLI (`hey-hi-hello rank "<prompt>"`) with in-memory `SKILL.md` frontmatter scanner and calibrated lexical scorer.
 - Read-only `scan`, JSON error contract, cross-root symlink validation, hard-link rejection, size caps, and the scriptable `init` installer.
 - Entry-point `SKILL.md` for `/hey-hi-hello`.
-- **Exit Criteria:** in-process ranking `< 50ms` over 157+ skills (**met**, ~5–7ms); `< 150ms` CLI cold start (**not met**, ~216ms cold vs ~125–133ms warm with the Phase 1 cache); testing on 10 real tasks (**pending**).
+- **Exit Criteria:** in-process ranking `< 50ms` over 157+ skills (**met**, ~5–7ms); `< 150ms` CLI cold start (**not met**, ~216ms cold vs ~149–153ms warm with the Phase 1 cache); testing on 10 real tasks (**pending**).
 
 ### Phase 1 — Vault, Config & Reliable Manual Mode
 - Add the `index.json` cache to remove the per-invocation 157-file walk and meet the `< 150ms` cold-start target.
