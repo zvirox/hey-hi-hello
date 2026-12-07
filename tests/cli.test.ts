@@ -620,7 +620,12 @@ describe("init command", () => {
   it("keeps the installed entry skill small because it costs tokens every turn", () => {
     const template = fs.readFileSync(path.resolve("SKILL.md"), "utf8");
 
-    expect(template.split("\n").length).toBeLessThanOrEqual(20);
+    // 21 not 20: the version stamp line (fix3 §1) is one short comment line;
+    // everything else must still fit the original budget.
+    expect(template.split("\n").length).toBeLessThanOrEqual(21);
+    const stampLine = template.split("\n").find((line) => line.includes("hey-hi-hello v{{"));
+    expect(stampLine).toBeDefined();
+    expect(stampLine?.length).toBeLessThanOrEqual(48);
     expect(template).toMatch(
       /^description: Use at the start of any coding, design, writing or analysis task/m,
     );
