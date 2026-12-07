@@ -3,7 +3,7 @@
 **Repository:** `https://github.com/zvirox/hey-hi-hello`  
 **Package:** `hey-hi-hello` (TypeScript / Node.js 20+ LTS)  
 **Aligned With:** `docs/PRD.md`, `docs/DISTRIBUTION.md`, `docs/ARCHITECTURE.md`  
-**Status:** Phase 0 implemented and hardened; validation of latency and real-task benefit is still open
+**Status:** Phase 0 and Phase 1 complete; Phase 4 shipped as 0.1.1 (2026-12-07). Phase 2 is partial (Claude Code hook only; no adapter contract yet) and Phase 3 is partial (fix-plan eval done, human-reviewed benchmark pending). Still open: the `< 150 ms` cold-start target (measured ~216 ms cold), the 10-real-tasks validation, per-agent manual verification evidence, and real macOS/Windows hardware installs.
 
 ---
 
@@ -32,7 +32,7 @@ Every phase must preserve these reconciled rules from the core specifications:
 - [x] **Frontmatter Parser (`src/parser.ts`):** BOM-safe `yaml` frontmatter, scalar `tags` coercion, bounded unknown-field sanitization, slug IDs, and token estimation.
 - [x] **Ranker (`src/ranker.ts`):** calibrated coverage scorer with decision bands (`85–100`, `70–84`, `55–69`, `< 55`), explainable reasons, and `--min-score` default `55`.
 - [x] **Minimal CLI (`src/cli.ts`):** `rank`, `scan`, and a scriptable `init`, with strict flag validation, exit codes, and a JSON error contract.
-- [x] **Unit & CLI Tests:** 160 Vitest tests over temp `HOME` fixtures covering the P0/P1 defect classes, config parsing, trust resolution, and shared-target vault moves.
+- [x] **Unit & CLI Tests:** 219 Vitest tests (217 passing, 2 platform-conditional skips) over temp `HOME` fixtures covering the P0/P1 defect classes, config parsing, trust resolution, and shared-target vault moves.
 
 ### Post-Audit Hardening (2026-12-06)
 - [x] Cross-root symlinks resolve correctly; 268 false `Symlink escapes configured root` issues are gone and the real inventory is 162 skills with 0 scan issues.
@@ -53,7 +53,8 @@ Every phase must preserve these reconciled rules from the core specifications:
 ### Exit Criteria
 - [x] Scans and ranks the user's 162 installed skills with **zero file mutations**.
 - [x] **In-process ranking latency:** `< 50 ms` (measured ~5–7 ms).
-- [ ] **CLI wall-clock latency (cold start):** `< 150 ms` (measured ~216 ms cold vs ~149–153 ms warm on the current inventory; the cache removes the file walk, not the process start).- [ ] Manual `/hey-hi-hello` tested on **10 real tasks** in Claude Code or OpenCode with verifiable improvement in skill selection.
+- [ ] **CLI wall-clock latency (cold start):** `< 150 ms` (measured ~216 ms cold vs ~149–153 ms warm on the current inventory; the cache removes the file walk, not the process start).
+- [ ] Manual `/hey-hi-hello` tested on **10 real tasks** in Claude Code or OpenCode with verifiable improvement in skill selection.
 
 ---
 
@@ -80,9 +81,9 @@ Every phase must preserve these reconciled rules from the core specifications:
 - [x] **Index Cache:** `~/.hey-hi-hello/index.json` with per-directory `mtime`/`size`/entry-count/name-digest invalidation. Repeat runs measure ~149–153 ms on the current 170-skill inventory; the first uncached run is still ~216 ms, above the `< 150 ms` cold-start target. The extra readdir per directory (versus mtime alone) is what makes a Windows warm run correct — NTFS does not bump a parent directory's mtime when a child directory is created.
 
 ### Exit Criteria
-- `vault move --all` followed by `vault restore --all` is 100% lossless: unit/integration tests, plus a real 442-skill inventory where all 5,395 entries and 4,339 file hashes matched after restore.
-- `init` passes both interactive TTY and non-TTY/CI fail-closed tests.
-- Manual `/hey-hi-hello` workflow verified on Claude Code, OpenCode, Codex, Cursor, and Antigravity.
+- `vault move --all` followed by `vault restore --all` is 100% lossless: unit/integration tests, plus a real 442-skill inventory where all 5,395 entries and 4,339 file hashes matched after restore. ✅
+- `init` passes both interactive TTY and non-TTY/CI fail-closed tests. ✅
+- Manual `/hey-hi-hello` workflow verified on Claude Code, OpenCode, Codex, Cursor, and Antigravity. ⚠️ Claude Code is verified in-repo (hook wiring and the wizard's real-TTY check); per-agent evidence for the other four is still open.
 
 ---
 
@@ -114,7 +115,7 @@ Every phase must preserve these reconciled rules from the core specifications:
 **Objective:** Measure ranking quality objectively and tune the engine before public release.
 
 ### Tasks
-- [x] **Fix-plan eval (`tests/eval/`):** 50 prompts over 28 synthetic skills; `npm run eval` reports top-1/top-3 and lists misses. Current: **90% top-3** (45/50), target 85% met.
+- [x] **Fix-plan eval (`tests/eval/`):** 50 prompts over 28 synthetic skills; `npm run eval` reports top-1/top-3 and lists misses. Current: **90% top-1 and 90% top-3** (45/50 each), target 85% met.
 - [ ] **50-Prompt Benchmark Dataset (`tests/benchmarks/`):** Curate 50 human-reviewed prompts across Rust, TypeScript/APIs, Kotlin/Android, UI/UX, security auditing, debugging, performance, databases, Linux packaging, CI/CD, and architecture.
 - [ ] **Automated Evaluation Runner:** Compute `Precision@5`, `Recall@5`, false-activation rate, in-process latency, and cold-start latency.
 - [ ] **Scoring Weight Tuning:** Adjust BM25 and signal weights (`intent`, `description`, `tech`, `category`, `workspace`) based on benchmark error analysis.
@@ -136,15 +137,15 @@ Every phase must preserve these reconciled rules from the core specifications:
 
 ### Tasks
 - [x] **Tarball Hygiene:** `package.json` `"files": ["dist", "SKILL.md", "README.md", "LICENSE"]` keeps `docs/` and `tests/` out of npm downloads; `CONTRIBUTING.md`, `SECURITY.md`, and `CHANGELOG.md` stay GitHub-only, and the CI pack job fails if that changes.
-- [x] **Cross-Platform CI (GitHub Actions):** `.github/workflows/ci.yml` runs `biome check`, `tsc --noEmit`, and `vitest run` on `ubuntu-latest`, `macos-latest`, and `windows-latest` against Node 20.x and 22.x (green runs pending the first push).
+- [x] **Cross-Platform CI (GitHub Actions):** `.github/workflows/ci.yml` runs `biome check`, `tsc --noEmit`, and `vitest run` on Ubuntu and Windows against Node 20.x and 22.x, and on macOS (Intel image `macos-15-intel`) against 22.x; every job green since the matrix first ran.
 - [x] **Dual Install Verification:** `npm install hey-hi-hello` on Linux verified from the published registry: 0.1.0 installs with its four dependencies, `--version` prints, `init --yes` writes the entry skill into a scratch `HOME`, and `status` / `rank` run. Still open: `npx skills add zvirox/hey-hi-hello -g`, and a real install on macOS and Windows hardware.
 - [x] **Public Documentation:** `README.md` (quick start, vault guide, agent matrix), `CONTRIBUTING.md`, `SECURITY.md`, and `CHANGELOG.md` all present and linked from the README.
 - [x] **Automated Release:** `.github/workflows/release.yml` publishes from a trusted publisher on a GitHub Release with `npm publish --provenance`; no npm token is stored in the repo. The trusted publisher is attached at npmjs.com (GitHub Actions, `zvirox/hey-hi-hello`, `release.yml`, environment `release`) and was validated by the `v0.1.1` publish on 2026-12-07, so `latest` is now served through OIDC.
 
 ### Exit Criteria
-- Green CI across Linux, macOS, and Windows.
-- Both `npx` installation paths work out of the box on a clean machine.
-- `v1.0.0` published to npm and GitHub Releases.
+- Green CI across Linux, macOS, and Windows. ✅
+- Both `npx` installation paths work out of the box on a clean machine. ⚠️ `npm install` verified on Linux from the registry; the `npx skills add` path and real macOS/Windows hardware installs are still open.
+- `v1.0.0` published to npm and GitHub Releases. ❌ Currently at 0.1.1, published ahead of schedule; 1.0.0 waits on the Phase 2/3 exit criteria.
 
 ---
 

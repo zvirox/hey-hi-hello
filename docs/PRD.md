@@ -512,7 +512,7 @@ A single "< 50ms" number conflates two different measurements and cannot be met 
 - **In-process ranking latency is the primary quality metric** — it isolates scanner and scorer performance from runtime startup.
 - **CLI wall-clock latency is the primary product-feel metric** — it is what the agent actually waits for.
 - Both are measured on the reference machine defined by the benchmark harness, cold cache and warm cache, and reported separately. Neither may be quoted without naming which metric it is.
-- **Phase 0 measured status:** in-process ranking is ~5–7ms over 162 skills, which meets the `< 50ms` target. A full cold `rank` was ~180–210ms on the reference Linux machine because every invocation walks all 157+ files. Phase 1's `index.json` cache landed and brought warm runs to ~125–133ms on the current 170-skill inventory, but the first uncached run is still ~216ms, so the `< 150ms` target is **not met** cold. The CLI's `totalWallClockMs` is measured from Node process start (including module loading) but excludes shell spawn overhead, so external harnesses will report a slightly larger number.
+- **Phase 0 measured status:** in-process ranking is ~5–7ms over 162 skills, which meets the `< 50ms` target. A full cold `rank` was ~180–210ms on the reference Linux machine because every invocation walks all 157+ files. Phase 1's `index.json` cache landed and brought warm runs to ~149–153ms on the current 170-skill inventory, but the first uncached run is still ~216ms, so the `< 150ms` target is **not met** cold. The CLI's `totalWallClockMs` is measured from Node process start (including module loading) but excludes shell spawn overhead, so external harnesses will report a slightly larger number.
 - No background daemon is required in Phase 0 or Phase 1; the `< 50ms` wall-clock tier is reserved for Phase 3+.
 
 ---
@@ -526,24 +526,24 @@ A single "< 50ms" number conflates two different measurements and cannot be met 
 - **Exit Criteria:** in-process ranking `< 50ms` over 157+ skills (**met**, ~5–7ms); `< 150ms` CLI cold start (**not met**, ~216ms cold vs ~149–153ms warm with the Phase 1 cache); testing on 10 real tasks (**pending**).
 
 ### Phase 1 — Vault, Config & Reliable Manual Mode
-- Add the `index.json` cache to remove the per-invocation 157-file walk and meet the `< 150ms` cold-start target.
-- Finish the interactive `init` wizard and hook options; the Phase 0 installer already handles `--yes`, `--agents`, and `--vault`.
-- Add `inventory`, `explain`, `doctor`, and `vault move` / `vault restore` commands.
-- Add Zod config validation, tri-state trust with `strict_trust` gating, dependency resolution, token budgeting, and the atomic vault manifest.
-- Verify manual `/hey-hi-hello` workflow across all 5 target agents, including `[unknown]` trust annotations in the activation report.
+- **Done:** `index.json` cache to remove the per-invocation 157-file walk. Warm runs measure ~149–153 ms; the first uncached run is still ~216 ms, so the `< 150ms` cold-start target remains **unmet**.
+- **Done:** interactive `init` wizard and hook options, on top of the Phase 0 `--yes`, `--agents`, and `--vault` installer.
+- **Done:** `inventory`, `explain`, `doctor`, and `vault move` / `vault restore` commands.
+- **Done:** Zod config validation, tri-state trust with `strict_trust` gating, dependency resolution, token budgeting, and the atomic vault manifest.
+- **Open:** verify the manual `/hey-hi-hello` workflow across all 5 target agents (Claude Code verified; per-agent evidence for OpenCode, Codex, Cursor, and Antigravity still open), including `[unknown]` trust annotations in the activation report.
 
 ### Phase 2 — Automatic Routing & First Hooks
-- Implement Claude Code `UserPromptSubmit` hook (`prompt_injection` mode).
-- Implement OpenCode plugin/skill-tool integration (`direct_api` mode).
-- Add session-scoped recursion guards and idempotency.
+- **Done:** Claude Code `UserPromptSubmit` hook (`prompt_injection` mode) — fail-silent on error, refuses to rank its own injected block, installs idempotently.
+- **Open:** the `AgentAdapter` contract (`src/adapters/types.ts`), OpenCode plugin/skill-tool integration (`direct_api` mode), and Codex/Cursor/Antigravity adapters with explicit manual-fallback reporting.
+- **Open:** session-scoped recursion guards and routing event IDs (only the basic self-injection refusal exists today).
 
 ### Phase 3 — Evaluation, Optimization & Expansion
-- Build and run the 50-prompt benchmark; tune scoring weights.
-- Add SQLite caching and optional local semantic embeddings if BM25 recall gaps appear.
-- Expand automatic hooks to Codex, Antigravity, and Cursor as their official APIs support it.
+- **Partial:** fix-plan eval built and run (50 prompts, **90% top-1/top-3** vs an 85% target) and scoring weights tuned against it. **Open:** the human-reviewed 50-prompt benchmark dataset, the metrics runner (Precision@5, Recall@5, false-activation rate), and benchmark-driven weight tuning.
+- **Conditional (open):** SQLite caching and optional local semantic embeddings, only if benchmark recall gaps appear.
+- **Open:** expand automatic hooks to Codex, Antigravity, and Cursor as their official APIs support it (depends on the Phase 2 adapters).
 
 ### Phase 4 — Distribution
-- GitHub releases, npm package publish with provenance, cross-platform CI, and public documentation.
+- **Shipped as 0.1.1 (2026-12-07):** GitHub releases, npm publish with provenance via trusted publishing, cross-platform CI (green on Ubuntu/Windows/macOS), and public documentation; the Linux install path is verified from the registry. **Open:** the `npx skills add` install path, real macOS/Windows hardware installs, and the `v1.0.0` release once the Phase 2/3 exit criteria are met.
 
 ---
 
