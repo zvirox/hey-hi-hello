@@ -67,10 +67,10 @@ Every phase must preserve these reconciled rules from the core specifications:
 - [ ] **Config remainder:** budgets (`max_activated`, `max_context_tokens`), `visibility.*`, vault settings, `privacy.*`, and the `config` command that reports the resolved state.
 - [x] **Five-Scope Precedence:** `Project > Agent-specific > Global > Shared > Vault` deduplication with canonical root classification is implemented in `scanner.ts`.
 - [ ] **Dependency Resolution & Budgeting:** Resolve declared skill dependencies recursively (with cycle detection) and enforce skill-count (max 8) and token-budget (12,000 default) caps with `deferred_budget` status.
-- [ ] **Reversible Skill Vault (`src/vault.ts`):**
-  - Implement `hey-hi-hello vault move <skill>` and `hey-hi-hello vault restore [skill | --all]`.
-  - Atomic writes (`vault-manifest.json.tmp` -> rename) using `{ version: 1, entries: [...] }` and resolved absolute paths.
-  - Hash verification on restore.
+- [x] **Reversible Skill Vault (`src/vault.ts`):**
+  - [x] `hey-hi-hello vault move <skill> | --all [--keep ids]` and `hey-hi-hello vault restore [skill | --all]`, dry run by default with `--yes` to apply.
+  - [x] Atomic manifest writes (`manifest.json.<pid>.tmp` -> rename) using `{ version: 1, entries: [...] }` with resolved absolute paths.
+  - [x] Hash verification on restore, symlink-aware moves, and a copy-verify-delete fallback across filesystems.
 - [ ] **Full Operational CLI:** Add `inventory`, `explain`, `config`, `status`, and `doctor` (checking paths, symlinks, permissions, and Windows copy-vs-symlink rules); `scan` already exists.
 - [ ] **Setup Wizard (`src/init.ts`) — partially complete:**
   - [x] Non-TTY / CI fail-closed guard (`!process.stdin.isTTY || process.env.CI` exits non-zero with the flag hint and zero mutations).

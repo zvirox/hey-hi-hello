@@ -408,6 +408,62 @@ describe("init command", () => {
   });
 });
 
+describe("vault command", () => {
+  it("dry-runs by default, then moves and restores through the CLI", () => {
+    writeSkill(home, ".claude/skills/alpha", "name: alpha\ndescription: alpha skill");
+    writeSkill(home, ".claude/skills/hey-hi-hello", "name: hey-hi-hello\ndescription: entry");
+
+    const dry = run(["vault", "move", "--all", "--json"]);
+    expect(dry.status).toBe(0);
+    const dryOutput = parseJson(dry) as {
+      mode: string;
+      items: Array<{ skillId: string; status: string }>;
+    };
+    expect(dryOutput.mode).toBe("dry-run");
+    expect(dryOutput.items).toEqual([
+      expect.objectContaining({ skillId: "alpha", status: "planned" }),
+    ]);
+    expect(fs.existsSync(path.join(home, ".claude/skills/alpha"))).toBe(true);
+
+    const moved = run(["vault", "move", "--all", "--yes", "--json"]);
+    expect(moved.status).toBe(0);
+    expect((parseJson(moved) as { changed: number }).changed).toBe(1);
+    expect(fs.existsSync(path.join(home, ".claude/skills/alpha"))).toBe(false);
+    expect(fs.existsSync(path.join(home, ".claude/skills/hey-hi-hello"))).toBe(true);
+
+    const restored = run(["vault", "restore", "--all", "--yes", "--json"]);
+    expect(restored.status).toBe(0);
+    expect((parseJson(restored) as { changed: number }).changed).toBe(1);
+    expect(fs.existsSync(path.join(home, ".claude/skills/alpha"))).toBe(true);
+  });
+
+  it("prints a readable plan in text mode", () => {
+    writeSkill(home, ".claude/skills/alpha", "name: alpha\ndescription: alpha skill");
+
+    const result = run(["vault", "move", "--all"]);
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("Vault Move (dry run)");
+    expect(result.stdout).toContain("would move");
+    expect(result.stdout).toContain("Run again with --yes to apply.");
+  });
+
+  it("rejects bad combinations", () => {
+    for (const args of [
+      ["vault", "fly", "--all", "--json"],
+      ["vault", "move", "--json"],
+      ["vault", "move", "alpha", "--all", "--json"],
+      ["vault", "move", "alpha", "--keep", "beta", "--json"],
+      ["vault", "move", "hey-hi-hello", "--json"],
+      ["vault", "restore", "--all", "--agent", "nope", "--json"],
+    ]) {
+      const result = run(args);
+      expect(result.status, args.join(" ")).toBe(2);
+      expect((parseJson(result) as { error: { code: string } }).error.code).toBe("USAGE");
+    }
+  });
+});
+
 describe("packaging", () => {
   it("ships an executable dist/cli.js with a node shebang and a matching bin field", () => {
     const pkg = JSON.parse(fs.readFileSync("package.json", "utf8")) as {

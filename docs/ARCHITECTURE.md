@@ -181,10 +181,10 @@ Coverage is expanded with a square root and a small multi-field bonus, which is
 what stops a single weak description match from looking like a perfect one.
 
 ### 4.5 `vault.ts` (Opt-In Reversible Mutations)
-> **Status:** Phase 1. Phase 0 ships only the `init --vault` directory creation; move/restore is unimplemented.
+> **Status:** Implemented (`vault move` / `vault restore`, dry run by default). `status` reporting is still pending.
 * Discovery and ranking are strictly read-only.
-* `vault move` and `vault restore` are explicit, opt-in commands that move skill directories between native agent paths and `~/.hey-hi-hello/vault/` without modifying file contents.
-* Every move is recorded atomically in `~/.hey-hi-hello/vault-manifest.json`:
+* `vault move` and `vault restore` are explicit, opt-in commands that move skill directories between native agent paths and `~/.hey-hi-hello/vault/` without modifying file contents. The `hey-hi-hello` entry skill is never moved.
+* Every move is recorded atomically in `~/.hey-hi-hello/vault/manifest.json`:
 
 ```json
 {
@@ -192,17 +192,20 @@ what stops a single weak description match from looking like a perfect one.
   "entries": [
     {
       "skillId": "rust-development",
+      "agent": "claude",
       "originalPath": "/home/user/.claude/skills/rust-development",
-      "vaultPath": "/home/user/.hey-hi-hello/vault/rust-development",
+      "vaultPath": "/home/user/.hey-hi-hello/vault/claude/rust-development",
       "movedAt": "2026-12-06T10:00:00.000Z",
-      "contentHash": "sha256:..."
+      "contentHash": "sha256:...",
+      "kind": "directory"
     }
   ]
 }
 ```
 
-* Manifest writes are atomic: the new document is written to `vault-manifest.json.tmp` and renamed into place, so an interrupted move leaves either the previous manifest or the complete new one — never a half-written file.
-* `hey-hi-hello vault restore --all` losslessly returns every skill to its exact `originalPath` and verifies `contentHash`.
+* Manifest writes are atomic: the new document is written to a temporary file and renamed into place, so an interrupted move leaves either the previous manifest or the complete new one — never a half-written file.
+* `hey-hi-hello vault restore --all` losslessly returns every skill to its exact `originalPath` and verifies `contentHash`. A restore is refused when the vault content changed or the original path exists again.
+* Symlinked skills are moved as links (the target is recorded, never copied through). Across devices the move copies, verifies the hash, and only then removes the original.
 
 ### 4.6 Automatic Activation Hooks
 > **Status:** Phase 2. Claude Code prompt injection is implemented (`hey-hi-hello hook` + `init --hook claude`); direct API activation for other agents is not.

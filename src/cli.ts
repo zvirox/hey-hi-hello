@@ -12,6 +12,7 @@ import { rankSkills } from "./ranker.js";
 import { scanSkills } from "./scanner.js";
 import { sanitizeDisplay } from "./text.js";
 import type { ErrorOutput, RankOutput, ScanIssue, ScanResult } from "./types.js";
+import { VaultError, type VaultResult, vaultMove, vaultRestore } from "./vault.js";
 
 const MAX_TEXT_ISSUES = 20;
 
@@ -194,6 +195,41 @@ function printInit(result: ReturnType<typeof runInit>): void {
 
 function usageError(message: string): CliError {
   return new CliError("USAGE", message);
+}
+
+function printVault(result: VaultResult): void {
+  const title = result.action === "move" ? "Vault Move" : "Vault Restore";
+  const mode = result.mode === "dry-run" ? "dry run" : "applied";
+  writeText(`Hey-Hi-Hello — ${title} (${mode})\n`);
+
+  if (result.items.length === 0) {
+    writeText("Nothing to do.");
+    return;
+  }
+
+  for (const item of result.items) {
+    const label = `${sanitizeDisplay(item.skillId)} (${item.agent})`;
+    if (item.status === "planned") {
+      const verb = result.action === "move" ? "would move" : "would restore";
+      writeText(
+        `  ${verb.padEnd(12)} ${label}: ${sanitizeDisplay(item.from)} -> ${sanitizeDisplay(item.to)}`,
+      );
+    } else {
+      const suffix = item.reason !== undefined ? `: ${sanitizeDisplay(item.reason)}` : "";
+      writeText(`  ${item.status.padEnd(12)} ${label}${suffix}`);
+    }
+  }
+
+  if (result.mode === "dry-run" && result.items.some((item) => item.status === "planned")) {
+    writeText("\nNo changes made. Run again with --yes to apply.");
+  } else {
+    writeText(`\n${result.changed} skill(s) ${result.action === "move" ? "moved" : "restored"}.`);
+  }
+}
+
+function vaultError(err: unknown): never {
+  if (err instanceof VaultError) throw new CliError("USAGE", err.message);
+  throw err;
 }
 
 /**
@@ -380,6 +416,69 @@ program
         return;
       }
       printRank(output);
+    },
+  );
+
+program
+  .command("vault")
+  .description("Move unused skills into the local vault, or restore them (dry run by default)")
+  .argument("<action>", "move or restore")
+  .argument("[skill]", "Skill id (omit with --all)")
+  .option("--all", "Every skill (move skips the entry skill and --keep)", false)
+  .option("--keep <ids...>", "Skill ids never moved (only with move --all)")
+  .option("--agent <list>", "Comma-separated agents: claude,codex,opencode,cursor")
+  .option("--yes", "Apply the plan (default is a dry run)", false)
+  .option("--json", "Output machine-readable JSON", false)
+  .option("--pretty", "Pretty-print JSON output", false)
+  .action(
+    (
+      action: string,
+      skill: string | undefined,
+      opts: {
+        all: boolean;
+        keep?: string[];
+        agent?: string;
+        yes: boolean;
+        json: boolean;
+        pretty: boolean;
+      },
+    ) => {
+      if (action !== "move" && action !== "restore") {
+        throw usageError(`Unknown vault action "${action}". Use move or restore.`);
+      }
+      if (skill === undefined && !opts.all) {
+        throw usageError("Pass a skill id or --all.");
+      }
+      if (skill !== undefined && opts.all) {
+        throw usageError("Pass either a skill id or --all, not both.");
+      }
+      if (opts.keep !== undefined && !opts.all) {
+        throw usageError("--keep only applies to vault move --all.");
+      }
+
+      const agents = resolveAgentOption(opts.agent);
+      const shared = {
+        ...(opts.all ? { all: true } : {}),
+        ...(skill !== undefined ? { skillIds: [skill] } : {}),
+        ...(agents !== undefined ? { agents } : {}),
+        yes: opts.yes,
+      };
+
+      let result: VaultResult;
+      try {
+        result =
+          action === "move"
+            ? vaultMove({ ...shared, ...(opts.keep !== undefined ? { keep: opts.keep } : {}) })
+            : vaultRestore(shared);
+      } catch (err) {
+        vaultError(err);
+      }
+
+      if (opts.json) {
+        writeJson(result, opts.pretty);
+        return;
+      }
+      printVault(result);
     },
   );
 

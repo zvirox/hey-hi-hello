@@ -34,8 +34,9 @@ hey-hi-hello reads the skills you already have, picks the best matches for
 your task, and tells you why. It marks skills from folders you trust as
 trusted, and it never changes your files unless you tell it to.
 
-The optional vault (coming next) moves unused skills out of your agent's skill
-folders, so your agent stops paying for them on every turn.
+The optional vault moves unused skills out of your agent's skill folders, so
+your agent stops paying for them on every turn. Nothing is deleted, and one
+command puts everything back.
 
 ## Try it
 
@@ -65,8 +66,16 @@ needed or not.
 
 The vault moves the skills you are not using out of your agent's folders. They
 stay on your machine, and one command puts everything back exactly where it
-was. The `status` command will show your own before-and-after numbers — we do
-not quote a saving figure until it can be measured.
+was:
+
+```sh
+hey-hi-hello vault move --all      # dry run: shows exactly what would move
+hey-hi-hello vault move --all --yes
+hey-hi-hello vault restore --all --yes
+```
+
+The `status` command will show your own before-and-after numbers — we do not
+quote a saving figure until it can be measured.
 
 ## Install
 
@@ -112,6 +121,7 @@ with `hey-hi-hello init --hook claude --remove`.
 | `hey-hi-hello scan` | Lists every skill it found, plus any problems. Read-only. |
 | `hey-hi-hello init --yes` | Installs the entry skill into your agents. |
 | `hey-hi-hello init --hook claude` | Wires automatic routing into Claude Code. |
+| `hey-hi-hello vault move --all` | Moves unused skills into the vault (dry run; `--yes` applies). |
 
 `scan`, `rank` and `init` take `--json` for machine-readable output. Every flag
 and exit code is in [docs/CLI.md](docs/CLI.md).
@@ -127,14 +137,16 @@ Working today, verified on Linux:
   actually runs on your machine.
 - Wires Claude Code's `UserPromptSubmit` hook on request (`init --hook
   claude`), confirmed in a real headless Claude Code session.
-- 117 automated tests; `scan` and `rank` never write to your files.
+- Moves skills into the vault and restores them losslessly
+  (`vault move/restore`, dry run by default, hash-verified).
+- 134 automated tests; `scan` and `rank` never write to your files.
 
 In development, in order:
 
 - Hook mode for the other agents (Codex, OpenCode, Cursor keep using the entry
   skill until then).
-- The vault, and `status` to show the measured token saving.
-- `explain`, `inventory`, `doctor`, and the remaining config budgets.
+- `status` to show the measured token saving, then `explain`, `inventory`,
+  `doctor`, and the remaining config budgets.
 
 Known limitations: npm publishing comes last, so there is no `npx` yet; and
 Windows and macOS are implemented but not yet tested.

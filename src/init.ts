@@ -28,14 +28,29 @@ const AGENT_DIRECTORIES: Array<{
   { agent: "cursor", configDir: ".cursor", skillsDir: ".cursor/skills" },
 ];
 
-export function detectAgents(homeDir: string = os.homedir()): AgentTarget[] {
-  return AGENT_DIRECTORIES.filter((entry) =>
-    fs.existsSync(path.join(homeDir, entry.configDir)),
-  ).map((entry) => ({
+export interface AgentSkillRoot {
+  agent: AgentType;
+  configDir: string;
+  skillsDir: string;
+}
+
+/** Every agent root hey-hi-hello knows about, whether or not it exists. */
+export function agentSkillRoots(homeDir: string = os.homedir()): AgentSkillRoot[] {
+  return AGENT_DIRECTORIES.map((entry) => ({
     agent: entry.agent,
+    configDir: path.join(homeDir, entry.configDir),
     skillsDir: path.join(homeDir, entry.skillsDir),
-    detected: true,
   }));
+}
+
+export function detectAgents(homeDir: string = os.homedir()): AgentTarget[] {
+  return agentSkillRoots(homeDir)
+    .filter((entry) => fs.existsSync(entry.configDir))
+    .map((entry) => ({
+      agent: entry.agent,
+      skillsDir: entry.skillsDir,
+      detected: true,
+    }));
 }
 
 export function parseAgentList(value: string): AgentType[] {

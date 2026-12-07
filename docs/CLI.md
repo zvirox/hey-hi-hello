@@ -1,13 +1,14 @@
 # CLI reference
 
-`hey-hi-hello` has four commands today: `scan`, `rank`, `hook`, and `init`.
-The `vault`, `status`, `explain`, `inventory`, `config`, and `doctor` commands
+`hey-hi-hello` has five commands today: `scan`, `rank`, `vault`, `hook`, and
+`init`. The `status`, `explain`, `inventory`, `config`, and `doctor` commands
 are on the roadmap — see [PLAN.md](PLAN.md).
 
-All commands are read-only except `init` and (later) the vault commands.
-`init` writes the entry skill into your agent skill directories, can merge a
-hook into `~/.claude/settings.json`, and with `--vault` creates the vault
-directory.
+All commands are read-only except `vault`, `init`, and (later) the vault
+commands. `vault` moves skills only with `--yes` and records every move in a
+manifest; `init` writes the entry skill into your agent skill directories, can
+merge a hook into `~/.claude/settings.json`, and with `--vault` creates the
+vault directory.
 
 ## Commands
 
@@ -15,6 +16,8 @@ directory.
 | :--- | :--- |
 | `scan` | Discovers and validates every `SKILL.md` across configured roots, then reports issues, duplicate collisions, and per-skill scope and trust. Read-only. |
 | `rank "<prompt>"` | Ranks the discovered inventory against a task prompt and returns scored, banded selections with match reasons and absolute file paths. |
+| `vault move <skill> \| --all` | Moves skill folders from the native agent directories into `~/.hey-hi-hello/vault/`, recording each move in `vault/manifest.json`. Dry run unless `--yes`. |
+| `vault restore <skill> \| --all` | Puts vaulted skills back exactly where they were after verifying their content hashes. Dry run unless `--yes`. |
 | `hook` | Reads a Claude Code `UserPromptSubmit` event as JSON on stdin and prints the matching skill files. Wired automatically by `init --hook claude`; not meant to be run by hand. Always exits `0` and prints nothing on error. |
 | `init` | Installs the `hey-hi-hello` entry-point `SKILL.md` into the agents it detects (`claude`, `codex`, `opencode`, `cursor`), optionally wires the Claude Code hook, and optionally creates the vault directory. |
 
@@ -22,8 +25,8 @@ directory.
 
 | Flag | Applies to | Default | Notes |
 | :--- | :--- | :--- | :--- |
-| `--json` | `scan`, `rank`, `init` | off | One compact JSON document on stdout, `ok: true` on success |
-| `--pretty` | `scan`, `rank`, `init` | off | Indented JSON for humans |
+| `--json` | `scan`, `rank`, `vault`, `init` | off | One compact JSON document on stdout, `ok: true` on success |
+| `--pretty` | `scan`, `rank`, `vault`, `init` | off | Indented JSON for humans |
 | `--cwd <dir>` | `scan`, `rank` | working directory | Also the base for relative `--custom` paths |
 | `--custom <paths...>` | `scan`, `rank` | none | Extra global skill directories, resolved against `--cwd` |
 | `--config <file>` | `scan`, `rank` | platform config path | Overrides the config location for this run |
@@ -31,9 +34,12 @@ directory.
 | `--top <n>` | `rank` | `ranking.primary_limit` (5) | Explicit flag beats config |
 | `--min-score <0-100>` | `rank` | `ranking.minimum_score` (55) | Explicit flag beats config |
 | `--strict-trust` | `rank` | `safety.strict_trust` | Keep only explicitly trusted skills |
-| `--yes` | `init` | off | Install to all detected agents |
+| `--yes` | `init`, `vault` | off | Install to all detected agents / apply the vault plan |
 | `--agents <list>` | `init` | none | Comma-separated explicit targets |
 | `--vault` | `init` | off | Create `~/.hey-hi-hello/vault/` |
+| `--all` | `vault` | off | Every skill (move skips the entry skill and `--keep`) |
+| `--keep <ids...>` | `vault move --all` | none | Skill ids that are never moved |
+| `--agent <list>` | `vault` | all | Restrict to agents: claude,codex,opencode,cursor |
 | `--hook <agent>` | `init` | none | Wire the automatic prompt hook; only `claude` is supported. Implies `--agents claude` when neither `--yes` nor `--agents` is given |
 | `--remove` | `init` | off | Remove the hook instead of installing it; requires `--hook` and skips skill installation |
 | `--no-hooks` | `init` | hooks on | Refuse hook wiring; cannot be combined with `--hook` |
@@ -73,6 +79,31 @@ hey-hi-hello init --hook claude --remove     # remove the hook again
 In a non-interactive shell without `--yes` or `--agents`, `init` fails closed:
 no filesystem changes, exit code `2`, and one line naming the flag it needs.
 `--hook claude` counts as an explicit target, so it works non-interactively.
+
+## The vault
+
+Agents load every installed skill's name and description on every turn. The
+vault moves the skills you are not using out of the native folders, so the
+agent stops paying for them. Nothing is deleted: files move into
+`~/.hey-hi-hello/vault/` and every move is recorded.
+
+```sh
+hey-hi-hello vault move --all                 # dry run: prints exactly what would move
+hey-hi-hello vault move --all --keep brag --yes
+hey-hi-hello vault restore --all              # dry run
+hey-hi-hello vault restore --all --yes
+```
+
+- The manifest (`~/.hey-hi-hello/vault/manifest.json`) records the original
+  path, vault path, content hash, timestamp, agent, and link target for each
+  skill.
+- The `hey-hi-hello` entry skill is never moved.
+- A move is refused when the vault destination already exists. A restore is
+  refused when the content hash no longer matches or the original path exists
+  again.
+- Symlinked skills are moved as links (the target is recorded, not copied
+  through). Across filesystems the move copies, verifies the hash, and only
+  then deletes the original.
 
 ## Automatic mode (the Claude Code hook)
 
