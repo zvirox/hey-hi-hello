@@ -116,6 +116,13 @@ with `hey-hi-hello init --hook claude --remove`. If you move or delete the
 folder this was installed from, run `hey-hi-hello doctor` — it checks that
 the wired command still runs.
 
+Codex gets the same treatment: `hey-hi-hello init --hook codex` merges a
+`UserPromptSubmit` command hook into `~/.codex/hooks.json` (Codex then asks
+you to review and trust it via `/hooks`). `hey-hi-hello init --hook opencode`
+installs a small local OpenCode plugin that appends the same hint block to
+admitted prompts. Cursor's prompt hook can block a submission but cannot add
+context, so Cursor stays on the entry skill below.
+
 After `hey-hi-hello init --hook claude`, just type your task normally:
 
 ```
@@ -137,8 +144,8 @@ installed.
 | Agent | Install | Automatic routing |
 | :--- | :--- | :--- |
 | Claude Code | `init --yes` / `init --hook claude` | Yes, via its `UserPromptSubmit` hook |
-| Codex | `init --yes` | Not yet — use `/hey-hi-hello` in a prompt |
-| OpenCode | `init --yes` | Not yet — use `/hey-hi-hello` in a prompt |
+| Codex | `init --yes` | Yes, via its `UserPromptSubmit` hook (`init --hook codex`; trust it via `/hooks` in Codex) |
+| OpenCode | `init --yes` | Yes, via a local plugin (`init --hook opencode`; live-session check pending — see [Verification](docs/VERIFICATION.md)) |
 | Cursor | `init --yes` | Not yet — use `/hey-hi-hello` in a prompt |
 | Antigravity | `npx skills add zvirox/hey-hi-hello` | Not yet, and its paths are unverified |
 
@@ -149,7 +156,7 @@ installed.
 | `hey-hi-hello rank "<task>"` | Picks the best few skills for what you asked, with the reasons. |
 | `hey-hi-hello scan` | Lists every skill it found, plus any problems. Read-only. |
 | `hey-hi-hello init --yes` | Installs the entry skill into your agents. |
-| `hey-hi-hello init --hook claude` | Wires automatic routing into Claude Code. |
+| `hey-hi-hello init --hook claude` | Wires automatic routing into Claude Code, Codex, or OpenCode (`--hook claude|codex|opencode`). |
 | `hey-hi-hello vault move --all` | Moves unused skills into the vault (dry run; `--yes` applies). |
 | `hey-hi-hello status` | Shows the estimated tokens saved per turn. |
 | `hey-hi-hello inventory` | Lists every skill, where it lives, and its trust. |
@@ -174,6 +181,10 @@ Working today, verified on Linux:
 - Wires Claude Code's `UserPromptSubmit` hook on request (`init --hook
   claude`), confirmed by the maintainer in a real headless Claude Code
   session on 2026-12-07 (Linux; see [docs/VERIFICATION.md](docs/VERIFICATION.md)).
+  The equivalent Codex hook (`init --hook codex`, same proven command,
+  Codex-shaped event tested) and an OpenCode plugin built against the
+  documented prompt-admission API (`init --hook opencode`) are implemented;
+  the OpenCode plugin has not yet been exercised in a live OpenCode session.
 - Moves skills into the vault and restores them losslessly
   (`vault move/restore`, dry run by default, hash-verified), and `status`
   reports the estimated per-turn token saving. Verified by the maintainer
@@ -184,7 +195,7 @@ Working today, verified on Linux:
 - `inventory` lists every skill with its location and trust, `explain`
   shows why one skill did or did not match a prompt, and `doctor` checks the
   whole install.
-- 224 automated tests; `scan` and `rank` never write to your files.
+- 236 automated tests; `scan` and `rank` never write to your files.
 - Ranking quality is measured, not assumed — and reported in two numbers:
   `npm run eval` scores **96% top-3** on its 50-prompt tuning set, but only
   **33%** on a separate 30-prompt held-out set written blind (below our 85%
@@ -193,8 +204,9 @@ Working today, verified on Linux:
   set only and never against the held-out set; `rank --json` and `explain`
   report the near misses so those empties are diagnosable instead of silent.
 
-In development: hook mode for the other agents (Codex, OpenCode, and Cursor keep
-using the entry skill until then).
+Still manual: Cursor keeps using the entry skill — its `beforeSubmitPrompt`
+hook can block a prompt but cannot inject context (see
+[docs/VERIFICATION.md](docs/VERIFICATION.md)).
 
 Known limitations: Windows and macOS are implemented and CI runs on both, but
 nobody has installed on a real Mac or Windows box yet.

@@ -6,10 +6,21 @@ import {
   type HookChange,
   HookSettingsError,
   claudeSettingsPath,
+  codexHooksPath,
   installClaudeHook,
+  installCodexHook,
   removeClaudeHook,
+  removeCodexHook,
 } from "./hook-settings.js";
+import { installOpenCodeHook, opencodePluginDir, removeOpenCodeHook } from "./opencode-hook.js";
 import type { AgentType } from "./types.js";
+
+/**
+ * Agents with an automatic prompt-hook adapter. Cursor is deliberately
+ * absent: its `beforeSubmitPrompt` hook can block a prompt but cannot
+ * inject context, so it stays on the manual entry-skill path.
+ */
+export type HookAgent = "claude" | "codex" | "opencode";
 
 export interface AgentTarget {
   agent: AgentType;
@@ -84,14 +95,22 @@ export interface InitOptions {
   /** Vault directory; defaults to `<home>/.hey-hi-hello/vault`. */
   vaultDir?: string;
   sourceSkillFile?: string;
-  /** Wire this agent's automatic hook. Only Claude Code is supported so far. */
-  hook?: "claude";
-  /** Remove our hook instead of installing it. */
+  /** Wire this agent's automatic hook. */
+  hook?: HookAgent;
+  /** Wire several agents' automatic hooks (the wizard path). */
+  hooks?: HookAgent[];
+  /** Remove the requested hooks instead of installing them. */
   hookRemove?: boolean;
   /** Set false to only touch hooks, not the entry-point skill. */
   installSkills?: boolean;
   /** Override the command written into the hook (tests). */
   invocationCommand?: string;
+  /** Override argv form of the invocation, for the OpenCode plugin (tests). */
+  invocationArgv?: string[];
+  /** Codex home override; defaults to $CODEX_HOME or ~/.codex (tests). */
+  codexHome?: string;
+  /** XDG config home override for the OpenCode plugin path (tests). */
+  opencodeConfigHome?: string;
 }
 
 export interface InitResult {
@@ -104,7 +123,8 @@ export interface InitResult {
   }>;
   vaultPath?: string;
   vaultStatus?: "created" | "exists";
-  hook?: HookChange;
+  /** One entry per requested hook agent, in request order. */
+  hooks: HookChange[];
   /**
    * Set when a hook was requested but could not be wired (the settings file
    * was left untouched). The CLI turns this into a CONFIG error and exit 2 —
@@ -148,12 +168,22 @@ export interface InvocationOptions {
  * package offline, not fetch one per invocation. If the checkout moves, the
  * absolute path goes stale — `hey-hi-hello doctor` reports that.
  */
-export function resolveInvocationCommand(options: InvocationOptions = {}): string {
+export function resolveInvocationArgv(options: InvocationOptions = {}): string[] {
   const pathEnv = options.pathEnv ?? process.env.PATH ?? "";
   const cliPath = options.cliPath ?? fileURLToPath(new URL("../dist/cli.js", import.meta.url));
-  if (executableOnPath("hey-hi-hello", pathEnv)) return "hey-hi-hello";
+  if (executableOnPath("hey-hi-hello", pathEnv)) return ["hey-hi-hello"];
+  return ["node", cliPath];
+}
+
+/** Shell-string form of an invocation argv (entry skill and hook commands). */
+function formatInvocationCommand(argv: readonly string[]): string {
+  if (argv.length === 1 && argv[0] === "hey-hi-hello") return "hey-hi-hello";
   // JSON.stringify quotes the path, which matters when the checkout path has spaces.
-  return `node ${JSON.stringify(cliPath)}`;
+  return `node ${JSON.stringify(argv[1] ?? "")}`;
+}
+
+export function resolveInvocationCommand(options: InvocationOptions = {}): string {
+  return formatInvocationCommand(resolveInvocationArgv(options));
 }
 
 export function renderEntrySkill(template: string, command: string): string {
@@ -187,7 +217,8 @@ export function runInit(options: InitOptions = {}): InitResult {
       `Cannot read the packaged SKILL.md at ${sourceFile}: ${err instanceof Error ? err.message : String(err)}`,
     );
   }
-  const invocation = options.invocationCommand ?? resolveInvocationCommand();
+  const invocationArgv = options.invocationArgv ?? resolveInvocationArgv();
+  const invocation = options.invocationCommand ?? formatInvocationCommand(invocationArgv);
   const entryContent = renderEntrySkill(sourceContent, invocation);
 
   const targets: AgentTarget[] =
@@ -240,23 +271,47 @@ export function runInit(options: InitOptions = {}): InitResult {
     vaultStatus = existed ? "exists" : "created";
   }
 
-  let hook: HookChange | undefined;
-  let hookError: string | undefined;
-  if (options.hook === "claude") {
-    const settingsPath = claudeSettingsPath(homeDir);
+  const hookAgents = options.hooks ?? (options.hook !== undefined ? [options.hook] : []);
+  const hooks: HookChange[] = [];
+  const hookErrors: string[] = [];
+  for (const agent of hookAgents) {
+    const hookPath =
+      agent === "claude"
+        ? claudeSettingsPath(homeDir)
+        : agent === "codex"
+          ? codexHooksPath(homeDir, options.codexHome)
+          : opencodePluginDir(homeDir, options.opencodeConfigHome);
     try {
-      hook = options.hookRemove
-        ? removeClaudeHook(settingsPath)
-        : installClaudeHook(settingsPath, `${invocation} hook`);
+      if (agent === "opencode") {
+        hooks.push(
+          options.hookRemove
+            ? removeOpenCodeHook(homeDir, options.opencodeConfigHome)
+            : installOpenCodeHook(homeDir, invocationArgv, options.opencodeConfigHome),
+        );
+      } else if (agent === "claude") {
+        hooks.push(
+          options.hookRemove
+            ? removeClaudeHook(hookPath)
+            : installClaudeHook(hookPath, `${invocation} hook`),
+        );
+      } else {
+        hooks.push(
+          options.hookRemove
+            ? removeCodexHook(hookPath)
+            : installCodexHook(hookPath, `${invocation} hook`),
+        );
+      }
     } catch (err) {
-      // The settings file is untouched and the skill install still
-      // succeeded, but the user explicitly asked for the hook, so surface
-      // the failure instead of downgrading it to a note. The CLI reports
-      // what did install and exits 2 with a CONFIG error.
-      hookError = hookFailureMessage(err, settingsPath);
-      if (hookError === undefined) throw err;
+      // The settings file / plugin dir is untouched and the skill install
+      // still succeeded, but the user explicitly asked for the hook, so
+      // surface the failure instead of downgrading it to a note. The CLI
+      // reports what did install and exits 2 with a CONFIG error.
+      const message = hookFailureMessage(err, hookPath);
+      if (message === undefined) throw err;
+      hookErrors.push(message);
     }
   }
+  const hookError = hookErrors.length > 0 ? hookErrors.join("; ") : undefined;
 
   return {
     ok: true,
@@ -264,7 +319,7 @@ export function runInit(options: InitOptions = {}): InitResult {
     installed,
     ...(vaultPath !== undefined ? { vaultPath } : {}),
     ...(vaultStatus !== undefined ? { vaultStatus } : {}),
-    ...(hook !== undefined ? { hook } : {}),
+    hooks,
     ...(hookError !== undefined ? { hookError } : {}),
     warnings,
   };

@@ -14,7 +14,7 @@ import {
 } from "./config.js";
 import { type DoctorReport, runDoctor } from "./doctor.js";
 import { runHook } from "./hook.js";
-import { parseAgentList, runInit } from "./init.js";
+import { type HookAgent, parseAgentList, runInit } from "./init.js";
 import { type RankExplanation, rankSkills } from "./ranker.js";
 import { scanSkills } from "./scanner.js";
 import { type StatusReport, collectStatus, formatTokens } from "./status.js";
@@ -229,19 +229,15 @@ function printInit(result: ReturnType<typeof runInit>): void {
   if (result.vaultPath !== undefined) {
     writeText(`  vault ${result.vaultStatus}: ${sanitizeDisplay(result.vaultPath)}`);
   }
-  if (result.hook !== undefined) {
+  for (const hook of result.hooks) {
     const backup =
-      result.hook.backupPath !== undefined
-        ? ` (backup: ${sanitizeDisplay(result.hook.backupPath)})`
-        : "";
+      hook.backupPath !== undefined ? ` (backup: ${sanitizeDisplay(hook.backupPath)})` : "";
     writeText(
-      `  hook ${result.hook.status.padEnd(9)} claude: ${sanitizeDisplay(result.hook.path)}${backup}`,
+      `  hook ${hook.status.padEnd(9)} ${hook.agent ?? "hook"}: ${sanitizeDisplay(hook.path)}${backup}`,
     );
   }
   if (result.hookError !== undefined) {
-    writeText(
-      `  hook ${"failed".padEnd(9)} claude: settings file left untouched (see error below)`,
-    );
+    writeText(`  hook ${"failed".padEnd(9)} (see error below)`);
   }
   for (const warning of result.warnings) {
     writeText(`  note: ${sanitizeDisplay(warning)}`);
@@ -867,7 +863,9 @@ program
 
 program
   .command("hook")
-  .description("Claude Code UserPromptSubmit hook: print relevant skills (fails silent)")
+  .description(
+    "Prompt-submit hook (Claude Code/Codex event JSON on stdin): print relevant skills (fails silent)",
+  )
   .action(async () => {
     await runHook();
   });
@@ -878,7 +876,7 @@ program
   .option("-y, --yes", "Install to all detected agents", false)
   .option("--agents <list>", "Comma-separated agents: claude,codex,opencode,cursor")
   .option("--vault", "Create the optional skill vault directory", false)
-  .option("--hook <agent>", "Wire the automatic prompt hook (supported: claude)")
+  .option("--hook <agent>", "Wire the automatic prompt hook (supported: claude, codex, opencode)")
   .option("--remove", "Remove the hook instead of installing it (requires --hook)", false)
   .option("--no-hooks", "Refuse hook wiring (cannot be combined with --hook)")
   .option("--json", "Output machine-readable JSON", false)
@@ -901,16 +899,19 @@ program
         throw usageError("--no-hooks cannot be combined with --hook.");
       }
       const requestedHook = opts.hook?.toLowerCase();
-      if (requestedHook !== undefined && requestedHook !== "claude") {
-        throw usageError(`Hooks are only supported for claude so far (got "${opts.hook}").`);
+      const supportedHooks: HookAgent[] = ["claude", "codex", "opencode"];
+      if (requestedHook !== undefined && !supportedHooks.includes(requestedHook as HookAgent)) {
+        throw usageError(
+          `Hooks are supported for claude, codex, and opencode (got "${opts.hook}").`,
+        );
       }
-      let hookAgent: "claude" | undefined = requestedHook;
+      let hookAgents: HookAgent[] = requestedHook !== undefined ? [requestedHook as HookAgent] : [];
 
       let agents = resolveAgentOption(opts.agents);
       let vaultRequested = opts.vault;
       const nonInteractive = !process.stdin.isTTY || Boolean(process.env.CI) || opts.json;
 
-      if (!opts.remove && !opts.yes && agents === undefined && hookAgent === undefined) {
+      if (!opts.remove && !opts.yes && agents === undefined && hookAgents.length === 0) {
         if (nonInteractive) {
           throw usageError(
             "Non-interactive shell detected. Pass --yes for detected agents or --agents <list> to specify targets.",
@@ -927,12 +928,12 @@ program
         if (choices === undefined) return;
         agents = choices.agents;
         vaultRequested = choices.vault;
-        hookAgent = choices.hook;
+        hookAgents = choices.hooks;
       }
 
       // An explicit hook target is also an explicit skill target for that agent.
-      if (!opts.remove && !opts.yes && agents === undefined && hookAgent !== undefined) {
-        agents = ["claude"];
+      if (!opts.remove && !opts.yes && agents === undefined && hookAgents.length > 0) {
+        agents = [...hookAgents];
       }
 
       const result = runInit({
@@ -941,7 +942,7 @@ program
         ...(vaultRequested
           ? { vault: true, vaultDir: resolveVaultPath(loadAppConfig(undefined).config) }
           : {}),
-        ...(hookAgent !== undefined ? { hook: hookAgent } : {}),
+        ...(hookAgents.length > 0 ? { hooks: hookAgents } : {}),
         ...(opts.remove ? { hookRemove: true, installSkills: false } : {}),
       });
 

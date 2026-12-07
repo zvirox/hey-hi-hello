@@ -3,7 +3,7 @@
 **Repository:** `https://github.com/zvirox/hey-hi-hello`  
 **Package:** `hey-hi-hello` (TypeScript / Node.js 20+ LTS)  
 **Aligned With:** `docs/PRD.md`, `docs/DISTRIBUTION.md`, `docs/ARCHITECTURE.md`  
-**Status:** Phase 0 and Phase 1 complete; Phase 4 shipped as 0.1.1 (2026-12-07). Phase 2 is partial (Claude Code hook only; no adapter contract yet) and Phase 3 is partial (fix-plan eval done, human-reviewed benchmark pending). Still open: the `< 150 ms` cold-start target (measured ~216 ms cold), the 10-real-tasks validation, per-agent manual verification evidence, and real macOS/Windows hardware installs.
+**Status:** Phase 0 and Phase 1 complete; Phase 4 shipped as 0.1.1 (2026-12-07). Phase 2 is partial (Claude Code and Codex hooks done; OpenCode plugin implemented against the documented API but not yet exercised in a live session; no shared `src/adapters/` contract) and Phase 3 is partial (fix-plan eval done, human-reviewed benchmark pending). Still open: the `< 150 ms` cold-start target (measured ~216 ms cold), the 10-real-tasks validation, per-agent manual verification evidence, and real macOS/Windows hardware installs.
 
 ---
 
@@ -32,7 +32,7 @@ Every phase must preserve these reconciled rules from the core specifications:
 - [x] **Frontmatter Parser (`src/parser.ts`):** BOM-safe `yaml` frontmatter, scalar `tags` coercion, bounded unknown-field sanitization, slug IDs, and token estimation.
 - [x] **Ranker (`src/ranker.ts`):** calibrated coverage scorer with decision bands (`85–100`, `70–84`, `55–69`, `< 55`), explainable reasons, and `--min-score` default `55`.
 - [x] **Minimal CLI (`src/cli.ts`):** `rank`, `scan`, and a scriptable `init`, with strict flag validation, exit codes, and a JSON error contract.
-- [x] **Unit & CLI Tests:** 219 Vitest tests (217 passing, 2 platform-conditional skips) over temp `HOME` fixtures covering the P0/P1 defect classes, config parsing, trust resolution, and shared-target vault moves.
+- [x] **Unit & CLI Tests:** 236 Vitest tests (234 passing, 2 platform-conditional skips) over temp `HOME` fixtures covering the P0/P1 defect classes, config parsing, trust resolution, and shared-target vault moves.
 
 ### Post-Audit Hardening (2026-12-06)
 - [x] Cross-root symlinks resolve correctly; 268 false `Symlink escapes configured root` issues are gone and the real inventory is 162 skills with 0 scan issues.
@@ -92,21 +92,20 @@ Every phase must preserve these reconciled rules from the core specifications:
 **Objective:** Enable zero-mention pre-execution routing on agents that expose reliable lifecycle hooks, while keeping unsupported agents cleanly on manual fallback.
 
 ### Tasks
-- [ ] **Adapter Contract (`src/adapters/types.ts`):** Implement `AgentAdapter`, `AgentCapabilities`, and two-mode `ActivationResult` (`direct_api` | `prompt_injection` | `cli_directive`).
+- [ ] **Adapter Contract (`src/adapters/types.ts`):** Implement `AgentAdapter`, `AgentCapabilities`, and two-mode `ActivationResult` (`direct_api` | `prompt_injection` | `cli_directive`). (Still not built as a shared module; the per-agent installers below were built directly against each host's documented contract instead.)
 - [x] **Claude Code Hook (`src/hook.ts`, `src/hook-settings.ts`):**
   - [x] Validate installed Claude Code `UserPromptSubmit` hook contract.
   - [x] Implement `prompt_injection` output returning top ranked skills (Vault/native paths follow once the vault exists).
-- [ ] **OpenCode Adapter (`src/adapters/opencode.ts`):**
-  - Validate OpenCode plugin lifecycle API and native `skill` tool.
-  - Implement `direct_api` activation with honest `loaded_verified` / `invocation_requested` reporting.
-- [ ] **Codex, Cursor & Antigravity Adapters:** Implement path discovery, capability detection, and explicit manual-fallback reporting.
+- [x] **Codex Hook (`src/hook-settings.ts`):** `init --hook codex` merges a `UserPromptSubmit` command hook into `~/.codex/hooks.json` (same event JSON and plain-stdout context contract as Claude Code, verified against the official Codex hooks docs 2026-12-07). Codex additionally requires the user to trust the hook via `/hooks`; `doctor` has a `hook (codex)` check that executes the wired command.
+- [x] **OpenCode Adapter (`src/opencode-hook.ts`):** `init --hook opencode` installs a local plugin package (`~/.config/opencode/plugins/hey-hi-hello/`) registering the documented prompt-admission hook (`ctx.session.hook("prompt", …)`, official OpenCode plugin docs fetched 2026-12-07), which runs the same fail-silent `hook` command and appends its hint block. ⚠️ Not yet exercised in a live OpenCode session (smoke test blocked by a managed-service port conflict on the maintainer machine); `direct_api` skill-tool activation and `loaded_verified` reporting are not implemented — the plugin never claims a skill loaded.
+- [ ] **Cursor & Antigravity Adapters:** Cursor investigated 2026-12-07 — its `beforeSubmitPrompt` hook output is `{continue, user_message}` only, with no way to inject context, so automatic routing cannot work through it; Cursor stays on the manual entry skill (documented, not an oversight). Antigravity remains manual with unverified paths.
 - [ ] **Recursion Prevention & Idempotency:** Add session-scoped routing state, unique routing event IDs, and bounded re-entry guards so injected prompts never loop. (The hook already refuses to rank its own injected block, and installs are idempotent; session state is still missing.)
 - [x] **Failure Recovery:** Ensure hook or ranking errors report cleanly and allow the host agent to proceed with the user's original task. (The hook is fail-silent: it prints nothing and exits `0` on any error.)
 
 ### Exit Criteria
-- Automatic routing fires before substantive coding in real Claude Code and OpenCode sessions without infinite recursion.
-- `hey-hi-hello status` accurately reports verified capabilities per installed agent.
-- Zero false `"loaded_verified"` claims across all adapters.
+- Automatic routing fires before substantive coding in real Claude Code and OpenCode sessions without infinite recursion. (Claude Code ✅ verified in a headless session; OpenCode ⚠️ implemented against the documented API, live-session verification pending; the marker-based loop refusal is in place, session-scoped state is not.)
+- `hey-hi-hello status` accurately reports verified capabilities per installed agent. (⚠️ `doctor` now reports per-adapter hook checks — `hook`, `hook (codex)`, `hook (opencode)` — but `status` does not yet surface adapter capabilities.)
+- Zero false `"loaded_verified"` claims across all adapters. ✅ (No adapter implements `direct_api`, and none claims verified loading.)
 
 ---
 

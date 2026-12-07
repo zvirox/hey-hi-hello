@@ -3,10 +3,11 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { type AppConfig, ConfigError, loadConfig, resolveVaultPath } from "./config.js";
-import { claudeSettingsPath, listOurHookCommands } from "./hook-settings.js";
+import { claudeSettingsPath, codexHooksPath, listOurHookCommands } from "./hook-settings.js";
 import { HOOK_MARKER } from "./hook.js";
 import { INDEX_FILE_NAME, loadIndex, resolveStateDir } from "./index.js";
 import { agentSkillRoots, executableOnPath } from "./init.js";
+import { OPENCODE_PLUGIN_ID, opencodePluginDir } from "./opencode-hook.js";
 import type { AgentType } from "./types.js";
 import { hashPath, loadManifest, pathExists, resolveManifestPath } from "./vault.js";
 
@@ -130,27 +131,29 @@ function checkEntrySkills(homeDir: string, pathEnv: string): DoctorCheck {
   };
 }
 
-function checkHook(homeDir: string, cwd: string, pathEnv: string): DoctorCheck {
-  const settingsPath = claudeSettingsPath(homeDir);
+function checkCommandHook(
+  name: string,
+  settingsPath: string,
+  homeDir: string,
+  cwd: string,
+  pathEnv: string,
+  notInstalledDetail: string,
+): DoctorCheck {
   let commands: string[];
   try {
     commands = listOurHookCommands(settingsPath);
   } catch (err) {
-    return { name: "hook", status: "fail", detail: errorMessage(err) };
+    return { name, status: "fail", detail: errorMessage(err) };
   }
 
   if (commands.length === 0) {
-    return {
-      name: "hook",
-      status: "warn",
-      detail: "not installed (optional; run `hey-hi-hello init --hook claude`)",
-    };
+    return { name, status: "warn", detail: notInstalledDetail };
   }
 
   const command = commands[0] ?? "";
   const runnable = checkRunnable(command, pathEnv);
   if (!runnable.ok) {
-    return { name: "hook", status: "fail", detail: `${command}: ${runnable.detail}` };
+    return { name, status: "fail", detail: `${command}: ${runnable.detail}` };
   }
 
   // It is our own command, so running it with a synthetic event is safe and is
@@ -170,16 +173,68 @@ function checkHook(homeDir: string, cwd: string, pathEnv: string): DoctorCheck {
   });
   if (executed.status !== 0) {
     return {
-      name: "hook",
+      name,
       status: "fail",
       detail: `exit ${executed.status ?? "signal"}${executed.stderr ? `: ${executed.stderr.trim()}` : ""}`,
     };
   }
   const produced = (executed.stdout ?? "").includes(HOOK_MARKER);
   return {
-    name: "hook",
+    name,
     status: "ok",
     detail: `${command} (exit 0${produced ? ", produced the hint block" : ", no matching skills"})`,
+  };
+}
+
+function checkHook(homeDir: string, cwd: string, pathEnv: string): DoctorCheck {
+  return checkCommandHook(
+    "hook",
+    claudeSettingsPath(homeDir),
+    homeDir,
+    cwd,
+    pathEnv,
+    "not installed (optional; run `hey-hi-hello init --hook claude`)",
+  );
+}
+
+function checkCodexHook(homeDir: string, cwd: string, pathEnv: string): DoctorCheck {
+  return checkCommandHook(
+    "hook (codex)",
+    codexHooksPath(homeDir),
+    homeDir,
+    cwd,
+    pathEnv,
+    "not installed (optional; run `hey-hi-hello init --hook codex`, then trust it in Codex via `/hooks`)",
+  );
+}
+
+function checkOpenCodeHook(homeDir: string): DoctorCheck {
+  const name = "hook (opencode)";
+  const dir = opencodePluginDir(homeDir);
+  if (!fs.existsSync(dir)) {
+    return {
+      name,
+      status: "warn",
+      detail: "not installed (optional; run `hey-hi-hello init --hook opencode`)",
+    };
+  }
+  let content: string;
+  try {
+    content = fs.readFileSync(path.join(dir, "index.ts"), "utf8");
+  } catch {
+    return { name, status: "fail", detail: `${dir}: cannot read the plugin entry (index.ts)` };
+  }
+  if (!content.includes(`id: "${OPENCODE_PLUGIN_ID}"`)) {
+    return {
+      name,
+      status: "fail",
+      detail: `${dir}: plugin entry is not ours or is incomplete`,
+    };
+  }
+  return {
+    name,
+    status: "ok",
+    detail: `${dir} (plugin present; OpenCode loads it at startup)`,
   };
 }
 
@@ -288,6 +343,8 @@ export function runDoctor(options: DoctorOptions = {}): DoctorReport {
     checkConfig(homeDir, options.configPath),
     checkEntrySkills(homeDir, pathEnv),
     checkHook(homeDir, cwd, pathEnv),
+    checkCodexHook(homeDir, cwd, pathEnv),
+    checkOpenCodeHook(homeDir),
     checkVault(homeDir, loaded?.config),
     checkPrivacy(loaded?.config),
     checkCache(homeDir),

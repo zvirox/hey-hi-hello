@@ -533,9 +533,9 @@ A single "< 50ms" number conflates two different measurements and cannot be met 
 - **Open:** verify the manual `/hey-hi-hello` workflow across all 5 target agents (Claude Code verified; per-agent evidence for OpenCode, Codex, Cursor, and Antigravity still open), including `[unknown]` trust annotations in the activation report.
 
 ### Phase 2 — Automatic Routing & First Hooks
-- **Done:** Claude Code `UserPromptSubmit` hook (`prompt_injection` mode) — fail-silent on error, refuses to rank its own injected block, installs idempotently.
-- **Open:** the `AgentAdapter` contract (`src/adapters/types.ts`), OpenCode plugin/skill-tool integration (`direct_api` mode), and Codex/Cursor/Antigravity adapters with explicit manual-fallback reporting.
-- **Open:** session-scoped recursion guards and routing event IDs (only the basic self-injection refusal exists today).
+- **Done:** Claude Code `UserPromptSubmit` hook (`prompt_injection` mode) — fail-silent on error, refuses to rank its own injected block, installs idempotently. The equivalent Codex hook (`init --hook codex`) uses the same proven command against Codex's documented `UserPromptSubmit` contract.
+- **Partial:** OpenCode adapter implemented as a local plugin using the documented prompt-admission hook (`init --hook opencode`); not yet exercised in a live OpenCode session, and no `direct_api`/`loaded_verified` reporting exists. Cursor investigated: its `beforeSubmitPrompt` output (`{continue, user_message}`) cannot inject context, so Cursor remains manual by contract, not by omission.
+- **Open:** the shared `AgentAdapter` contract (`src/adapters/types.ts`) and session-scoped recursion guards/routing event IDs (only the basic self-injection refusal exists today).
 
 ### Phase 3 — Evaluation, Optimization & Expansion
 - **Partial:** fix-plan eval built and run — tuning set **96% top-1/top-3** (48/50, target 85% met) and a blind-written held-out set at **33%** (10/30, below target; never tuned against) — and scoring weights tuned against the tuning set only. **Open:** the human-reviewed 50-prompt benchmark dataset, the metrics runner (Precision@5, Recall@5, false-activation rate), and benchmark-driven weight tuning.

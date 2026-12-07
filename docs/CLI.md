@@ -21,8 +21,8 @@ into your agent skill directories, can merge a hook into
 | `inventory` | Every discovered skill with scope, trust, agent, and whether it lives natively or in the vault. Read-only. |
 | `explain <skill> "<prompt>"` | Why one skill was or was not selected for a prompt: score, band, matched terms and fields, or the reason it was excluded (disabled, strict trust, no match, below minimum). |
 | `doctor` | Health check: config validity, entry skill installed and its command runnable, hook installed and actually executed, vault manifest consistent with disk, privacy switches, index cache readable. Read-only. |
-| `hook` | Reads a Claude Code `UserPromptSubmit` event as JSON on stdin and prints the matching skill files. Wired automatically by `init --hook claude`; not meant to be run by hand. Always exits `0` and prints nothing on error. |
-| `init` | Installs the `hey-hi-hello` entry-point `SKILL.md` into the agents you choose (`claude`, `codex`, `opencode`, `cursor`), optionally creates the vault directory, and optionally wires the Claude Code hook. |
+| `hook` | Reads a prompt-submit event as JSON on stdin (Claude Code and Codex `UserPromptSubmit` shape; the OpenCode plugin drives it the same way) and prints the matching skill files. Wired automatically by `init --hook claude|codex|opencode`; not meant to be run by hand. Always exits `0` and prints nothing on error. |
+| `init` | Installs the `hey-hi-hello` entry-point `SKILL.md` into the agents you choose (`claude`, `codex`, `opencode`, `cursor`), optionally creates the vault directory, and optionally wires an automatic-routing hook (`claude`, `codex`, or `opencode`). |
 
 ## Flags
 
@@ -43,7 +43,7 @@ into your agent skill directories, can merge a hook into
 | `--all` | `vault` | off | Every skill (move skips the entry skill and `--keep`) |
 | `--keep <ids...>` | `vault move --all` | none | Skill ids that are never moved |
 | `--agent <list>` | `vault` | all | Restrict to agents: claude,codex,opencode,cursor |
-| `--hook <agent>` | `init` | none | Wire the automatic prompt hook; only `claude` is supported. Implies `--agents claude` when neither `--yes` nor `--agents` is given |
+| `--hook <agent>` | `init` | none | Wire the automatic prompt hook (`claude`, `codex`, or `opencode`). Implies `--agents <agent>` when neither `--yes` nor `--agents` is given. Codex additionally requires trusting the hook via `/hooks` in Codex |
 | `--remove` | `init` | off | Remove the hook instead of installing it; requires `--hook` and skips skill installation |
 | `--no-hooks` | `init` | hooks on | Refuse hook wiring; cannot be combined with `--hook` |
 
@@ -89,6 +89,8 @@ hey-hi-hello init --yes                      # detected agents
 hey-hi-hello init --agents claude,opencode   # explicit targets
 hey-hi-hello init --yes --vault              # also create the vault directory
 hey-hi-hello init --hook claude              # entry skill + automatic Claude Code hook
+hey-hi-hello init --hook codex --remove      # remove the Codex hook again
+hey-hi-hello init --hook opencode            # entry skill + local OpenCode plugin
 hey-hi-hello init --hook claude --remove     # remove the hook again
 ```
 

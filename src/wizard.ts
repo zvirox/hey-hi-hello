@@ -1,5 +1,5 @@
 import os from "node:os";
-import { agentSkillRoots, detectAgents } from "./init.js";
+import { type HookAgent, agentSkillRoots, detectAgents } from "./init.js";
 import type { AgentType } from "./types.js";
 
 const SUPPORTED_AGENTS: AgentType[] = ["claude", "codex", "opencode", "cursor"];
@@ -42,8 +42,15 @@ export interface InitWizardOptions {
 export interface InitWizardResult {
   agents: AgentType[];
   vault: boolean;
-  hook: "claude" | undefined;
+  hooks: HookAgent[];
 }
+
+/** Agents with an automatic hook, in question order. Cursor has none. */
+const HOOK_AGENTS: Array<{ agent: HookAgent; label: string }> = [
+  { agent: "claude", label: "Claude Code" },
+  { agent: "codex", label: "Codex" },
+  { agent: "opencode", label: "OpenCode" },
+];
 
 /**
  * Load the real `@clack/prompts` prompter. Dynamic import on purpose: the
@@ -114,23 +121,28 @@ export async function runInitWizard(
     return undefined;
   }
 
-  let hook: "claude" | undefined;
-  if (agents.includes("claude")) {
+  const hooks: HookAgent[] = [];
+  for (const { agent, label } of HOOK_AGENTS) {
+    if (!agents.includes(agent)) continue;
     const wireHook = await prompter.confirm({
-      message: "Wire the automatic Claude Code prompt hook?",
+      message: `Wire the automatic ${label} prompt hook?`,
       initialValue: options.hook ?? false,
     });
     if (prompter.isCancel(wireHook)) {
       prompter.cancel("Installation cancelled.");
       return undefined;
     }
-    if (wireHook === true) hook = "claude";
+    if (wireHook === true) hooks.push(agent);
   }
 
   const summary = [
     `agents: ${agents.map(agentLabel).join(", ")}`,
     `vault:  ${vault === true ? "create" : "skip"}`,
-    `hook:   ${hook === undefined ? "not wired" : "claude UserPromptSubmit"}`,
+    `hooks:  ${
+      hooks.length > 0
+        ? hooks.map((agent) => HOOK_AGENTS.find((entry) => entry.agent === agent)?.label).join(", ")
+        : "not wired"
+    }`,
   ];
   prompter.note(summary.join("\n"), "Plan");
 
@@ -141,5 +153,5 @@ export async function runInitWizard(
   }
 
   prompter.outro("Installing.");
-  return { agents, vault: vault === true, hook };
+  return { agents, vault: vault === true, hooks };
 }

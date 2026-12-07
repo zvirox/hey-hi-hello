@@ -3,9 +3,12 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   HookSettingsError,
+  codexHooksPath,
   installClaudeHook,
+  installCodexHook,
   isOurHookCommand,
   removeClaudeHook,
+  removeCodexHook,
 } from "../src/hook-settings.js";
 import { cleanup, makeTempDir } from "./helpers.js";
 
@@ -238,5 +241,70 @@ describe("settings safety", () => {
     expect(JSON.parse(fs.readFileSync(settingsPath, "utf8"))).toEqual({
       hooks: { UserPromptSubmit: {} },
     });
+  });
+});
+
+describe("codex hooks.json", () => {
+  const codexPath = (): string => path.join(root, ".codex/hooks.json");
+
+  const codexCommands = (): string[] => {
+    const parsed = JSON.parse(fs.readFileSync(codexPath(), "utf8")) as TestSettings;
+    return (parsed.hooks?.UserPromptSubmit ?? []).flatMap((group) =>
+      (group.hooks ?? []).map((hook) => hook.command ?? ""),
+    );
+  };
+
+  const codexBackups = (): string[] => {
+    try {
+      return fs
+        .readdirSync(path.dirname(codexPath()))
+        .filter((file) => file.includes(".bak-"))
+        .sort();
+    } catch {
+      return [];
+    }
+  };
+
+  it("installs, merges, backs up, is idempotent, and removes", () => {
+    fs.mkdirSync(path.dirname(codexPath()), { recursive: true });
+    const original = `${JSON.stringify(
+      {
+        hooks: { UserPromptSubmit: [{ hooks: [{ type: "command", command: "other-tool run" }] }] },
+      },
+      null,
+      2,
+    )}\n`;
+    fs.writeFileSync(codexPath(), original);
+
+    const change = installCodexHook(codexPath(), "hey-hi-hello hook");
+    expect(change).toMatchObject({ status: "installed", agent: "codex" });
+    expect(codexCommands()).toEqual(["other-tool run", "hey-hi-hello hook"]);
+    expect(codexBackups()).toHaveLength(1);
+    expect(
+      fs.readFileSync(path.join(path.dirname(codexPath()), codexBackups()[0] ?? ""), "utf8"),
+    ).toBe(original);
+
+    expect(installCodexHook(codexPath(), "hey-hi-hello hook")).toMatchObject({
+      status: "unchanged",
+      agent: "codex",
+    });
+
+    expect(removeCodexHook(codexPath())).toMatchObject({ status: "removed", agent: "codex" });
+    expect(codexCommands()).toEqual(["other-tool run"]);
+    expect(removeCodexHook(codexPath())).toMatchObject({ status: "absent", agent: "codex" });
+  });
+
+  it("refuses invalid JSON and leaves the file untouched", () => {
+    fs.mkdirSync(path.dirname(codexPath()), { recursive: true });
+    fs.writeFileSync(codexPath(), "{oops");
+
+    expect(() => installCodexHook(codexPath(), "hey-hi-hello hook")).toThrow(HookSettingsError);
+    expect(fs.readFileSync(codexPath(), "utf8")).toBe("{oops");
+    expect(codexBackups()).toHaveLength(0);
+  });
+
+  it("resolves the hooks path from CODEX_HOME or ~/.codex", () => {
+    expect(codexHooksPath("/home/x", "/codex-home")).toBe(path.join("/codex-home", "hooks.json"));
+    expect(codexHooksPath("/home/x", "")).toBe(path.join("/home/x", ".codex/hooks.json"));
   });
 });

@@ -52,8 +52,10 @@ to somewhere off-machine. There is no server, no account, and no telemetry.
 - **Opt-in, reversible mutations.** Only `vault move` / `vault restore` modify
   the filesystem, they are dry-run without `--yes`, they record an atomic
   manifest, restore verifies content hashes, and they refuse when the
-  destination or original path would be clobbered. `settings.json` is backed up
-  before the Claude Code hook is merged into it.
+  destination or original path would be clobbered. Hook installs back up
+  first (Claude Code `settings.json` and Codex `hooks.json` are copied
+  before merging; a replaced OpenCode plugin directory is renamed aside,
+  never deleted).
 - **Config is treated as untrusted input.** It is parsed with `zod`, capped at
   64 KB, and reserved JavaScript object keys are rejected before parsing so a
   config file cannot reach the prototype chain.

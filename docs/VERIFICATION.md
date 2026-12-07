@@ -74,6 +74,36 @@ printf '%s' '{"hook_event_name":"UserPromptSubmit","prompt":"design an accessibl
   with the `index.json` cache; in-process ranking ~5–7 ms. The
   `< 150 ms` cold-start target is **not met** — see `docs/PLAN.md`.
 
+## Agent hook contracts (researched 2026-12-07)
+
+Checked against current official documentation before building adapters —
+no contract was assumed from memory.
+
+- **Codex** (`developers.openai.com/codex/hooks`): `UserPromptSubmit`
+  command hooks in `~/.codex/hooks.json` receive JSON on stdin with
+  `hook_event_name`, `prompt`, `cwd` (plus session/turn fields) — the same
+  shape our hook command already parses — and plain stdout is added as
+  extra developer context. Our adapter merges into that file with the same
+  backup/remove discipline as Claude Code settings. Caveat, documented in
+  the README: Codex requires the user to review and trust the hook via
+  `/hooks` before it runs. Covered by tests (merge, backup, remove,
+  Codex-shaped event execution, `doctor` end-to-end check).
+- **OpenCode** (`opencode.ai/docs/plugins` and the server-plugin docs):
+  local plugins load from `~/.config/opencode/plugins/`, and server
+  plugins can register `ctx.session.hook("prompt", …)` to mutate the
+  prompt draft (`text`, `files`, `skills`) at admission. Our adapter
+  generates a small plugin package that runs the same fail-silent `hook`
+  command and appends its hint block to `prompt.text`. The generated
+  TypeScript parses cleanly; the plugin has **not yet been exercised in a
+  live OpenCode session** (a smoke test on the maintainer machine was
+  blocked by a managed-service port conflict, 2026-12-07), so "works in
+  OpenCode" is not claimed — only "built against the documented API".
+- **Cursor** (`cursor.com/docs/hooks`): `beforeSubmitPrompt` receives the
+  prompt but its output schema is only `{continue, user_message}` — there
+  is no field to inject context into the submission. Automatic routing
+  therefore cannot be built on it; Cursor stays on the manual entry skill.
+  Revisit if Cursor adds a context-injection output field.
+
 ## Automated coverage behind these claims
 
 - `tests/cli.test.ts` — CLI output contracts, including real-output checks

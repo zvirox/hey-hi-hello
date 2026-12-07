@@ -84,14 +84,18 @@ describe("runInitWizard", () => {
   it("preselects detected agents and maps every answer", async () => {
     detect("claude");
     detect("codex");
-    const prompter = new ScriptedPrompter(["claude", "codex"], [true, true, true]);
+    const prompter = new ScriptedPrompter(["claude", "codex"], [true, true, true, true]);
 
     const result: InitWizardResult | undefined = await runInitWizard({
       homeDir: home,
       prompter,
     });
 
-    expect(result).toEqual({ agents: ["claude", "codex"], vault: true, hook: "claude" });
+    expect(result).toEqual({
+      agents: ["claude", "codex"],
+      vault: true,
+      hooks: ["claude", "codex"],
+    });
     expect(prompter.intros).toEqual(["hey-hi-hello"]);
     expect(prompter.multiselects[0]?.initialValues).toEqual(["claude", "codex"]);
     expect(prompter.multiselects[0]?.required).toBe(true);
@@ -104,23 +108,25 @@ describe("runInitWizard", () => {
     expect(prompter.confirms.map((confirm) => confirm.message)).toEqual([
       "Create the optional skill vault directory?",
       "Wire the automatic Claude Code prompt hook?",
+      "Wire the automatic Codex prompt hook?",
       "Install now?",
     ]);
     expect(prompter.notes[0]?.message).toContain("agents: Claude, Codex");
     expect(prompter.notes[0]?.message).toContain("vault:  create");
-    expect(prompter.notes[0]?.message).toContain("hook:   claude UserPromptSubmit");
+    expect(prompter.notes[0]?.message).toContain("hooks:  Claude Code, Codex");
     expect(prompter.outros).toEqual(["Installing."]);
   });
 
-  it("skips the hook question when claude is not selected", async () => {
+  it("asks the codex hook question when only codex is selected", async () => {
     detect("codex");
-    const prompter = new ScriptedPrompter(["codex"], [false, true]);
+    const prompter = new ScriptedPrompter(["codex"], [false, true, true]);
 
     const result = await runInitWizard({ homeDir: home, prompter });
 
-    expect(result).toEqual({ agents: ["codex"], vault: false, hook: undefined });
-    expect(prompter.confirms).toHaveLength(2);
-    expect(prompter.notes[0]?.message).toContain("hook:   not wired");
+    expect(result).toEqual({ agents: ["codex"], vault: false, hooks: ["codex"] });
+    expect(prompter.confirms).toHaveLength(3);
+    expect(prompter.confirms[1]?.message).toBe("Wire the automatic Codex prompt hook?");
+    expect(prompter.notes[0]?.message).toContain("hooks:  Codex");
   });
 
   it("preselects vault creation when asked", async () => {

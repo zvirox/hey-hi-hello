@@ -101,8 +101,9 @@ hey-hi-hello/
 ├── src/
 │   ├── cli.ts                # Commander entry point, flags, JSON error contract
 │   ├── init.ts               # Scriptable entry-point installer + confirm prompt
-│   ├── hook.ts               # Claude Code UserPromptSubmit hook (fail-silent context injection)
-│   ├── hook-settings.ts      # Merge/remove the hook in ~/.claude/settings.json, with backups
+│   ├── hook.ts               # Prompt-submit hook command (Claude Code/Codex events; fail-silent context injection)
+│   ├── hook-settings.ts      # Merge/remove command hooks in ~/.claude/settings.json or ~/.codex/hooks.json, with backups
+│   ├── opencode-hook.ts      # Install/remove the local OpenCode plugin package (prompt-admission hook)
 │   ├── text.ts               # Control-character sanitizer shared by CLI and hook output
 │   ├── scanner.ts            # Root resolution, symlink safety, duplicate precedence
 │   ├── parser.ts             # YAML frontmatter parser, sanitizer, token estimator
@@ -117,6 +118,7 @@ hey-hi-hello/
 │   ├── scanner.test.ts       # Symlink, hardlink, precedence, custom roots
 │   ├── ranker.test.ts        # Score calibration, bands, strict trust
 │   ├── hook-settings.test.ts # Settings merge/backup/remove safety
+│   ├── opencode-hook.test.ts # OpenCode plugin render/install/remove safety
 │   └── cli.test.ts           # JSON contract, exit codes, init fail-closed, hook wiring
 └── README.md                 # Project overview & documentation links
 ```

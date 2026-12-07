@@ -16,6 +16,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Automatic-routing hooks for Codex (`init --hook codex`, merges into
+  `~/.codex/hooks.json` with backup/remove like Claude Code; Codex requires
+  trusting the hook via `/hooks`) and OpenCode (`init --hook opencode`,
+  installs a local plugin using the documented prompt-admission hook;
+  live-session verification pending — see `docs/VERIFICATION.md`).
+  `doctor` gained per-adapter checks (`hook`, `hook (codex)`,
+  `hook (opencode)`). Cursor was investigated and stays manual: its
+  `beforeSubmitPrompt` output cannot inject context.
 - `tests/eval/heldout/` — a 30-prompt held-out eval set, written blind
   (without looking at the ranker's synonym/stop-word lists) in the phrasing
   real users type. `npm run eval` prints tuning and held-out hit rates
@@ -27,6 +35,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- `init --json` now reports hooks as a `hooks` array (one entry per agent,
+  with an `agent` field) instead of the single `hook` object. Pre-1.0
+  breaking change to that output shape.
 - The `init` wizard loads `@clack/prompts` lazily (dynamic `import()` inside
   the interactive branch only), so `hook`, `rank`, `scan`, `status`,
   `doctor`, and non-interactive `init` never load it. Measured on the

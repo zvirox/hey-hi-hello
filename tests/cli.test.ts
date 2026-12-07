@@ -38,6 +38,9 @@ function run(
       // On Windows os.homedir() reads USERPROFILE, not HOME, so both go with
       // the throwaway home or every CLI test would write into the real profile.
       USERPROFILE: homeDir,
+      // Hook config locations must resolve inside the throwaway home too.
+      CODEX_HOME: "",
+      XDG_CONFIG_HOME: "",
       CI: "",
       NO_COLOR: "1",
       VITEST: "",
@@ -864,6 +867,9 @@ describe("doctor command", () => {
     expect(output.checks.find((check) => check.name === "config")?.status).toBe("ok");
     expect(output.checks.find((check) => check.name === "entry skill")?.status).toBe("ok");
     expect(output.checks.find((check) => check.name === "hook")?.status).toBe("ok");
+    // The other adapters are optional; absent means warn, never fail.
+    expect(output.checks.find((check) => check.name === "hook (codex)")?.status).toBe("warn");
+    expect(output.checks.find((check) => check.name === "hook (opencode)")?.status).toBe("warn");
     expect(output.checks.find((check) => check.name === "vault manifest")?.status).toBe("ok");
     expect(output.checks.find((check) => check.name === "index cache")?.status).toBe("ok");
   });
@@ -1015,10 +1021,12 @@ describe("init hook wiring", () => {
     const first = run(["init", "--hook", "claude", "--json"]);
     expectOk(first);
     const firstOutput = parseJson(first) as {
-      hook: { status: string };
+      hooks: Array<{ status: string; agent: string }>;
       installed: Array<{ agent: string }>;
     };
-    expect(firstOutput.hook.status).toBe("installed");
+    expect(firstOutput.hooks).toEqual([
+      expect.objectContaining({ status: "installed", agent: "claude" }),
+    ]);
     expect(firstOutput.installed).toEqual([expect.objectContaining({ agent: "claude" })]);
 
     const commands = hookCommands();
@@ -1044,20 +1052,109 @@ describe("init hook wiring", () => {
     );
 
     const second = run(["init", "--hook", "claude", "--json"]);
-    expect((parseJson(second) as { hook: { status: string } }).hook.status).toBe("unchanged");
+    expect((parseJson(second) as { hooks: Array<{ status: string }> }).hooks[0]?.status).toBe(
+      "unchanged",
+    );
 
     const removed = run(["init", "--hook", "claude", "--remove", "--json"]);
     expectOk(removed);
     const removedOutput = parseJson(removed) as {
-      hook: { status: string };
+      hooks: Array<{ status: string }>;
       installed: unknown[];
     };
-    expect(removedOutput.hook.status).toBe("removed");
+    expect(removedOutput.hooks[0]?.status).toBe("removed");
     expect(removedOutput.installed).toEqual([]);
     expect(readSettings().hooks?.UserPromptSubmit).toBeUndefined();
 
     const again = run(["init", "--hook", "claude", "--remove", "--json"]);
-    expect((parseJson(again) as { hook: { status: string } }).hook.status).toBe("absent");
+    expect((parseJson(again) as { hooks: Array<{ status: string }> }).hooks[0]?.status).toBe(
+      "absent",
+    );
+  });
+
+  it("wires the Codex UserPromptSubmit hook, proves it via doctor, and removes it", () => {
+    writeSkill(
+      home,
+      ".agents/skills/frontend-ui",
+      "name: frontend-ui\ndescription: design accessible dashboards and settings screens",
+    );
+
+    const first = run(["init", "--hook", "codex", "--json"]);
+    expectOk(first);
+    const firstOutput = parseJson(first) as {
+      hooks: Array<{ status: string; agent: string }>;
+    };
+    expect(firstOutput.hooks).toEqual([
+      expect.objectContaining({ status: "installed", agent: "codex" }),
+    ]);
+
+    const codexPath = path.join(home, ".codex/hooks.json");
+    const parsed = JSON.parse(fs.readFileSync(codexPath, "utf8")) as TestSettings;
+    const commands = (parsed.hooks?.UserPromptSubmit ?? []).flatMap((group) =>
+      (group.hooks ?? []).map((hook) => hook.command ?? ""),
+    );
+    expect(commands).toHaveLength(1);
+    expect(commands[0]).toMatch(/ hook$/);
+
+    // Codex sends the same event JSON shape as Claude Code, plus its own
+    // session/turn fields; the wired command must produce the hint block.
+    const executed = spawnSync(commands[0] ?? "", {
+      encoding: "utf8",
+      shell: true,
+      input: JSON.stringify({
+        hook_event_name: "UserPromptSubmit",
+        session_id: "ses-test",
+        turn_id: "turn-1",
+        cwd: project,
+        prompt: "design an accessible settings dashboard",
+      }),
+      env: { ...process.env, HOME: home, USERPROFILE: home, VITEST: "" },
+      timeout: 30_000,
+    });
+    expect(executed.status, executed.stderr).toBe(0);
+    expect(executed.stdout).toContain("Relevant skills for this task (read before starting):");
+
+    const doctor = run(["doctor", "--json"]);
+    const doctorOutput = parseJson(doctor) as {
+      checks: Array<{ name: string; status: string }>;
+    };
+    expect(doctorOutput.checks.find((check) => check.name === "hook (codex)")?.status).toBe("ok");
+
+    const removed = run(["init", "--hook", "codex", "--remove", "--json"]);
+    expectOk(removed);
+    expect((parseJson(removed) as { hooks: Array<{ status: string }> }).hooks[0]?.status).toBe(
+      "removed",
+    );
+    const after = JSON.parse(fs.readFileSync(codexPath, "utf8")) as TestSettings;
+    expect(after.hooks?.UserPromptSubmit).toBeUndefined();
+  });
+
+  it("installs the OpenCode plugin and removes it by renaming aside", () => {
+    const first = run(["init", "--hook", "opencode", "--json"]);
+    expectOk(first);
+    const firstOutput = parseJson(first) as {
+      hooks: Array<{ status: string; agent: string }>;
+    };
+    expect(firstOutput.hooks).toEqual([
+      expect.objectContaining({ status: "installed", agent: "opencode" }),
+    ]);
+
+    const dir = path.join(home, ".config/opencode/plugins/hey-hi-hello");
+    const index = fs.readFileSync(path.join(dir, "index.ts"), "utf8");
+    expect(index).toContain('id: "hey-hi-hello"');
+    expect(index).toContain('ctx.session.hook("prompt"');
+    expect(fs.existsSync(path.join(dir, "package.json"))).toBe(true);
+
+    const removed = run(["init", "--hook", "opencode", "--remove", "--json"]);
+    expectOk(removed);
+    expect((parseJson(removed) as { hooks: Array<{ status: string }> }).hooks[0]?.status).toBe(
+      "removed",
+    );
+    expect(fs.existsSync(dir)).toBe(false);
+    const pluginsDir = path.join(home, ".config/opencode/plugins");
+    expect(fs.readdirSync(pluginsDir).some((file) => file.startsWith("hey-hi-hello.bak-"))).toBe(
+      true,
+    );
   });
 
   it("merges into existing settings and backs the file up first", () => {
@@ -1170,7 +1267,7 @@ describe("init hook wiring", () => {
   it("rejects contradictory or unsupported hook flags", () => {
     for (const args of [
       ["init", "--remove", "--json"],
-      ["init", "--hook", "codex", "--json"],
+      ["init", "--hook", "cursor", "--json"],
       ["init", "--hook", "claude", "--no-hooks", "--json"],
     ]) {
       const result = run(args);

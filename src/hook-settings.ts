@@ -1,8 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
 
-/** The Claude Code event that fires before a submitted prompt reaches the model. */
-export const CLAUDE_HOOK_EVENT = "UserPromptSubmit";
+/** The prompt-submit event both Claude Code and Codex hooks use. */
+export const COMMAND_HOOK_EVENT = "UserPromptSubmit";
+
+/** Backwards-compatible alias for the Claude Code name of the same event. */
+export const CLAUDE_HOOK_EVENT = COMMAND_HOOK_EVENT;
 
 export class HookSettingsError extends Error {
   constructor(message: string) {
@@ -13,7 +16,9 @@ export class HookSettingsError extends Error {
 
 export interface HookChange {
   status: "installed" | "updated" | "unchanged" | "removed" | "absent";
-  /** The settings file that was (or would have been) edited. */
+  /** Which agent this change belongs to, when known. */
+  agent?: "claude" | "codex" | "opencode";
+  /** The settings file (or plugin directory) that was (or would have been) edited. */
   path: string;
   /** Copy of the previous content, written before any edit. */
   backupPath?: string;
@@ -38,6 +43,18 @@ interface SettingsFile {
 
 export function claudeSettingsPath(homeDir: string): string {
   return path.join(homeDir, ".claude", "settings.json");
+}
+
+/**
+ * User-level Codex hooks file: `$CODEX_HOME/hooks.json`, or
+ * `~/.codex/hooks.json` when CODEX_HOME is unset/empty.
+ */
+export function codexHooksPath(homeDir: string, codexHome?: string): string {
+  const override = codexHome !== undefined ? codexHome : process.env.CODEX_HOME;
+  if (override !== undefined && override.trim().length > 0) {
+    return path.join(override, "hooks.json");
+  }
+  return path.join(homeDir, ".codex", "hooks.json");
 }
 
 /**
@@ -81,8 +98,8 @@ function readSettingsFile(settingsPath: string): { raw: string | null; settings:
   return { raw, settings: parsed as SettingsFile };
 }
 
-/** Validate the shape we edit and return the live UserPromptSubmit groups. */
-function hookGroups(settings: SettingsFile, settingsPath: string): HookGroup[] {
+/** Validate the shape we edit and return the live groups for one event. */
+function hookGroups(settings: SettingsFile, settingsPath: string, eventName: string): HookGroup[] {
   const hooks = settings.hooks;
   if (hooks === undefined) return [];
   if (typeof hooks !== "object" || hooks === null || Array.isArray(hooks)) {
@@ -91,23 +108,23 @@ function hookGroups(settings: SettingsFile, settingsPath: string): HookGroup[] {
     );
   }
 
-  const groups = hooks[CLAUDE_HOOK_EVENT];
+  const groups = hooks[eventName];
   if (groups === undefined) return [];
   if (!Array.isArray(groups)) {
     throw new HookSettingsError(
-      `"hooks.${CLAUDE_HOOK_EVENT}" in ${settingsPath} must be an array; leaving it untouched.`,
+      `"hooks.${eventName}" in ${settingsPath} must be an array; leaving it untouched.`,
     );
   }
 
   for (const group of groups) {
     if (typeof group !== "object" || group === null || Array.isArray(group)) {
       throw new HookSettingsError(
-        `Every entry of "hooks.${CLAUDE_HOOK_EVENT}" in ${settingsPath} must be an object; leaving it untouched.`,
+        `Every entry of "hooks.${eventName}" in ${settingsPath} must be an object; leaving it untouched.`,
       );
     }
     if (group.hooks !== undefined && !Array.isArray(group.hooks)) {
       throw new HookSettingsError(
-        `"hooks.${CLAUDE_HOOK_EVENT}[].hooks" in ${settingsPath} must be an array; leaving it untouched.`,
+        `"hooks.${eventName}[].hooks" in ${settingsPath} must be an array; leaving it untouched.`,
       );
     }
     for (const hook of group.hooks ?? []) {
@@ -225,9 +242,12 @@ function omitHooks(settings: SettingsFile): SettingsFile {
 }
 
 /** Every command of ours currently registered in the settings file. */
-export function listOurHookCommands(settingsPath: string): string[] {
+export function listOurHookCommands(
+  settingsPath: string,
+  eventName: string = COMMAND_HOOK_EVENT,
+): string[] {
   const { settings } = readSettingsFile(settingsPath);
-  const groups = hookGroups(settings, settingsPath);
+  const groups = hookGroups(settings, settingsPath, eventName);
   return groups
     .flatMap((group) => group.hooks ?? [])
     .filter(isOurHookEntry)
@@ -235,12 +255,17 @@ export function listOurHookCommands(settingsPath: string): string[] {
 }
 
 /**
- * Add (or refresh) our UserPromptSubmit hook in Claude Code's user settings.
+ * Add (or refresh) our command hook for one event in a hooks settings file
+ * (Claude Code `settings.json` and Codex `hooks.json` share this shape).
  * Merges into the existing file and backs it up first; never overwrites.
  */
-export function installClaudeHook(settingsPath: string, command: string): HookChange {
+export function installCommandHook(
+  settingsPath: string,
+  command: string,
+  eventName: string = COMMAND_HOOK_EVENT,
+): HookChange {
   const { raw, settings } = readSettingsFile(settingsPath);
-  const groups = hookGroups(settings, settingsPath);
+  const groups = hookGroups(settings, settingsPath, eventName);
 
   const ours = groups.flatMap((group) => group.hooks ?? []).filter(isOurHookEntry);
   if (ours.length === 1 && ours[0]?.command === command) {
@@ -250,7 +275,7 @@ export function installClaudeHook(settingsPath: string, command: string): HookCh
   const backupPath = raw === null ? undefined : backupSettings(settingsPath, raw);
   const rebuilt = withoutOurHooks(groups);
   rebuilt.push({ hooks: [{ type: "command", command }] });
-  settings.hooks = { ...(settings.hooks ?? {}), [CLAUDE_HOOK_EVENT]: rebuilt };
+  settings.hooks = { ...(settings.hooks ?? {}), [eventName]: rebuilt };
   writeSettingsOrRestore(settingsPath, settings, raw, backupPath);
 
   return {
@@ -260,10 +285,13 @@ export function installClaudeHook(settingsPath: string, command: string): HookCh
   };
 }
 
-/** Remove only our hook; every other setting and hook is preserved. */
-export function removeClaudeHook(settingsPath: string): HookChange {
+/** Remove only our hook for one event; every other setting and hook is preserved. */
+export function removeCommandHook(
+  settingsPath: string,
+  eventName: string = COMMAND_HOOK_EVENT,
+): HookChange {
   const { raw, settings } = readSettingsFile(settingsPath);
-  const groups = hookGroups(settings, settingsPath);
+  const groups = hookGroups(settings, settingsPath, eventName);
   if (ourHookCount(groups) === 0) {
     return { status: "absent", path: settingsPath };
   }
@@ -273,9 +301,9 @@ export function removeClaudeHook(settingsPath: string): HookChange {
 
   const hooks = { ...(settings.hooks ?? {}) };
   if (rebuilt.length === 0) {
-    delete hooks[CLAUDE_HOOK_EVENT];
+    delete hooks[eventName];
   } else {
-    hooks[CLAUDE_HOOK_EVENT] = rebuilt;
+    hooks[eventName] = rebuilt;
   }
   const nextSettings: SettingsFile = {
     ...omitHooks(settings),
@@ -288,4 +316,30 @@ export function removeClaudeHook(settingsPath: string): HookChange {
     path: settingsPath,
     ...(backupPath !== undefined ? { backupPath } : {}),
   };
+}
+
+/** Add (or refresh) our UserPromptSubmit hook in Claude Code's user settings. */
+export function installClaudeHook(settingsPath: string, command: string): HookChange {
+  return { ...installCommandHook(settingsPath, command), agent: "claude" };
+}
+
+/** Remove only our hook from Claude Code's user settings. */
+export function removeClaudeHook(settingsPath: string): HookChange {
+  return { ...removeCommandHook(settingsPath), agent: "claude" };
+}
+
+/**
+ * Add (or refresh) our UserPromptSubmit hook in Codex's hooks.json. Codex
+ * sends the same event JSON our hook command already parses and treats
+ * plain stdout as added context, so the same command works for both.
+ * Note Codex requires the user to review/trust the hook (`/hooks`) before
+ * it runs; installing the file is only half the step.
+ */
+export function installCodexHook(settingsPath: string, command: string): HookChange {
+  return { ...installCommandHook(settingsPath, command), agent: "codex" };
+}
+
+/** Remove only our hook from Codex's hooks.json. */
+export function removeCodexHook(settingsPath: string): HookChange {
+  return { ...removeCommandHook(settingsPath), agent: "codex" };
 }
