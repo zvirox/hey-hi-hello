@@ -114,6 +114,24 @@ silent on any error, so a broken install can never block your prompt. The
 command merges into `~/.claude/settings.json` after backing it up; remove it
 with `hey-hi-hello init --hook claude --remove`.
 
+After `hey-hi-hello init --hook claude`, just type your task normally:
+
+```
+the pod keeps crash looping with OOMKilled
+```
+
+hey-hi-hello quietly adds a short hint for Claude before it answers (actual
+output, captured from `hey-hi-hello hook` against a test skill set; the home
+path is shortened):
+
+```
+Relevant skills for this task (read before starting):
+- kubernetes-ops — /home/you/.agents/skills/kubernetes-ops/SKILL.md
+```
+
+You never typed a skill name. Results depend on which skills you have
+installed.
+
 | Agent | Install | Automatic routing |
 | :--- | :--- | :--- |
 | Claude Code | `init --yes` / `init --hook claude` | Yes, via its `UserPromptSubmit` hook |
@@ -145,16 +163,20 @@ and exit code is in [docs/CLI.md](docs/CLI.md).
 Working today, verified on Linux:
 
 - Finds and ranks every installed skill. Repeat runs are cached: measured
-  ~120 ms per run including startup on a 163-skill machine, vs ~210 ms for the
-  first run when every skill is read once.
+  ~150 ms per run including startup on the 170-skill reference machine, vs
+  ~216 ms for the first uncached run when every skill is read once (the
+  `< 150 ms` cold-start target is still open — see
+  [docs/VERIFICATION.md](docs/VERIFICATION.md)).
 - Installs the entry skill into all four agents, with a command inside it that
   actually runs on your machine.
 - Wires Claude Code's `UserPromptSubmit` hook on request (`init --hook
-  claude`), confirmed in a real headless Claude Code session.
+  claude`), confirmed by the maintainer in a real headless Claude Code
+  session on 2026-12-07 (Linux; see [docs/VERIFICATION.md](docs/VERIFICATION.md)).
 - Moves skills into the vault and restores them losslessly
   (`vault move/restore`, dry run by default, hash-verified), and `status`
-  reports the estimated per-turn token saving. Verified end to end on a real
-  442-skill inventory: only the entry skills remained after `move --all`,
+  reports the estimated per-turn token saving. Verified by the maintainer
+  end to end on a real 442-skill inventory on 2026-12-07 (Linux; details in
+  [docs/VERIFICATION.md](docs/VERIFICATION.md)): only the entry skills remained after `move --all`,
   routing still found vaulted skills, and `restore --all` left the tree
   byte-identical.
 - `inventory` lists every skill with its location and trust, `explain`
@@ -180,6 +202,7 @@ nobody has installed on a real Mac or Windows box yet.
 - [CLI reference](docs/CLI.md) — every command and flag
 - [Configuration](docs/CONFIGURATION.md) — the optional config file and trust rules
 - [Architecture](docs/ARCHITECTURE.md) — how discovery, trust, and scoring work
+- [Verification](docs/VERIFICATION.md) — real-machine checks, dates, and how to repeat them
 - [Distribution](docs/DISTRIBUTION.md) · [Plan](docs/PLAN.md) · [PRD](docs/PRD.md) —
   install paths, the roadmap, and the product spec
 - [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) ·

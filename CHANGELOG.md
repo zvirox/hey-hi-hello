@@ -41,6 +41,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `go-concurrency` and `debugging` fixtures made realistic). The fourth
   ("dashboard renders slowly after adding charts") now scores 51, still
   under the floor, and stays a known miss.
+- README gains an automatic-mode example built from real `hey-hi-hello
+  hook` output, and `docs/VERIFICATION.md` records the real-machine checks
+  (vault on a 442-skill inventory, headless Claude Code hook session,
+  wizard in a real terminal) with dates and reproduction steps. The stale
+  ~120/~210 ms README latency figures now read ~150/~216 ms.
 
 ### Dependencies
 
