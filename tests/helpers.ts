@@ -23,3 +23,30 @@ export function writeSkill(
 export function cleanup(directory: string): void {
   fs.rmSync(directory, { recursive: true, force: true });
 }
+
+/**
+ * Removes the config-location environment variables for the duration of `run`,
+ * so a test that writes a config at the platform path is not redirected by a
+ * `XDG_CONFIG_HOME` set on the machine (CI runners set it; desktops may too).
+ * Returns whatever `run` returns.
+ */
+export function withoutConfigEnv<T>(run: () => T): T {
+  const saved = {
+    xdg: process.env.XDG_CONFIG_HOME,
+    override: process.env.HEY_HI_HELLO_CONFIG,
+  };
+  Reflect.deleteProperty(process.env, "XDG_CONFIG_HOME");
+  Reflect.deleteProperty(process.env, "HEY_HI_HELLO_CONFIG");
+  try {
+    return run();
+  } finally {
+    for (const [key, value] of Object.entries(saved)) {
+      const name = key === "xdg" ? "XDG_CONFIG_HOME" : "HEY_HI_HELLO_CONFIG";
+      if (value === undefined) {
+        Reflect.deleteProperty(process.env, name);
+      } else {
+        process.env[name] = value;
+      }
+    }
+  }
+}

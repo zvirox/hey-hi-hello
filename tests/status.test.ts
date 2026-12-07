@@ -1,10 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { DEFAULT_CONFIG } from "../src/config.js";
+import { DEFAULT_CONFIG, resolveConfigPath } from "../src/config.js";
 import { collectStatus, estimateSkillTokens, formatTokens } from "../src/status.js";
 import { vaultMove } from "../src/vault.js";
-import { cleanup, makeTempDir, writeSkill } from "./helpers.js";
+import { cleanup, makeTempDir, withoutConfigEnv, writeSkill } from "./helpers.js";
 
 let home: string;
 
@@ -128,11 +128,15 @@ describe("collectStatus config reporting", () => {
   });
 
   it("defaults to the platform config path and resolved vault directory", () => {
-    const report = collectStatus(home);
+    withoutConfigEnv(() => {
+      const report = collectStatus(home);
+      const configPath = resolveConfigPath(home);
 
-    expect(report.config.path).toBe(path.join(home, ".config/hey-hi-hello/config.yaml"));
-    expect(report.config.exists).toBe(false);
-    expect(report.config.vaultPath).toBe(path.join(home, ".hey-hi-hello/vault"));
-    expect(report.config.vaultEnabled).toBe(true);
+      expect(report.config.path).toBe(configPath);
+      expect(fs.existsSync(configPath)).toBe(false);
+      expect(report.config.exists).toBe(false);
+      expect(report.config.vaultPath).toBe(path.join(home, ".hey-hi-hello/vault"));
+      expect(report.config.vaultEnabled).toBe(true);
+    });
   });
 });
