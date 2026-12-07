@@ -13,7 +13,7 @@ import { type RankExplanation, rankSkills } from "./ranker.js";
 import { scanSkills } from "./scanner.js";
 import { type StatusReport, collectStatus, formatTokens } from "./status.js";
 import { sanitizeDisplay } from "./text.js";
-import type { ErrorOutput, RankOutput, ScanIssue, ScanResult } from "./types.js";
+import type { DeferReason, ErrorOutput, RankOutput, ScanIssue, ScanResult } from "./types.js";
 import { VaultError, type VaultResult, vaultMove, vaultRestore } from "./vault.js";
 
 const MAX_TEXT_ISSUES = 20;
@@ -63,6 +63,23 @@ function loadAppConfig(configPath: string | undefined) {
     }
     throw err;
   }
+}
+
+/**
+ * Config budgets for `rank`/`explain`. An explicit `--top` overrides the
+ * count caps (the user asked for exactly that many), but never the token cap.
+ */
+function rankBudgets(ranking: AppConfig["ranking"], topOverride?: number) {
+  return {
+    primaryLimit: topOverride ?? ranking.primary_limit,
+    supportingLimit: topOverride ?? ranking.supporting_limit,
+    maxActivated: topOverride ?? ranking.max_activated,
+    maxContextTokens: ranking.max_context_tokens,
+  };
+}
+
+function formatDeferReason(reason: DeferReason): string {
+  return reason.replaceAll("_", " ");
 }
 
 function resolveCwd(value: string): string {
@@ -122,8 +139,9 @@ function printScan(result: ScanResult): void {
 function printRank(output: RankOutput): void {
   writeText("Hey-Hi-Hello — Skill Routing Report\n");
   writeText(`Task: ${sanitizeDisplay(output.query)}`);
+  const deferredSuffix = output.deferred.length > 0 ? ` | Deferred: ${output.deferred.length}` : "";
   writeText(
-    `Discovered: ${output.discoveredCount} | Eligible: ${output.eligibleCount} | Selected: ${output.selected.length}`,
+    `Discovered: ${output.discoveredCount} | Eligible: ${output.eligibleCount} | Selected: ${output.selected.length}${deferredSuffix}`,
   );
   if (output.scan.issuesCount > 0 || output.scan.collisionsCount > 0) {
     writeText(
@@ -136,15 +154,23 @@ function printRank(output: RankOutput): void {
 
   if (output.selected.length === 0) {
     writeText("No matching skills met the relevance threshold.");
-    return;
+  } else {
+    for (const item of output.selected) {
+      const trustTag = item.skill.trust === "unknown" ? " [unknown]" : "";
+      writeText(
+        `  • ${sanitizeDisplay(item.skill.id).padEnd(26)} score=${String(item.score).padStart(3)} (${item.band})${trustTag}`,
+      );
+      writeText(`    ${sanitizeDisplay(item.reason)} (${sanitizeDisplay(item.skill.skillFile)})`);
+    }
   }
 
-  for (const item of output.selected) {
-    const trustTag = item.skill.trust === "unknown" ? " [unknown]" : "";
-    writeText(
-      `  • ${sanitizeDisplay(item.skill.id).padEnd(26)} score=${String(item.score).padStart(3)} (${item.band})${trustTag}`,
-    );
-    writeText(`    ${sanitizeDisplay(item.reason)} (${sanitizeDisplay(item.skill.skillFile)})`);
+  if (output.deferred.length > 0) {
+    writeText(`\nDeferred to stay within budget: ${output.deferred.length}`);
+    for (const item of output.deferred) {
+      writeText(
+        `  - ${sanitizeDisplay(item.skill.id).padEnd(26)} score=${String(item.score).padStart(3)} (${item.band}) - ${formatDeferReason(item.reason)}`,
+      );
+    }
   }
 }
 
@@ -309,6 +335,8 @@ function printExplanation(explanation: RankExplanation, prompt: string): void {
 
   if (explanation.selected) {
     writeText("  decision: selected");
+  } else if (explanation.deferredReason !== undefined) {
+    writeText(`  decision: deferred - ${formatDeferReason(explanation.deferredReason)}`);
   } else if (explanation.matchedTerms.length === 0) {
     writeText("  decision: not selected - no query term matched this skill");
   } else {
@@ -539,10 +567,9 @@ program
       const loaded = loadAppConfig(opts.config);
 
       // Explicit flags win over config; config wins over built-in defaults.
-      const topK =
-        opts.top === undefined
-          ? loaded.config.ranking.primary_limit
-          : parseBoundedInteger("--top", opts.top, 1, 50);
+      const topOverride =
+        opts.top === undefined ? undefined : parseBoundedInteger("--top", opts.top, 1, 50);
+      const topK = topOverride ?? loaded.config.ranking.primary_limit;
       const minScore =
         opts.minScore === undefined
           ? loaded.config.ranking.minimum_score
@@ -561,6 +588,7 @@ program
         minScore,
         strictTrust,
         cwd,
+        budgets: rankBudgets(loaded.config.ranking, topOverride),
       });
 
       const output: RankOutput = {
@@ -569,6 +597,7 @@ program
         discoveredCount: scan.skills.length,
         eligibleCount: ranked.eligibleCount,
         selected: ranked.selected,
+        deferred: ranked.deferred,
         scan: scanSummary(scan),
         timing: {
           scanMs: scan.scanMs,
@@ -706,6 +735,7 @@ program
         minScore: loaded.config.ranking.minimum_score,
         cwd,
         explainId: skill,
+        budgets: rankBudgets(loaded.config.ranking),
       });
 
       if (ranked.explained === undefined) {

@@ -299,6 +299,101 @@ describe("config", () => {
     expect(output.selected.map((item) => item.skill.id)).toEqual(["tool-a"]);
   });
 
+  it("applies ranking primary_limit and reports deferred skills", () => {
+    for (const name of ["security-audit", "security-review", "audit-tools"]) {
+      writeSkill(
+        home,
+        `.agents/skills/${name}`,
+        `name: ${name}\ndescription: security audit tooling`,
+      );
+    }
+    fs.writeFileSync(
+      path.join(root, "config.yaml"),
+      "ranking:\n  primary_limit: 1\n  minimum_score: 0\n",
+    );
+
+    const result = run([
+      "rank",
+      "security audit",
+      "--json",
+      "--config",
+      path.join(root, "config.yaml"),
+      "--cwd",
+      project,
+    ]);
+    const output = parseJson(result) as {
+      selected: Array<{ skill: { id: string } }>;
+      deferred: Array<{ skill: { id: string }; reason: string }>;
+    };
+
+    expect(result.status).toBe(0);
+    expect(output.selected).toHaveLength(1);
+    expect(output.deferred).toHaveLength(2);
+    expect(output.deferred.every((item) => item.reason === "primary_limit")).toBe(true);
+  });
+
+  it("applies ranking.max_context_tokens and reports token deferrals", () => {
+    writeSkill(home, ".agents/skills/tool-a", "name: tool-a\ndescription: security audit tool");
+    fs.writeFileSync(
+      path.join(root, "config.yaml"),
+      "ranking:\n  max_context_tokens: 0\n  minimum_score: 0\n",
+    );
+
+    const result = run([
+      "rank",
+      "security audit",
+      "--json",
+      "--config",
+      path.join(root, "config.yaml"),
+      "--cwd",
+      project,
+    ]);
+    const output = parseJson(result) as {
+      selected: unknown[];
+      deferred: Array<{ skill: { id: string }; reason: string }>;
+    };
+
+    expect(result.status).toBe(0);
+    expect(output.selected).toHaveLength(0);
+    expect(output.deferred.map((item) => [item.skill.id, item.reason])).toEqual([
+      ["tool-a", "token_budget"],
+    ]);
+  });
+
+  it("lets an explicit --top raise the count caps without raising the token cap", () => {
+    for (const name of ["security-audit", "security-review", "audit-tools"]) {
+      writeSkill(
+        home,
+        `.agents/skills/${name}`,
+        `name: ${name}\ndescription: security audit tooling`,
+      );
+    }
+    fs.writeFileSync(
+      path.join(root, "config.yaml"),
+      "ranking:\n  primary_limit: 1\n  minimum_score: 0\n",
+    );
+
+    const result = run([
+      "rank",
+      "security audit",
+      "--top",
+      "3",
+      "--json",
+      "--config",
+      path.join(root, "config.yaml"),
+      "--cwd",
+      project,
+    ]);
+    const output = parseJson(result) as {
+      selected: unknown[];
+      deferred: unknown[];
+    };
+
+    expect(result.status).toBe(0);
+    expect(output.selected).toHaveLength(3);
+    expect(output.deferred).toHaveLength(0);
+  });
+
   it("applies safety.strict_trust from config", () => {
     writeSkill(home, ".agents/skills/tool-a", "name: tool-a\ndescription: a handy tool");
     writeSkill(home, ".agents/skills/tool-b", "name: tool-b\ndescription: another tool");

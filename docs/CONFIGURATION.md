@@ -17,6 +17,19 @@ from `src/config.ts`.
 ## Full reference
 
 ```yaml
+mode: manual                  # manual | auto (Phase 2)
+vault:
+  enabled: false
+  path: ~/.hey-hi-hello/vault
+visibility:
+  level: transparent          # transparent | compact | quiet
+  show_scores: false
+  show_reasons: true
+  show_activation_status: true
+  show_trust: true
+privacy:
+  external_embedding_api: false
+  store_prompt_content: false
 safety:
   default_trust: unknown      # trusted | unknown | disabled
   strict_trust: false         # keep only trusted skills when ranking
@@ -24,8 +37,12 @@ safety:
     - ~/.agents/skills
   disabled_directories: []    # wins over trusted_directories
 ranking:
+  strategy: bm25              # reserved for hybrid retrieval
   minimum_score: 55
   primary_limit: 5
+  supporting_limit: 3
+  max_activated: 8
+  max_context_tokens: 12000
 ```
 
 | Key | Default | Enforced? | What it changes |
@@ -35,15 +52,21 @@ ranking:
 | `safety.trusted_directories` | `[]` | Yes | Directories (and everything nested under them) marked trusted |
 | `safety.disabled_directories` | `[]` | Yes | Directories excluded from ranking; beats `trusted_directories` |
 | `ranking.minimum_score` | `55` | Yes | Score floor for a selection |
-| `ranking.primary_limit` | `5` | Yes | Default `--top` |
-| `ranking.supporting_limit` | `3` | Parsed only | Phase 3 supporting-skill budget |
-| `ranking.max_activated` | `8` | Parsed only | Phase 3 skill-count cap |
-| `ranking.max_context_tokens` | `12000` | Parsed only | Phase 3 token budget |
+| `ranking.primary_limit` | `5` | Yes | Maximum `strong` + `relevant` selections |
+| `ranking.supporting_limit` | `3` | Yes | Maximum `supporting` selections |
+| `ranking.max_activated` | `8` | Yes | Hard cap on selected skills, across both bands |
+| `ranking.max_context_tokens` | `12000` | Yes | Cumulative `estimatedTokens` cap for selected skills |
 | `ranking.strategy` | `bm25` | Parsed only | Reserved for Phase 3 hybrid retrieval |
-| `vault.enabled` / `vault.path` | `false` / `~/.hey-hi-hello/vault` | Parsed only | Phase 1 vault |
+| `vault.enabled` / `vault.path` | `false` / `~/.hey-hi-hello/vault` | Parsed only | Reported by `config`; vault commands still use the default path |
 | `mode` | `manual` | Parsed only | Phase 2 automatic routing |
 | `visibility.*` | see `src/config.ts` | Parsed only | Phase 1 reporting verbosity |
 | `privacy.*` | `false` | Parsed only | Phase 1 local debugging options |
+
+`rank` and `explain` enforce the four ranking budgets. Skills that clear
+`minimum_score` but do not fit are reported as `deferred` with a reason:
+`primary_limit`, `supporting_limit`, `max_activated`, or `token_budget`. An
+explicit `--top` overrides the three count caps for that invocation; the token
+cap always comes from config.
 
 "Enforced? = Parsed only" means the key is accepted and validated but has no
 effect yet; the phase column says when it will.

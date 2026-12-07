@@ -66,6 +66,16 @@ export interface ScanResult {
 
 export type RankBand = "strong" | "relevant" | "supporting" | "excluded";
 
+export type DeferReason = "primary_limit" | "supporting_limit" | "max_activated" | "token_budget";
+
+export interface DeferredSkill {
+  skill: SkillRecord;
+  score: number;
+  band: RankBand;
+  /** Why the skill did not make the final selection. */
+  reason: DeferReason;
+}
+
 export interface RankedSkill {
   skill: SkillRecord;
   score: number;
@@ -89,6 +99,8 @@ export interface RankOutput {
   discoveredCount: number;
   eligibleCount: number;
   selected: RankedSkill[];
+  /** Relevant skills skipped to stay inside the configured budgets. */
+  deferred: DeferredSkill[];
   scan: ScanSummary;
   timing: {
     scanMs: number;

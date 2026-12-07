@@ -1,14 +1,12 @@
 # CLI reference
 
-`hey-hi-hello` has nine commands today: `scan`, `rank`, `vault`, `status`,
-`inventory`, `explain`, `doctor`, `hook`, and `init`. The `config` command is
-on the roadmap — see [PLAN.md](PLAN.md).
+`hey-hi-hello` has ten commands today: `scan`, `config`, `rank`, `vault`,
+`status`, `inventory`, `explain`, `doctor`, `hook`, and `init`.
 
-All commands are read-only except `vault`, `init`, and (later) the vault
-commands. `vault` moves skills only with `--yes` and records every move in a
-manifest; `init` writes the entry skill into your agent skill directories, can
-merge a hook into `~/.claude/settings.json`, and with `--vault` creates the
-vault directory.
+All commands are read-only except `vault` and `init`. `vault` moves skills only
+with `--yes` and records every move in a manifest; `init` writes the entry skill
+into your agent skill directories, can merge a hook into
+`~/.claude/settings.json`, and with `--vault` creates the vault directory.
 
 ## Commands
 
@@ -16,7 +14,7 @@ vault directory.
 | :--- | :--- |
 | `scan` | Discovers and validates every `SKILL.md` across configured roots, then reports issues, duplicate collisions, and per-skill scope and trust. Read-only. |
 | `config` | Shows the resolved configuration (defaults plus your file), the path it was read from, and the expanded vault path. Read-only. |
-| `rank "<prompt>"` | Ranks the discovered inventory against a task prompt and returns scored, banded selections with match reasons and absolute file paths. |
+| `rank "<prompt>"` | Ranks the discovered inventory against a task prompt and returns scored, banded selections with match reasons and absolute file paths. Skills that clear the score floor but not a budget are returned as `deferred` with a reason. |
 | `vault move <skill> \| --all` | Moves skill folders from the native agent directories into `~/.hey-hi-hello/vault/`, recording each move in `vault/manifest.json`. Dry run unless `--yes`. |
 | `vault restore <skill> \| --all` | Puts vaulted skills back exactly where they were after verifying their content hashes. Dry run unless `--yes`. |
 | `status` | Per agent and in total: native vs vaulted skills and the estimated tokens injected per turn, before and after. Read-only. |
@@ -30,13 +28,13 @@ vault directory.
 
 | Flag | Applies to | Default | Notes |
 | :--- | :--- | :--- | :--- |
-| `--json` | `scan`, `rank`, `vault`, `status`, `inventory`, `explain`, `doctor`, `init` | off | One compact JSON document on stdout, `ok: true` on success |
-| `--pretty` | `scan`, `rank`, `vault`, `status`, `inventory`, `explain`, `doctor`, `init` | off | Indented JSON for humans |
+| `--json` | `scan`, `config`, `rank`, `vault`, `status`, `inventory`, `explain`, `doctor`, `init` | off | One compact JSON document on stdout, `ok: true` on success |
+| `--pretty` | `scan`, `config`, `rank`, `vault`, `status`, `inventory`, `explain`, `doctor`, `init` | off | Indented JSON for humans |
 | `--cwd <dir>` | `scan`, `rank` | working directory | Also the base for relative `--custom` paths |
 | `--custom <paths...>` | `scan`, `rank` | none | Extra global skill directories, resolved against `--cwd` |
-| `--config <file>` | `scan`, `rank` | platform config path | Overrides the config location for this run |
+| `--config <file>` | `scan`, `config`, `rank`, `explain` | platform config path | Overrides the config location for this run |
 | `--no-cache` | `scan`, `rank` | cache on | Ignore and rebuild the local index cache for this run |
-| `--top <n>` | `rank` | `ranking.primary_limit` (5) | Explicit flag beats config |
+| `--top <n>` | `rank` | `ranking.primary_limit` (5) | Overrides the count budgets (`primary_limit`, `supporting_limit`, `max_activated`) for this run; the token budget still applies |
 | `--min-score <0-100>` | `rank` | `ranking.minimum_score` (55) | Explicit flag beats config |
 | `--strict-trust` | `rank` | `safety.strict_trust` | Keep only explicitly trusted skills |
 | `--yes` | `init`, `vault` | off | Install to all detected agents / apply the vault plan |

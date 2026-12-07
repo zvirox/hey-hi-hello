@@ -361,6 +361,107 @@ describe("rankSkills", () => {
   });
 });
 
+describe("rankSkills budgets", () => {
+  function securitySkill(id: string, estimatedTokens = 10): SkillRecord {
+    return skill({
+      id,
+      name: "security-audit",
+      description: "security audit",
+      estimatedTokens,
+    });
+  }
+
+  it("defers primary-band skills beyond primary_limit", () => {
+    const result = rankSkills(
+      "security audit",
+      ["a", "b", "c"].map((id) => securitySkill(id)),
+      {
+        minScore: 0,
+        budgets: { primaryLimit: 1, supportingLimit: 3, maxActivated: 8, maxContextTokens: 12_000 },
+      },
+    );
+
+    expect(result.selected.map((item) => item.skill.id)).toEqual(["a"]);
+    expect(result.deferred.map((item) => [item.skill.id, item.reason])).toEqual([
+      ["b", "primary_limit"],
+      ["c", "primary_limit"],
+    ]);
+    expect(result.deferred.every((item) => item.band === "strong")).toBe(true);
+  });
+
+  it("enforces max_activated across bands", () => {
+    const result = rankSkills(
+      "security audit",
+      ["a", "b", "c"].map((id) => securitySkill(id)),
+      {
+        minScore: 0,
+        budgets: { primaryLimit: 5, supportingLimit: 3, maxActivated: 2, maxContextTokens: 12_000 },
+      },
+    );
+
+    expect(result.selected.map((item) => item.skill.id)).toEqual(["a", "b"]);
+    expect(result.deferred.map((item) => [item.skill.id, item.reason])).toEqual([
+      ["c", "max_activated"],
+    ]);
+  });
+
+  it("defers supporting-band skills beyond supporting_limit", () => {
+    const supporting = (id: string) => skill({ id, name: "notes", description: "security" });
+    const result = rankSkills(
+      "security audit",
+      [securitySkill("primary"), supporting("support-a"), supporting("support-b")],
+      {
+        minScore: 0,
+        budgets: { primaryLimit: 5, supportingLimit: 1, maxActivated: 8, maxContextTokens: 12_000 },
+      },
+    );
+
+    expect(result.selected.map((item) => item.skill.id)).toEqual(["primary", "support-a"]);
+    expect(result.deferred.map((item) => [item.skill.id, item.reason])).toEqual([
+      ["support-b", "supporting_limit"],
+    ]);
+  });
+
+  it("stops selecting once the next skill cannot fit the token budget", () => {
+    const result = rankSkills(
+      "security audit",
+      [
+        securitySkill("a-large", 800),
+        securitySkill("b-medium", 700),
+        securitySkill("c-small", 100),
+      ],
+      {
+        minScore: 0,
+        budgets: { primaryLimit: 5, supportingLimit: 3, maxActivated: 8, maxContextTokens: 900 },
+      },
+    );
+
+    expect(result.selected.map((item) => item.skill.id)).toEqual(["a-large"]);
+    expect(result.deferred.map((item) => [item.skill.id, item.reason])).toEqual([
+      ["b-medium", "token_budget"],
+      ["c-small", "token_budget"],
+    ]);
+    expect(
+      result.selected.reduce((sum, item) => sum + item.skill.estimatedTokens, 0),
+    ).toBeLessThanOrEqual(900);
+  });
+
+  it("reports the deferral reason when explaining a skill", () => {
+    const result = rankSkills(
+      "security audit",
+      ["a", "b"].map((id) => securitySkill(id)),
+      {
+        minScore: 0,
+        explainId: "b",
+        budgets: { primaryLimit: 1, supportingLimit: 3, maxActivated: 8, maxContextTokens: 12_000 },
+      },
+    );
+
+    expect(result.explained?.selected).toBe(false);
+    expect(result.explained?.deferredReason).toBe("primary_limit");
+  });
+});
+
 describe("scoreBand", () => {
   it("uses the PRD decision bands", () => {
     expect(scoreBand(85)).toBe("strong");

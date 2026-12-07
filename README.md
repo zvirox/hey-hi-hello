@@ -128,7 +128,7 @@ with `hey-hi-hello init --hook claude --remove`.
 | `hey-hi-hello config` | Shows the resolved configuration and where it came from. |
 | `hey-hi-hello doctor` | Checks the install: config, entry skill, hook, vault, cache. |
 
-`scan`, `rank` and `init` take `--json` for machine-readable output. Every flag
+Every command except `hook` takes `--json` for machine-readable output. Every flag
 and exit code is in [docs/CLI.md](docs/CLI.md).
 
 ## Status

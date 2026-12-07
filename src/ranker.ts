@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { performance } from "node:perf_hooks";
-import type { RankBand, RankedSkill, SkillRecord } from "./types.js";
+import type { DeferReason, DeferredSkill, RankBand, RankedSkill, SkillRecord } from "./types.js";
 
 const STOP_WORDS = new Set([
   "a",
@@ -329,6 +329,101 @@ export function scoreBand(score: number): RankBand {
   return "excluded";
 }
 
+interface ScoredCandidate {
+  skill: SkillRecord;
+  score: number;
+  matchedTerms: string[];
+  matchedFields: string[];
+  reason: string;
+}
+
+interface NormalizedBudgets {
+  primaryLimit: number;
+  supportingLimit: number;
+  maxActivated: number;
+  maxContextTokens: number;
+}
+
+function normalizeBudgets(budgets: RankBudgets): NormalizedBudgets {
+  return {
+    primaryLimit: bounded(budgets.primaryLimit, DEFAULT_BUDGETS.primaryLimit, 0, MAX_TOP_K),
+    supportingLimit: bounded(
+      budgets.supportingLimit,
+      DEFAULT_BUDGETS.supportingLimit,
+      0,
+      MAX_TOP_K,
+    ),
+    maxActivated: bounded(budgets.maxActivated, DEFAULT_BUDGETS.maxActivated, 1, MAX_TOP_K),
+    maxContextTokens: bounded(
+      budgets.maxContextTokens,
+      DEFAULT_BUDGETS.maxContextTokens,
+      0,
+      1_000_000,
+    ),
+  };
+}
+
+/**
+ * Apply the PRD selection policy in score order: primary bands first, then
+ * supporting, with a hard count cap and a cumulative token cap. Selection
+ * stops at the first skill that does not fit the token budget; a lower-scored
+ * skill never displaces a higher-scored one just because it is smaller.
+ */
+function selectWithinBudgets(
+  candidates: ScoredCandidate[],
+  budgets: NormalizedBudgets,
+): { selected: ScoredCandidate[]; deferred: DeferredSkill[] } {
+  const selected: ScoredCandidate[] = [];
+  const deferred: DeferredSkill[] = [];
+  let primary = 0;
+  let supporting = 0;
+  let tokens = 0;
+  let tokensExhausted = false;
+
+  for (const item of candidates) {
+    const band = scoreBand(item.score);
+    if (band === "excluded") continue;
+    const isPrimary = band === "strong" || band === "relevant";
+
+    let reason: DeferReason | undefined;
+    if (selected.length >= budgets.maxActivated) {
+      reason = "max_activated";
+    } else if (tokensExhausted) {
+      reason = "token_budget";
+    } else if (isPrimary && primary >= budgets.primaryLimit) {
+      reason = "primary_limit";
+    } else if (!isPrimary && supporting >= budgets.supportingLimit) {
+      reason = "supporting_limit";
+    } else if (tokens + item.skill.estimatedTokens > budgets.maxContextTokens) {
+      reason = "token_budget";
+      tokensExhausted = true;
+    }
+
+    if (reason !== undefined) {
+      deferred.push({ skill: item.skill, score: item.score, band, reason });
+      continue;
+    }
+
+    selected.push(item);
+    tokens += item.skill.estimatedTokens;
+    if (isPrimary) primary++;
+    else supporting++;
+  }
+
+  return { selected, deferred };
+}
+
+function toRanked(item: ScoredCandidate): RankedSkill {
+  return {
+    skill: item.skill,
+    score: item.score,
+    matchedTerms: item.matchedTerms,
+    matchedFields: item.matchedFields,
+    band: scoreBand(item.score),
+    reason: item.reason,
+  };
+}
+
 export interface RankOptions {
   topK?: number;
   minScore?: number;
@@ -337,6 +432,33 @@ export interface RankOptions {
   cwd?: string;
   /** Also report this skill's score and why it was or was not selected. */
   explainId?: string;
+  /**
+   * Enforce the PRD selection policy instead of a flat top-K slice. Omit to
+   * keep the legacy top-K behavior used by the hook and focused unit tests.
+   */
+  budgets?: RankBudgets;
+}
+
+export interface RankBudgets {
+  /** Strong and relevant selections. */
+  primaryLimit?: number;
+  /** Supporting selections. */
+  supportingLimit?: number;
+  /** Hard cap on selected skills, dependencies included once those land. */
+  maxActivated?: number;
+  /** Sum of `estimatedTokens` for selected skills. */
+  maxContextTokens?: number;
+}
+
+const DEFAULT_BUDGETS = {
+  primaryLimit: 5,
+  supportingLimit: 3,
+  maxActivated: 8,
+  maxContextTokens: 12_000,
+} as const;
+
+function bounded(value: number | undefined, fallback: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, Math.trunc(value ?? fallback)));
 }
 
 /** Why one skill was or was not selected, including skills the ranker never scored. */
@@ -351,6 +473,8 @@ export interface RankExplanation {
   matchedFields: string[];
   reason: string;
   selected: boolean;
+  /** Set when the score was high enough but a budget kept the skill out. */
+  deferredReason?: DeferReason;
   minScore: number;
 }
 
@@ -361,6 +485,7 @@ export function rankSkills(
 ): {
   eligibleCount: number;
   selected: RankedSkill[];
+  deferred: DeferredSkill[];
   explained?: RankExplanation;
   inProcessRankMs: number;
 } {
@@ -538,18 +663,20 @@ export function rankSkills(
     };
   });
 
-  const ranked: RankedSkill[] = scored
+  const candidates = scored
     .filter((item) => item.matchedTerms.length > 0 && item.score >= minScore)
-    .sort((left, right) => right.score - left.score || left.skill.id.localeCompare(right.skill.id))
-    .slice(0, topK)
-    .map((item) => ({
-      skill: item.skill,
-      score: item.score,
-      matchedTerms: item.matchedTerms,
-      matchedFields: item.matchedFields,
-      band: scoreBand(item.score),
-      reason: item.reason,
-    }));
+    .sort((left, right) => right.score - left.score || left.skill.id.localeCompare(right.skill.id));
+
+  let selectedCandidates: ScoredCandidate[];
+  let deferred: DeferredSkill[] = [];
+  if (options.budgets !== undefined) {
+    const selection = selectWithinBudgets(candidates, normalizeBudgets(options.budgets));
+    selectedCandidates = selection.selected;
+    deferred = selection.deferred;
+  } else {
+    selectedCandidates = candidates.slice(0, topK);
+  }
+  const ranked = selectedCandidates.map(toRanked);
 
   let explained: RankExplanation | undefined;
   const explainId = options.explainId?.toLowerCase();
@@ -558,6 +685,7 @@ export function rankSkills(
     if (skill !== undefined) {
       const scoredItem = scored.find((item) => item.skill.id === skill.id);
       if (scoredItem !== undefined) {
+        const deferredItem = deferred.find((item) => item.skill.id === skill.id);
         explained = {
           skill,
           eligible: true,
@@ -567,6 +695,7 @@ export function rankSkills(
           matchedFields: scoredItem.matchedFields,
           reason: scoredItem.reason,
           selected: ranked.some((item) => item.skill.id === skill.id),
+          ...(deferredItem !== undefined ? { deferredReason: deferredItem.reason } : {}),
           minScore,
         };
       } else {
@@ -595,6 +724,7 @@ export function rankSkills(
   return {
     eligibleCount: eligible.length,
     selected: ranked,
+    deferred,
     ...(explained !== undefined ? { explained } : {}),
     inProcessRankMs: Number((performance.now() - start).toFixed(2)),
   };
