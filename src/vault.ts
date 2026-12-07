@@ -206,9 +206,7 @@ export function migrateManifest(raw: unknown, manifestPath: string): VaultManife
   let version = manifestVersionOf(candidate);
   if (version > VAULT_MANIFEST_VERSION) {
     throw new VaultError(
-      `${manifestPath} was written by a newer hey-hi-hello (manifest version ${version}; ` +
-        `this version supports up to ${VAULT_MANIFEST_VERSION}). Run \`hey-hi-hello update\` ` +
-        `or install the newer release, then retry.`,
+      `${manifestPath} was written by a newer hey-hi-hello (manifest version ${version}; this version supports up to ${VAULT_MANIFEST_VERSION}). Run \`hey-hi-hello update\` or install the newer release, then retry.`,
     );
   }
   while (version < VAULT_MANIFEST_VERSION) {
