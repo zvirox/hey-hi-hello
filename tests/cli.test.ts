@@ -487,7 +487,7 @@ describe("config", () => {
         "safety:",
         "  strict_trust: true",
         "  trusted_directories:",
-        `    - "${path.join(home, ".agents/skills/tool-a")}"`,
+        `    - ${yamlPath(path.join(home, ".agents/skills/tool-a"))}`,
         "",
       ].join("\n"),
     );
