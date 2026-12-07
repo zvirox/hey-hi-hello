@@ -330,7 +330,7 @@ function checkPrivacy(config?: AppConfig): DoctorCheck {
     return {
       name: "privacy",
       status: "ok",
-      detail: "local-only; prompts are not stored and no network calls are made",
+      detail: "local-only; prompts are not stored; no network use except the opt-in update command",
     };
   }
 
