@@ -152,13 +152,16 @@ describe("resolveConfigPath", () => {
     }
   }
 
-  it("uses XDG_CONFIG_HOME on Linux", () => {
+  it("uses XDG_CONFIG_HOME on Linux", { skip: process.platform !== "linux" }, () => {
     const previous = process.env.XDG_CONFIG_HOME;
     process.env.XDG_CONFIG_HOME = "/tmp/xdg-config";
 
     try {
       withoutEnv(["HEY_HI_HELLO_CONFIG"], () => {
-        expect(resolveConfigPath(home)).toBe("/tmp/xdg-config/hey-hi-hello/config.yaml");
+        // No home given: this machine's conventions apply, so XDG wins.
+        expect(resolveConfigPath()).toBe("/tmp/xdg-config/hey-hi-hello/config.yaml");
+        // A home was given by the caller, and it wins.
+        expect(resolveConfigPath(home)).toBe(path.join(home, ".config/hey-hi-hello/config.yaml"));
       });
     } finally {
       if (previous === undefined) {
@@ -169,7 +172,23 @@ describe("resolveConfigPath", () => {
     }
   });
 
-  it("falls back to ~/.config when XDG is unset", () => {
+  it("uses ~/Library/Application Support on macOS", { skip: process.platform !== "darwin" }, () => {
+    withoutEnv(["XDG_CONFIG_HOME", "HEY_HI_HELLO_CONFIG"], () => {
+      expect(resolveConfigPath(home)).toBe(
+        path.join(home, "Library/Application Support/hey-hi-hello/config.yaml"),
+      );
+    });
+  });
+
+  it("uses %APPDATA% on Windows", { skip: process.platform !== "win32" }, () => {
+    withoutEnv(["XDG_CONFIG_HOME", "HEY_HI_HELLO_CONFIG"], () => {
+      expect(resolveConfigPath(home)).toBe(
+        path.join(home, "AppData/Roaming/hey-hi-hello/config.yaml"),
+      );
+    });
+  });
+
+  it("falls back to ~/.config when XDG is unset", { skip: process.platform !== "linux" }, () => {
     const run = (): void => {
       expect(resolveConfigPath(home)).toBe(path.join(home, ".config/hey-hi-hello/config.yaml"));
     };

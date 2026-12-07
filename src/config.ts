@@ -207,28 +207,39 @@ export function resolveVaultPath(config: AppConfig, homeDir: string = os.homedir
   return path.isAbsolute(expanded) ? path.resolve(expanded) : path.resolve(homeDir, expanded);
 }
 
-/** Platform-correct default config location (Linux/macOS/Windows). */
-export function resolveConfigPath(homeDir: string = os.homedir()): string {
+/**
+ * Platform-correct default config location (Linux/macOS/Windows).
+ *
+ * `HEY_HI_HELLO_CONFIG` always wins. Without it, an explicit `homeDir` is the
+ * base directory, which is what callers that were given a home want; omitting
+ * it means "use this machine's conventions", so on Linux `XDG_CONFIG_HOME` and
+ * on Windows `%APPDATA%` are honored there.
+ */
+export function resolveConfigPath(homeDir?: string): string {
+  const home = homeDir ?? os.homedir();
   const override = process.env.HEY_HI_HELLO_CONFIG;
   if (override && override.trim().length > 0) {
-    return path.resolve(expandHome(override.trim(), homeDir));
+    return path.resolve(expandHome(override.trim(), home));
   }
 
   if (process.platform === "win32") {
-    const appData = process.env.APPDATA ?? path.join(homeDir, "AppData", "Roaming");
+    const appData =
+      homeDir !== undefined ? home : (process.env.APPDATA ?? path.join(home, "AppData", "Roaming"));
     return path.join(appData, "hey-hi-hello", "config.yaml");
   }
 
   if (process.platform === "darwin") {
-    return path.join(homeDir, "Library", "Application Support", "hey-hi-hello", "config.yaml");
+    return path.join(home, "Library", "Application Support", "hey-hi-hello", "config.yaml");
+  }
+
+  if (homeDir !== undefined) {
+    return path.join(home, ".config", "hey-hi-hello", "config.yaml");
   }
 
   const xdg = process.env.XDG_CONFIG_HOME;
-  return path.join(
-    xdg && xdg.trim().length > 0 ? xdg : path.join(homeDir, ".config"),
-    "hey-hi-hello",
-    "config.yaml",
-  );
+  const base =
+    xdg !== undefined && xdg.trim().length > 0 ? path.resolve(xdg) : path.join(home, ".config");
+  return path.join(base, "hey-hi-hello", "config.yaml");
 }
 
 /**
@@ -335,7 +346,7 @@ export function createTrustResolver(
 
 export function loadConfig(options: LoadConfigOptions = {}): LoadedConfig {
   const homeDir = options.homeDir ?? os.homedir();
-  const filePath = options.path ?? resolveConfigPath(homeDir);
+  const filePath = options.path ?? resolveConfigPath(options.homeDir);
 
   if (!fs.existsSync(filePath)) {
     return { config: DEFAULT_CONFIG, path: filePath, exists: false };

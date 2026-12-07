@@ -27,13 +27,17 @@ function run(
   args: string[],
   options: { cwd?: string; home?: string; env?: Record<string, string>; input?: string } = {},
 ) {
+  const homeDir = options.home ?? home;
   const result = spawnSync(process.execPath, [CLI, ...args], {
     encoding: "utf8",
     cwd: options.cwd ?? project,
     input: options.input,
     env: {
       ...process.env,
-      HOME: options.home ?? home,
+      HOME: homeDir,
+      // On Windows os.homedir() reads USERPROFILE, not HOME, so both go with
+      // the throwaway home or every CLI test would write into the real profile.
+      USERPROFILE: homeDir,
       CI: "",
       NO_COLOR: "1",
       VITEST: "",
@@ -51,6 +55,15 @@ function run(
 
 function parseJson(result: { stdout: string }) {
   return JSON.parse(result.stdout) as Record<string, unknown>;
+}
+
+/**
+ * The throwaway home, with symlinks resolved. The CLI canonicalizes discovery
+ * roots, and macOS temp directories live behind `/var` -> `/private/var`, so
+ * expectations must compare against the real path.
+ */
+function realHome(): string {
+  return fs.realpathSync(home);
 }
 
 describe("scan command", () => {
@@ -732,7 +745,7 @@ describe("status command", () => {
     writeSkill(home, ".claude/skills/alpha", "name: alpha\ndescription: alpha skill");
     const child = spawn(process.execPath, [CLI, "status"], {
       cwd: project,
-      env: { ...process.env, HOME: home, CI: "", NO_COLOR: "1", VITEST: "" },
+      env: { ...process.env, HOME: home, USERPROFILE: home, CI: "", NO_COLOR: "1", VITEST: "" },
       stdio: ["ignore", "pipe", "pipe"],
     });
     child.stdout.once("data", () => child.stdout.destroy());
@@ -759,7 +772,7 @@ describe("inventory and explain commands", () => {
       scope: "shared",
       trust: "unknown",
       location: "native",
-      path: path.join(home, ".agents/skills/frontend-ui/SKILL.md"),
+      path: path.join(realHome(), ".agents/skills/frontend-ui/SKILL.md"),
     });
 
     run(["vault", "move", "frontend-ui", "--yes", "--json"]);
@@ -897,7 +910,7 @@ describe("hook command", () => {
     expect(result.stderr).toBe("");
     expect(result.stdout).toContain("Relevant skills for this task (read before starting):");
     expect(result.stdout).toContain("- frontend-ui — ");
-    expect(result.stdout).toContain(path.join(home, ".agents/skills/frontend-ui/SKILL.md"));
+    expect(result.stdout).toContain(path.join(realHome(), ".agents/skills/frontend-ui/SKILL.md"));
     expect(result.stdout.trim().split("\n")).toHaveLength(2);
   });
 
@@ -1080,7 +1093,8 @@ describe("configured vault path", () => {
     };
     expect(output.skills.find((skill) => skill.id === "alpha")).toMatchObject({
       location: "vault",
-      path: path.join(vaultPath, "claude/alpha/SKILL.md"),
+      // Discovery canonicalizes roots, so macOS temp dirs need their real path.
+      path: path.join(fs.realpathSync(vaultPath), "claude/alpha/SKILL.md"),
     });
 
     const restored = run(["vault", "restore", "alpha", "--yes", "--json", "--config", configPath]);

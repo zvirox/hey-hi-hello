@@ -257,9 +257,11 @@ describe("vault config in discovery", () => {
     };
     const result = scanSkills({ cwd: project, homeDir: home, config, useCache: false });
 
+    // Discovery canonicalizes roots, and macOS temp dirs sit behind a symlink.
+    const realVaultPath = fs.realpathSync(vaultPath);
     expect(result.skills.find((skill) => skill.id === "alpha")).toMatchObject({
       scope: "vault",
-      skillFile: path.join(vaultPath, "alpha/SKILL.md"),
+      skillFile: path.join(realVaultPath, "alpha/SKILL.md"),
     });
   });
 
