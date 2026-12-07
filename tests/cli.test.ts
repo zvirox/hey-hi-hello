@@ -63,6 +63,15 @@ function expectOk(result: { status: number | null; stdout: string; stderr: strin
 }
 
 /**
+ * A path as a YAML scalar. Single quotes keep backslashes literal, which is
+ * what Windows paths need: in double quotes `"C:\Users\..."` YAML reads `\U` as
+ * an escape and the whole file fails to parse.
+ */
+function yamlPath(value: string): string {
+  return `'${value.replace(/'/g, "''")}'`;
+}
+
+/**
  * The throwaway home, with symlinks resolved. The CLI canonicalizes discovery
  * roots, and macOS temp directories live behind `/var` -> `/private/var`, so
  * expectations must compare against the real path.
@@ -263,7 +272,7 @@ describe("config", () => {
     writeSkill(home, ".agents/skills/plain-a", "name: plain-a\ndescription: plain");
     fs.writeFileSync(
       path.join(root, "config.yaml"),
-      `safety:\n  trusted_directories:\n    - "${path.join(home, ".agents/skills/trusted-a")}"\n`,
+      `safety:\n  trusted_directories:\n    - ${yamlPath(path.join(home, ".agents/skills/trusted-a"))}\n`,
     );
 
     const result = run(["scan", "--json", "--config", path.join(root, "config.yaml")]);
@@ -508,7 +517,7 @@ describe("config", () => {
     writeSkill(home, ".agents/skills/env-a", "name: env-a\ndescription: from env config");
     fs.writeFileSync(
       path.join(root, "env-config.yaml"),
-      `safety:\n  trusted_directories:\n    - "${path.join(home, ".agents/skills/env-a")}"\n`,
+      `safety:\n  trusted_directories:\n    - ${yamlPath(path.join(home, ".agents/skills/env-a"))}\n`,
     );
 
     const result = run(["scan", "--json"], {
@@ -1088,7 +1097,7 @@ describe("configured vault path", () => {
     writeSkill(home, ".claude/skills/alpha", "name: alpha\ndescription: alpha skill");
     const vaultPath = path.join(root, "custom-vault");
     const configPath = path.join(root, "vault-config.yaml");
-    fs.writeFileSync(configPath, `vault:\n  path: "${vaultPath}"\n`);
+    fs.writeFileSync(configPath, `vault:\n  path: ${yamlPath(vaultPath)}\n`);
 
     const moved = run(["vault", "move", "alpha", "--yes", "--json", "--config", configPath]);
     expect(moved.status).toBe(0);
