@@ -29,6 +29,16 @@ jobs:
           package-manager-cache: false
       - run: npm ci
 
+      - name: Use an npm that supports trusted publishing
+        # OIDC publishing needs npm >= 11.5.1. Node 24 happens to bundle a new
+        # enough one, but the runner image can change, so pin it here.
+        run: |
+          current=$(npm --version)
+          if [ "$(printf '%s\n11.5.1\n' "$current" | sort -V | head -1)" != "11.5.1" ]; then
+            npm install -g npm@^11.5.1
+          fi
+          echo "npm $(npm --version)"
+
       - name: Fail if the release tag and package.json disagree
         # `release` events run on the target branch, so the tag arrives in the
         # event payload rather than GITHUB_REF_NAME; a manual run has no tag.
