@@ -3,6 +3,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { resolveConfigPath } from "../src/config.js";
 import { runDoctor } from "../src/doctor.js";
+import { packageVersion, parseEntryStamp, renderEntrySkill } from "../src/init.js";
 import { vaultMove } from "../src/vault.js";
 import { cleanup, makeTempDir, withoutConfigEnv, writeSkill } from "./helpers.js";
 
@@ -66,5 +67,63 @@ describe("doctor config reporting", () => {
       expect(vault?.status).toBe("warn");
       expect(vault?.detail).toContain("will not be discovered");
     });
+  });
+});
+
+describe("doctor entry skill version", () => {
+  const template = (): string => fs.readFileSync(path.resolve("SKILL.md"), "utf8");
+  const entryFile = (): string => path.join(home, ".claude/skills/hey-hi-hello/SKILL.md");
+
+  function writeEntry(content: string): void {
+    fs.mkdirSync(path.dirname(entryFile()), { recursive: true });
+    fs.writeFileSync(entryFile(), content);
+  }
+
+  it("rendering resolves every placeholder and the stamp round-trips", () => {
+    const rendered = renderEntrySkill(template(), "hey-hi-hello");
+    expect(rendered).not.toContain("{{");
+    expect(parseEntryStamp(rendered)).toBe(packageVersion());
+    expect(parseEntryStamp("no stamp here")).toBeNull();
+    expect(parseEntryStamp("<!-- hey-hi-hello v{{HEY_HI_HELLO_VERSION}} -->")).toBeNull();
+  });
+
+  it("is ok when the installed copy carries the current stamp", () => {
+    writeEntry(renderEntrySkill(template(), "hey-hi-hello"));
+
+    const report = runDoctor({ homeDir: home });
+    const check = report.checks.find((entry) => entry.name === "entry skill version");
+
+    expect(check?.status).toBe("ok");
+    expect(check?.detail).toContain(`v${packageVersion()}`);
+  });
+
+  it("warns with the refresh fix for a stale stamp", () => {
+    writeEntry(renderEntrySkill(template(), "hey-hi-hello").replace(packageVersion(), "0.0.0"));
+
+    const report = runDoctor({ homeDir: home });
+    const check = report.checks.find((entry) => entry.name === "entry skill version");
+
+    expect(check?.status).toBe("warn");
+    expect(check?.detail).toContain("stamp 0.0.0");
+    expect(check?.detail).toContain("hey-hi-hello init --refresh");
+  });
+
+  it("warns for an unstamped copy (every pre-stamp install)", () => {
+    writeEntry("# Hey-Hi-Hello\n\nno stamp, older render\n");
+
+    const report = runDoctor({ homeDir: home });
+    const check = report.checks.find((entry) => entry.name === "entry skill version");
+
+    expect(check?.status).toBe("warn");
+    expect(check?.detail).toContain("stamp missing");
+    expect(check?.detail).toContain("hey-hi-hello init --refresh");
+  });
+
+  it("warns when no entry skill is installed", () => {
+    const report = runDoctor({ homeDir: home });
+    const check = report.checks.find((entry) => entry.name === "entry skill version");
+
+    expect(check?.status).toBe("warn");
+    expect(check?.detail).toContain("init --yes");
   });
 });

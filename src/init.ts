@@ -139,6 +139,22 @@ function defaultSourceSkillFile(): string {
 }
 
 const INVOCATION_PLACEHOLDER = "{{HEY_HI_HELLO_COMMAND}}";
+const VERSION_PLACEHOLDER = "{{HEY_HI_HELLO_VERSION}}";
+
+let cachedPackageVersion: string | undefined;
+
+/** This package's own version, from its package.json (works from src/ and dist/). */
+export function packageVersion(): string {
+  if (cachedPackageVersion !== undefined) return cachedPackageVersion;
+  try {
+    const raw = fs.readFileSync(fileURLToPath(new URL("../package.json", import.meta.url)), "utf8");
+    const parsed = JSON.parse(raw) as { version?: unknown };
+    cachedPackageVersion = typeof parsed.version === "string" ? parsed.version : "0.0.0";
+  } catch {
+    cachedPackageVersion = "0.0.0";
+  }
+  return cachedPackageVersion;
+}
 
 export function executableOnPath(name: string, pathEnv: string): boolean {
   for (const dir of pathEnv.split(path.delimiter)) {
@@ -186,8 +202,27 @@ export function resolveInvocationCommand(options: InvocationOptions = {}): strin
   return formatInvocationCommand(resolveInvocationArgv(options));
 }
 
-export function renderEntrySkill(template: string, command: string): string {
-  return template.split(INVOCATION_PLACEHOLDER).join(command);
+export function renderEntrySkill(
+  template: string,
+  command: string,
+  version: string = packageVersion(),
+): string {
+  return template
+    .split(INVOCATION_PLACEHOLDER)
+    .join(command)
+    .split(VERSION_PLACEHOLDER)
+    .join(version);
+}
+
+/**
+ * The version stamped into an installed entry skill, or `null` when the
+ * copy predates stamps (or still carries the unresolved placeholder).
+ */
+export function parseEntryStamp(content: string): string | null {
+  const match = content.match(/<!--\s*hey-hi-hello\s+v([0-9A-Za-z][0-9A-Za-z.+_-]*)\s*-->/);
+  const stamp = match?.[1];
+  if (stamp === undefined || stamp.includes("{{")) return null;
+  return stamp;
 }
 
 /**

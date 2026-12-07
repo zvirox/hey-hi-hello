@@ -3,6 +3,7 @@ name: hey-hi-hello
 description: Use at the start of any coding, design, writing or analysis task to find which of the user's installed skills apply. Run before doing the task.
 ---
 
+<!-- hey-hi-hello v{{HEY_HI_HELLO_VERSION}} -->
 # Hey-Hi-Hello
 
 1. Run:

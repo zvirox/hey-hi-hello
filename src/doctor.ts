@@ -6,7 +6,7 @@ import { type AppConfig, ConfigError, loadConfig, resolveVaultPath } from "./con
 import { claudeSettingsPath, codexHooksPath, listOurHookCommands } from "./hook-settings.js";
 import { HOOK_MARKER } from "./hook.js";
 import { INDEX_FILE_NAME, loadIndex, resolveStateDir } from "./index.js";
-import { agentSkillRoots, executableOnPath } from "./init.js";
+import { agentSkillRoots, executableOnPath, packageVersion, parseEntryStamp } from "./init.js";
 import { OPENCODE_PLUGIN_ID, opencodePluginDir } from "./opencode-hook.js";
 import type { AgentType } from "./types.js";
 import { hashPath, loadManifest, pathExists, resolveManifestPath } from "./vault.js";
@@ -128,6 +128,48 @@ function checkEntrySkills(homeDir: string, pathEnv: string): DoctorCheck {
     name: "entry skill",
     status: installed.length === 0 ? "warn" : "fail",
     detail: `${problems.join("; ")} (run \`hey-hi-hello init --yes\`)`,
+  };
+}
+
+function checkEntryVersion(homeDir: string): DoctorCheck {
+  const name = "entry skill version";
+  const current = packageVersion();
+  const stale: string[] = [];
+  let installedCount = 0;
+  for (const root of agentSkillRoots(homeDir)) {
+    const file = path.join(root.skillsDir, "hey-hi-hello", "SKILL.md");
+    if (!fs.existsSync(file)) continue;
+    installedCount++;
+    let stamp: string | null = null;
+    try {
+      stamp = parseEntryStamp(fs.readFileSync(file, "utf8"));
+    } catch {
+      stamp = null;
+    }
+    if (stamp !== current) {
+      stale.push(`${root.agent} stamp ${stamp ?? "missing"} (expected v${current})`);
+    }
+  }
+
+  if (installedCount === 0) {
+    return {
+      name,
+      status: "warn",
+      detail: "no entry skill installed (run `hey-hi-hello init --yes`)",
+    };
+  }
+  if (stale.length === 0) {
+    return {
+      name,
+      status: "ok",
+      detail: `all ${installedCount} installed ${installedCount === 1 ? "copy" : "copies"} at v${current}`,
+    };
+  }
+  const [first, ...rest] = stale;
+  return {
+    name,
+    status: "warn",
+    detail: `${first}${rest.length > 0 ? ` (+${rest.length} more)` : ""} — run \`hey-hi-hello init --refresh\``,
   };
 }
 
@@ -342,6 +384,7 @@ export function runDoctor(options: DoctorOptions = {}): DoctorReport {
   const checks = [
     checkConfig(homeDir, options.configPath),
     checkEntrySkills(homeDir, pathEnv),
+    checkEntryVersion(homeDir),
     checkHook(homeDir, cwd, pathEnv),
     checkCodexHook(homeDir, cwd, pathEnv),
     checkOpenCodeHook(homeDir),
