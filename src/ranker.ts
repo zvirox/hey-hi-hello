@@ -5,7 +5,10 @@ import type { RankBand, RankedSkill, SkillRecord } from "./types.js";
 
 const STOP_WORDS = new Set([
   "a",
+  "add",
+  "after",
   "all",
+  "allow",
   "also",
   "an",
   "and",
@@ -14,13 +17,19 @@ const STOP_WORDS = new Set([
   "as",
   "at",
   "be",
+  "before",
+  "build",
   "by",
   "can",
   "could",
+  "create",
   "did",
   "do",
   "does",
   "done",
+  "during",
+  "ensure",
+  "fix",
   "for",
   "from",
   "get",
@@ -28,9 +37,12 @@ const STOP_WORDS = new Set([
   "has",
   "have",
   "help",
+  "how",
   "i",
   "if",
+  "implement",
   "in",
+  "into",
   "is",
   "it",
   "just",
@@ -46,7 +58,9 @@ const STOP_WORDS = new Set([
   "of",
   "on",
   "or",
+  "over",
   "please",
+  "provide",
   "set",
   "shall",
   "should",
@@ -63,6 +77,7 @@ const STOP_WORDS = new Set([
   "this",
   "to",
   "too",
+  "under",
   "up",
   "us",
   "use",
@@ -72,9 +87,20 @@ const STOP_WORDS = new Set([
   "want",
   "was",
   "we",
+  "what",
+  "when",
+  "where",
+  "which",
+  "while",
+  "who",
+  "whom",
+  "whose",
+  "why",
   "will",
   "with",
+  "without",
   "would",
+  "write",
   "you",
   "your",
 ]);
@@ -104,6 +130,18 @@ const FIELD_QUALITY = {
 const CONTEXT_FILES = ["package.json", "Cargo.toml", "pyproject.toml", "go.mod"];
 const MAX_CONTEXT_BYTES = 64 * 1024;
 
+// A phrase is stronger evidence than the same words scattered in a description:
+// "crash looping" against "crash loops", or "threat model" against "threat
+// modeling". The bonus is additive and capped so one phrase cannot carry a
+// skill on its own.
+const PHRASE_BONUS = 8;
+const MAX_PHRASE_BONUS = 16;
+
+// A term in the skill's name is the strongest evidence there is; the max-field
+// aggregation otherwise flattens name, tags, and description into one number.
+const NAME_BONUS = 5;
+const MAX_NAME_BONUS = 10;
+
 // Document-frequency smoothing uses a fixed reference corpus so adding
 // unrelated skills to the inventory does not silently change existing scores.
 const REFERENCE_CORPUS_SIZE = 200;
@@ -113,6 +151,8 @@ type FieldName = "name" | "tags" | "category" | "description";
 interface SkillDoc {
   skill: SkillRecord;
   fields: Record<FieldName, Map<string, number>>;
+  /** Stems in their original order, for phrase matching. */
+  sequences: Record<FieldName, string[]>;
   allTerms: Set<string>;
 }
 
@@ -169,6 +209,32 @@ const SYNONYMS: Record<string, string> = {
   ts: "typescript",
   py: "python",
   golang: "go",
+  // Derivational families the suffix stemmer cannot reduce to one root.
+  analyze: "analysis",
+  analyzed: "analysis",
+  analyzes: "analysis",
+  analyzing: "analysis",
+  analyses: "analysis",
+  doc: "documentation",
+  docs: "documentation",
+  document: "documentation",
+  documents: "documentation",
+  documented: "documentation",
+  documenting: "documentation",
+  config: "configuration",
+  configs: "configuration",
+  configure: "configuration",
+  configured: "configuration",
+  configures: "configuration",
+  configuring: "configuration",
+  migrate: "migration",
+  migrated: "migration",
+  migrates: "migration",
+  migrating: "migration",
+  plot: "chart",
+  plots: "chart",
+  plotted: "chart",
+  plotting: "chart",
 };
 
 /**
@@ -186,21 +252,29 @@ export interface AnalyzedToken {
 }
 
 export function tokenizeWords(text: string): AnalyzedToken[] {
+  const byStem = new Map<string, AnalyzedToken>();
+  for (const token of tokenizeSequence(text)) {
+    if (!byStem.has(token.stem)) byStem.set(token.stem, token);
+  }
+  return Array.from(byStem.values());
+}
+
+/** Ordered tokens, duplicates and stop words handled, used for phrase matching. */
+function tokenizeSequence(text: string): AnalyzedToken[] {
   const rawTokens = text
     .toLowerCase()
     .normalize("NFKC")
     .split(/[^\p{L}\p{N}+#]+/u)
     .filter(Boolean);
 
-  const byStem = new Map<string, AnalyzedToken>();
+  const tokens: AnalyzedToken[] = [];
   for (const raw of rawTokens) {
     const cleaned = raw.replace(/^[+#]+|[+#]+$/g, "");
     if (cleaned.length === 0 || STOP_WORDS.has(cleaned)) continue;
     const canonical = SYNONYMS[cleaned] ?? cleaned;
-    const token: AnalyzedToken = { word: cleaned, stem: stem(canonical) };
-    if (!byStem.has(token.stem)) byStem.set(token.stem, token);
+    tokens.push({ word: cleaned, stem: stem(canonical) });
   }
-  return Array.from(byStem.values());
+  return tokens;
 }
 
 export function tokenize(text: string): string[] {
@@ -213,6 +287,13 @@ function countTokens(tokens: string[]): Map<string, number> {
     counts.set(token, (counts.get(token) ?? 0) + 1);
   }
   return counts;
+}
+
+function hasAdjacentPair(sequence: string[], first: string, second: string): boolean {
+  for (let index = 0; index < sequence.length - 1; index++) {
+    if (sequence[index] === first && sequence[index + 1] === second) return true;
+  }
+  return false;
 }
 
 function readContextTokens(cwd: string): Set<string> {
@@ -304,19 +385,45 @@ export function rankSkills(
   });
 
   const queryTerms = tokenizeWords(query);
+  const querySequence = tokenizeSequence(query);
+  const queryBigrams: Array<{ words: string; first: string; second: string }> = [];
+  const seenBigrams = new Set<string>();
+  for (let index = 0; index < querySequence.length - 1; index++) {
+    const first = querySequence[index];
+    const second = querySequence[index + 1];
+    if (first === undefined || second === undefined || first.stem === second.stem) continue;
+    const key = `${first.stem} ${second.stem}`;
+    if (seenBigrams.has(key)) continue;
+    seenBigrams.add(key);
+    queryBigrams.push({
+      words: `${first.word} ${second.word}`,
+      first: first.stem,
+      second: second.stem,
+    });
+  }
 
   const docs: SkillDoc[] = eligible.map((skill) => {
+    const nameText = skill.name;
+    const tagsText = skill.tags.join(" ");
+    const categoryText = skill.category ?? "";
+    const descriptionText = skill.description;
     const fields: Record<FieldName, Map<string, number>> = {
-      name: countTokens(tokenize(skill.name)),
-      tags: countTokens(tokenize(skill.tags.join(" "))),
-      category: countTokens(tokenize(skill.category ?? "")),
-      description: countTokens(tokenize(skill.description)),
+      name: countTokens(tokenize(nameText)),
+      tags: countTokens(tokenize(tagsText)),
+      category: countTokens(tokenize(categoryText)),
+      description: countTokens(tokenize(descriptionText)),
+    };
+    const sequences: Record<FieldName, string[]> = {
+      name: tokenizeSequence(nameText).map((token) => token.stem),
+      tags: tokenizeSequence(tagsText).map((token) => token.stem),
+      category: tokenizeSequence(categoryText).map((token) => token.stem),
+      description: tokenizeSequence(descriptionText).map((token) => token.stem),
     };
     const allTerms = new Set<string>();
     for (const field of Object.values(fields)) {
       for (const term of field.keys()) allTerms.add(term);
     }
-    return { skill, fields, allTerms };
+    return { skill, fields, sequences, allTerms };
   });
 
   const contextTokens = readContextTokens(options.cwd ?? process.cwd());
@@ -350,6 +457,7 @@ export function rankSkills(
     const matchedFields = new Set<FieldName>();
     let coverageSum = 0;
     let contextHits = 0;
+    let nameHits = 0;
 
     for (const term of queryTerms) {
       const idfQuality = idfQualityByStem.get(term.stem) ?? 0;
@@ -367,7 +475,10 @@ export function rankSkills(
         idfQuality,
       );
 
-      if (nameScore > 0) matchedFields.add("name");
+      if (nameScore > 0) {
+        matchedFields.add("name");
+        nameHits++;
+      }
       if (tagScore > 0) matchedFields.add("tags");
       if (categoryScore > 0) matchedFields.add("category");
       if (descriptionScore > 0) matchedFields.add("description");
@@ -387,12 +498,27 @@ export function rankSkills(
     const coverage = coverageSum / denominator;
     const contextCoverage = contextHits / denominator;
 
+    const matchedPhrases = queryBigrams
+      .filter((bigram) =>
+        (Object.keys(doc.sequences) as FieldName[]).some((field) =>
+          hasAdjacentPair(doc.sequences[field], bigram.first, bigram.second),
+        ),
+      )
+      .map((bigram) => bigram.words);
+    const phraseBonus = Math.min(MAX_PHRASE_BONUS, matchedPhrases.length * PHRASE_BONUS);
+    const nameBonus = Math.min(MAX_NAME_BONUS, nameHits * NAME_BONUS);
+
     // Multiple independent fields reinforce each other; a single weak field
     // does not. The bonus is deliberately small and capped.
     const synergy = matchedFields.size >= 2 ? Math.min(5, (matchedFields.size - 1) * 2) : 0;
     const score = Math.max(
       0,
-      Math.min(100, Math.round(100 * Math.sqrt(coverage) + synergy + 5 * contextCoverage)),
+      Math.min(
+        100,
+        Math.round(
+          100 * Math.sqrt(coverage) + synergy + 5 * contextCoverage + phraseBonus + nameBonus,
+        ),
+      ),
     );
 
     const matched = Array.from(matchedTerms);
@@ -406,7 +532,9 @@ export function rankSkills(
       reason:
         matched.length === 0
           ? "No query terms matched"
-          : `Matched ${matched.join(", ")} in ${fields.join(", ")}`,
+          : `Matched ${matched.join(", ")} in ${fields.join(", ")}${
+              matchedPhrases.length > 0 ? `; phrase: ${matchedPhrases.join(", ")}` : ""
+            }`,
     };
   });
 

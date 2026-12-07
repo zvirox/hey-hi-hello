@@ -161,8 +161,9 @@ The full dependency table and its rationale live in [DISTRIBUTION.md §4](DISTRI
 
 ### 4.4 `ranker.ts` (Calibrated Coverage Scorer)
 * Runs entirely in-process with zero external API calls.
-* Tokenizes with Unicode awareness and light stemming over `name`, `description`, `tags`, and `category`, with a small project-context bonus from `package.json`, `Cargo.toml`, `pyproject.toml`, and `go.mod` when `--cwd` points at a workspace.
+* Tokenizes with Unicode awareness, stop words, light stemming, and canonical synonyms over `name`, `description`, `tags`, and `category`, with a small project-context bonus from `package.json`, `Cargo.toml`, `pyproject.toml`, and `go.mod` when `--cwd` points at a workspace.
 * Produces an absolute 0–100 score from the PRD signals (`name`, `tags`, `category`, `description`, project context) using per-term field quality and `sqrt` coverage expansion. Document-frequency smoothing uses a fixed 200-skill reference corpus so inventory growth does not move existing scores.
+* Adds two capped relevance bonuses on top of coverage: an adjacent two-word phrase (`crash looping` against `crash loops`) and a query term in the skill's own name. `explain` shows the matched phrase and fields behind the score.
 * Enforces selection guardrails:
   * Decision bands (`85–100` strong, `70–84` relevant, `55–69` supporting, `< 55` exclude).
   * Default minimum score `55`, configurable via `--min-score`.

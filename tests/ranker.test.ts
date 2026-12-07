@@ -53,6 +53,20 @@ describe("tokenize", () => {
     expect(tokenize("k8s")).toEqual(tokenize("kubernetes"));
   });
 
+  it("drops generic task verbs that match almost every skill", () => {
+    expect(tokenize("write a README")).toEqual(["readme"]);
+    expect(tokenize("build a docker image")).toEqual(["docker", "image"]);
+    expect(tokenize("fix the login test")).toEqual(["login", "test"]);
+  });
+
+  it("reduces derivational families to one stem", () => {
+    expect(tokenize("analyze")).toEqual(tokenize("analysis"));
+    expect(tokenize("document")).toEqual(tokenize("documentation"));
+    expect(tokenize("config")).toEqual(tokenize("configuration"));
+    expect(tokenize("migrate")).toEqual(tokenize("migration"));
+    expect(tokenize("plot")).toEqual(tokenize("chart"));
+  });
+
   it("drops stop words from the original word, including set and get", () => {
     expect(tokenize("set the value and get make use of it")).toEqual(["value"]);
   });
@@ -97,9 +111,11 @@ describe("rankSkills", () => {
     const result = rankSkills(
       "implement an accessible settings dashboard",
       [
+        // The name is deliberately unrelated: a skill named after a query word
+        // is a name match, which is strong evidence, not a weak description hit.
         skill({
-          id: "update-cursor-settings",
-          name: "update-cursor-settings",
+          id: "cursor-config",
+          name: "cursor-config",
           description: "update settings for cursor",
         }),
         skill({
@@ -122,6 +138,42 @@ describe("rankSkills", () => {
     );
 
     expect(result.selected[0]?.skill.id).toBe("a11y");
+  });
+
+  it("ranks an adjacent phrase above the same words apart", () => {
+    const result = rankSkills(
+      "pod crash looping",
+      [
+        skill({
+          id: "adjacent",
+          name: "ops-a",
+          description: "debug crash loops and restart counts",
+        }),
+        skill({
+          id: "scattered",
+          name: "reports-b",
+          description: "a crash can come from loops in user code",
+        }),
+      ],
+      { minScore: 0 },
+    );
+
+    expect(result.selected[0]?.skill.id).toBe("adjacent");
+    expect(result.selected[0]?.reason).toContain("phrase: crash looping");
+  });
+
+  it("ranks a name match above a description-only match", () => {
+    const result = rankSkills(
+      "refactor this module",
+      [
+        skill({ id: "named", name: "refactoring", description: "restructure code safely" }),
+        skill({ id: "described", name: "cleanup", description: "refactor and restructure code" }),
+      ],
+      { minScore: 0 },
+    );
+
+    expect(result.selected[0]?.skill.id).toBe("named");
+    expect(result.selected[0]?.score).toBeGreaterThan(result.selected[1]?.score ?? 0);
   });
 
   it("explains a selected skill", () => {
