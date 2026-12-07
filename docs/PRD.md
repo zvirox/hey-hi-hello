@@ -512,7 +512,7 @@ A single "< 50ms" number conflates two different measurements and cannot be met 
 - **In-process ranking latency is the primary quality metric** — it isolates scanner and scorer performance from runtime startup.
 - **CLI wall-clock latency is the primary product-feel metric** — it is what the agent actually waits for.
 - Both are measured on the reference machine defined by the benchmark harness, cold cache and warm cache, and reported separately. Neither may be quoted without naming which metric it is.
-- **Phase 0 measured status:** in-process ranking is ~5–7ms over 162 skills, which meets the `< 50ms` target. A full cold `rank` is ~180–210ms on the reference Linux machine because every invocation walks all 157+ files; the `< 150ms` target is **not met** until the Phase 1 `index.json` cache lands. The CLI's `totalWallClockMs` is measured from Node process start (including module loading) but excludes shell spawn overhead, so external harnesses will report a slightly larger number.
+- **Phase 0 measured status:** in-process ranking is ~5–7ms over 162 skills, which meets the `< 50ms` target. A full cold `rank` was ~180–210ms on the reference Linux machine because every invocation walks all 157+ files. Phase 1's `index.json` cache landed and brought warm runs to ~125–133ms on the current 170-skill inventory, but the first uncached run is still ~216ms, so the `< 150ms` target is **not met** cold. The CLI's `totalWallClockMs` is measured from Node process start (including module loading) but excludes shell spawn overhead, so external harnesses will report a slightly larger number.
 - No background daemon is required in Phase 0 or Phase 1; the `< 50ms` wall-clock tier is reserved for Phase 3+.
 
 ---
@@ -523,7 +523,7 @@ A single "< 50ms" number conflates two different measurements and cannot be met 
 - Single TypeScript CLI (`hey-hi-hello rank "<prompt>"`) with in-memory `SKILL.md` frontmatter scanner and calibrated lexical scorer.
 - Read-only `scan`, JSON error contract, cross-root symlink validation, hard-link rejection, size caps, and the scriptable `init` installer.
 - Entry-point `SKILL.md` for `/hey-hi-hello`.
-- **Exit Criteria:** in-process ranking `< 50ms` over 157+ skills (**met**, ~5–7ms); `< 150ms` CLI cold start (**not met**, ~180–210ms until the Phase 1 index cache); testing on 10 real tasks (**pending**).
+- **Exit Criteria:** in-process ranking `< 50ms` over 157+ skills (**met**, ~5–7ms); `< 150ms` CLI cold start (**not met**, ~216ms cold vs ~125–133ms warm with the Phase 1 cache); testing on 10 real tasks (**pending**).
 
 ### Phase 1 — Vault, Config & Reliable Manual Mode
 - Add the `index.json` cache to remove the per-invocation 157-file walk and meet the `< 150ms` cold-start target.

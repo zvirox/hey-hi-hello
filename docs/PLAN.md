@@ -53,7 +53,7 @@ Every phase must preserve these reconciled rules from the core specifications:
 ### Exit Criteria
 - [x] Scans and ranks the user's 162 installed skills with **zero file mutations**.
 - [x] **In-process ranking latency:** `< 50 ms` (measured ~5–7 ms).
-- [ ] **CLI wall-clock latency (cold start):** `< 150 ms` (measured ~180–210 ms; blocked on the Phase 1 `index.json` cache).
+- [ ] **CLI wall-clock latency (cold start):** `< 150 ms` (measured ~216 ms cold vs ~125–133 ms warm on the current inventory; the cache removes the file walk, not the process start).
 - [ ] Manual `/hey-hi-hello` tested on **10 real tasks** in Claude Code or OpenCode with verifiable improvement in skill selection.
 
 ---
@@ -73,12 +73,12 @@ Every phase must preserve these reconciled rules from the core specifications:
   - [x] Atomic manifest writes (`manifest.json.<pid>.tmp` -> rename) using `{ version: 1, entries: [...] }` with resolved absolute paths.
   - [x] Hash verification on restore, symlink-aware moves, and a copy-verify-delete fallback across filesystems.
 - [x] **Full Operational CLI:** Add `config`; `scan`, `status`, `inventory`, `explain`, and `doctor` already exist.
-- [ ] **Setup Wizard (`src/init.ts`) — partially complete:**
-  - [x] Non-TTY / CI fail-closed guard (`!process.stdin.isTTY || process.env.CI` exits non-zero with the flag hint and zero mutations).
+- [x] **Setup Wizard (`src/init.ts`):**
+  - [x] Non-TTY / CI fail-closed guard (`!process.stdin.isTTY || process.env.CI` exits non-zero with the flag hint and zero mutations; `--json` counts as non-interactive too).
   - [x] Accessible scriptable flags: `--yes` / `-y`, `--agents <list>`, `--vault`, `--hook <agent>` / `--remove`, `--no-hooks`.
   - [x] Claude Code hook wiring: `hey-hi-hello hook` plus `init --hook claude [--remove]`, which merges into `~/.claude/settings.json` after backing it up.
-  - [x] Replace the single confirmation question with the accessible `@clack/prompts` flow. Verified in a real TTY (tmux): detected agents pre-selected, vault and hook questions, plan summary, cancel installs nothing, `--json`/CI fail closed.
-- [x] **Index Cache:** `~/.hey-hi-hello/index.json` with `mtime`/content-hash invalidation. Repeat runs measured ~124 ms on 163 skills; the first uncached run is still ~210 ms, above the `< 150 ms` cold-start target.
+  - [x] Accessible `@clack/prompts` flow replaces the single confirmation. Verified in a real TTY (tmux): detected agents pre-selected, vault and hook questions, plan summary, cancel installs nothing, `--json`/CI fail closed.
+- [x] **Index Cache:** `~/.hey-hi-hello/index.json` with `mtime`/content-hash invalidation. Repeat runs measured ~125–133 ms on the current 170-skill inventory; the first uncached run is still ~216 ms, above the `< 150 ms` cold-start target.
 
 ### Exit Criteria
 - `vault move --all` followed by `vault restore --all` is 100% lossless: unit/integration tests, plus a real 442-skill inventory where all 5,395 entries and 4,339 file hashes matched after restore.

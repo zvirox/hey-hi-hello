@@ -117,7 +117,7 @@ Every dependency is chosen to keep `npx` downloads fast and guarantee zero C++ c
 ### Performance Expectations
 
 * **In-process ranking latency:** `< 50 ms` for 157+ skills (measured ~5–7 ms over 162 skills).
-* **CLI wall-clock latency (cold start):** target `< 150 ms` via Node.js global install; Phase 0 measures ~180–210 ms until the Phase 1 index cache.
+* **CLI wall-clock latency (cold start):** target `< 150 ms` via Node.js global install; ~216 ms cold vs ~125–133 ms warm with the Phase 1 `index.json` cache, so the target is met warm only.
 
 ## 5. Repository Structure (`zvirox/hey-hi-hello`)
 
