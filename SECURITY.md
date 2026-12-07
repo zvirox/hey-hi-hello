@@ -1,0 +1,85 @@
+# Security Policy
+
+## Supported versions
+
+`hey-hi-hello` is pre-release (`0.1.0`) and not yet published to npm, so every
+`0.1.x` snapshot is best-effort. Once `1.0.0` ships, the latest patch release of
+the current minor version receives fixes.
+
+## Reporting a vulnerability
+
+Please do **not** open a public issue for a security problem.
+
+- **Private report:** use GitHub private vulnerability reporting on
+  <https://github.com/zvirox/hey-hi-hello/security/advisories/new>.
+- **Email:** [info@zvirox.in](mailto:info@zvirox.in) — fine for anything you
+  would rather not paste into a form.
+
+Include what you ran, the platform, the contents of any config file involved
+(with `vault.path` rewritten if it points somewhere private), and the expected
+behavior. Reports are acknowledged within 72 hours and get a fix or a public
+disclosure decision within 30 days. We credit reporters in the fix commit unless
+you ask otherwise.
+
+## Threat model in one paragraph
+
+`hey-hi-hello` reads local `SKILL.md` files, scores them against your prompt, and
+can move those files between directories you already own. The risks that matter
+are therefore local: a discovered path escaping the roots the user configured, a
+config value (symlink follower, path escape, prototype chain) steering where
+files are read or written, a hook that runs a hostile skill, and a prompt leaking
+to somewhere off-machine. There is no server, no account, and no telemetry.
+
+## Guarantees the code is expected to hold
+
+- **Read-only discovery.** `scan` and `rank` write only to
+  `~/.hey-hi-hello/index.json`. They never write to a skill directory, a project
+  directory, or an agent's config directory, and they never delete anything.
+- **Path containment.** Discovery resolves symlinks and canonicalizes roots;
+  skills are only accepted inside configured roots, hard links are rejected, and
+  skills over the size cap or with recursive YAML aliases are skipped rather
+  than expanded.
+- **Hooks fail silent.** `hey-hi-hello hook` exits `0` with no output on any
+  error, so a bug cannot break or influence a coding session beyond printing
+  nothing.
+- **No network calls.** Ranking is local BM25 over frontmatter. Prompt text is
+  never written to disk and never leaves the machine.
+  `privacy.external_embedding_api` and `privacy.store_prompt_content` exist for
+  forward compatibility and are **not implemented**: `doctor` reports them as
+  requests, and both are refused rather than silently ignored.
+- **Opt-in, reversible mutations.** Only `vault move` / `vault restore` modify
+  the filesystem, they are dry-run without `--yes`, they record an atomic
+  manifest, restore verifies content hashes, and they refuse when the
+  destination or original path would be clobbered. `settings.json` is backed up
+  before the Claude Code hook is merged into it.
+- **Config is treated as untrusted input.** It is parsed with `zod`, capped at
+  64 KB, and reserved JavaScript object keys are rejected before parsing so a
+  config file cannot reach the prototype chain.
+
+## Trust model
+
+Trust comes from where a skill lives, not what it claims. `trusted_directories`
+marks a directory and everything under it; `disabled_directories` wins over it;
+everything else is `unknown`. Trust gates privilege — script approval, admitting
+custom directories under `strict_trust` — never visibility: unknown skills are
+labeled and still ranked. `safety.execute_skill_scripts_automatically` defaults
+to `false`, and there is no path that executes a skill's code today.
+
+## Known limitations, stated plainly
+
+- Windows and macOS code paths are implemented but not yet tested on those
+  platforms.
+- The package is not on npm yet, so there is no `npx` path; installs are from a
+  git checkout or a local tarball.
+- The Phase 2 adapters that would report per-agent activation status are not
+  built; support is reported as manual fallback rather than assumed.
+- The Claude Code hook merges into `~/.claude/settings.json`. A backup is written
+  next to it first, and other settings are preserved, but the file is still
+  edited by us, so point that same trust at whatever else edits that file.
+
+## Hardening notes for contributors
+
+Keep `docs/ARCHITECTURE.md` section on safety and `docs/CONFIGURATION.md` in sync
+with any change that touches paths, trust, or the hook. New prompts must keep the
+fail-closed non-TTY guard, and new outputs must not print prompt content unless
+the user asked for it.

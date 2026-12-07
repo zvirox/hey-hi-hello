@@ -168,6 +168,8 @@ Windows and macOS are implemented but not yet tested.
 - [Architecture](docs/ARCHITECTURE.md) — how discovery, trust, and scoring work
 - [Distribution](docs/DISTRIBUTION.md) · [Plan](docs/PLAN.md) · [PRD](docs/PRD.md) —
   install paths, the roadmap, and the product spec
+- [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) ·
+  [Security](SECURITY.md) — what changed, how to work on it, how to report a bug
 
 ## Development
 
@@ -178,7 +180,9 @@ npm run check      # typecheck, lint, and the test suite
 ```
 
 Test fixtures build a throwaway `HOME`, so the suite never touches your real
-skill directories.
+skill directories. [CONTRIBUTING.md](CONTRIBUTING.md) covers the invariants —
+read-only scanning, no deleted skills, hooks that fail silent, measured numbers
+only — and the conventions for tests and commits.
 
 ## Maintainer
 

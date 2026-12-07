@@ -1,0 +1,98 @@
+# Changelog
+
+All notable changes to this project are documented here, newest first. The format
+follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project
+adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.1.0] — Unreleased
+
+Not yet published to npm. Everything below is on `main` and is verified by
+`npm run check` (215 tests).
+
+### Added
+
+- **Config file** with Zod validation, platform-correct paths
+  (`$XDG_CONFIG_HOME` on Linux, `~/Library/Application Support` on macOS,
+  `%APPDATA%` on Windows), `~` expansion, and tri-state directory-provenance
+  trust (`trusted` / `unknown` / `disabled`) via `trusted_directories`,
+  `disabled_directories`, `default_trust`, and `strict_trust`. Unknown config is a
+  `CONFIG` error with exit `2`, structured in `--json` mode.
+- **`config` command** reporting the resolved configuration, the source file it
+  came from, whether that file exists, and the expanded vault path.
+- **Rank budgets**: `minimum_score`, `primary_limit`, `supporting_limit`,
+  `max_activated` (8), and `max_context_tokens` (12,000), with `--top` overriding
+  the count caps for one run and never the token cap. Skills that clear the
+  score floor but not a budget are reported as `deferred` with
+  `primary_limit` / `supporting_limit` / `max_activated` / `token_budget`.
+- **Declared dependencies**: `dependencies: { <skill id>: [<required ids>] }`.
+  Selected skills pull their full closure into the selection even when those
+  skills did not match the prompt, closures count against both budgets, and an
+  unresolvable closure (missing, disabled, blocked by strict trust, or cyclic)
+  defers the requiring skill with `dependency_unavailable` and reports the chain.
+- **Vault**: `vault move <skill> | --all [--keep ids]` and
+  `vault restore <skill> | --all`, dry run by default with `--yes` to apply,
+  atomic `manifest.json` writes, symlink-aware moves with a copy-verify-delete
+  fallback across filesystems, hash-verified restore, and refusal when a
+  destination or an original path already exists.
+- **Reporting commands**: `status` (per-agent native vs vaulted skills and the
+  estimated per-turn token saving, labelled as an estimate), `inventory`
+  (every discovered skill with scope, trust, agent, and native/vault location),
+  `explain <skill> <prompt>` (why one skill was or was not selected), and
+  `doctor` (config, entry skill, hook execution, vault manifest, privacy
+  switches, index cache).
+- **Config-driven visibility** for human output: `minimal` hides scores, reasons,
+  activation status, and trust; `verbose` shows all; `transparent` honors the
+  individual switches. `--json` is never trimmed.
+- **`--config <file>`** on `scan`, `rank`, `explain`, `inventory`, `status`,
+  `doctor`, `vault`, and `config`; `HEY_HI_HELLO_CONFIG` overrides the platform
+  path, and explicit flags beat config, which beats defaults.
+- **Local discovery cache** at `~/.hey-hi-hello/index.json` with
+  `mtime`/content-hash invalidation.
+- **Claude Code automatic routing**: `hey-hi-hello hook` plus
+  `init --hook claude [--remove]`, which backs up `~/.claude/settings.json` and
+  merges our entry into the existing `hooks.UserPromptSubmit` array.
+- **Setup wizard** (`src/wizard.ts`) using `@clack/prompts`: agent multi-select
+  with detected agents pre-selected, vault creation, Claude hook wiring, a plan
+  summary, and a final confirmation. Cancelling changes nothing.
+- **Evaluation harness** (`npm run eval`): 50 synthetic prompts, top-1 and top-3
+  hit rates, per-prompt misses.
+
+### Changed
+
+- Ranking quality on the 50-prompt eval: **90% top-3 (45/50)**, above the 85%
+  target, via phrase-alias collapsing, information-weighted field coverage, and
+  synonym expansion.
+- The installed entry skill now fires on almost every task instead of only when
+  the user names the tool, and it carries a command that actually runs on the
+  installing machine.
+- Latency: warm runs are ~125–133 ms on the current 170-skill inventory (the
+  first uncached run is ~216 ms); in-process ranking is ~5–7 ms.
+
+### Fixed
+
+- A vaulted symlink whose shared target is vaulted too is now counted once by
+  `status` and `doctor`.
+- Matched terms are reported as the words the user typed, not their stems.
+- Reserved JavaScript object keys (`__proto__`, `constructor`, `prototype`) are
+  rejected during config parsing instead of being silently dropped.
+- Piping output into a short-lived consumer (`hey-hi-hello status | head`) no
+  longer crashes with `EPIPE`.
+- `init --json` without flags fails closed instead of waiting on a prompt.
+
+### Security
+
+- Discovery is read-only and confined to configured roots: symlinks are resolved,
+  hard links are rejected, size and YAML-alias caps are enforced.
+- Prompt text is never written to disk and never leaves the machine.
+- Hooks fail silent: `hey-hi-hello hook` prints nothing and exits `0` on error.
+- Skill content is never executed; `execute_skill_scripts_automatically` defaults
+  to `false`.
+
+### Unreleased predecessors
+
+Phase 0 and the earlier Phase 1 slices are in the git history (`074087e`
+onwards): the initial CLI with hardened discovery, ranking, and `init`; the
+README and docs rewrite; the 50-prompt eval baseline; and the index cache that
+took warm runs from ~210 ms to ~124 ms.
+
+[0.1.0]: https://github.com/zvirox/hey-hi-hello/releases
