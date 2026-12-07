@@ -8,7 +8,7 @@ import { HOOK_MARKER } from "./hook.js";
 import { INDEX_FILE_NAME, loadIndex, resolveStateDir } from "./index.js";
 import { agentSkillRoots, executableOnPath } from "./init.js";
 import type { AgentType } from "./types.js";
-import { hashPath, loadManifest, resolveManifestPath } from "./vault.js";
+import { hashPath, loadManifest, pathExists, resolveManifestPath } from "./vault.js";
 
 export type DoctorStatus = "ok" | "warn" | "fail";
 
@@ -182,12 +182,12 @@ function checkVault(homeDir: string): DoctorCheck {
     const reappeared: string[] = [];
 
     for (const entry of manifest.entries) {
-      if (!fs.existsSync(entry.vaultPath)) {
+      if (!pathExists(entry.vaultPath)) {
         missing.push(entry.skillId);
         continue;
       }
       if (hashPath(entry.vaultPath) !== entry.contentHash) changed.push(entry.skillId);
-      if (fs.existsSync(entry.originalPath)) reappeared.push(entry.skillId);
+      if (pathExists(entry.originalPath)) reappeared.push(entry.skillId);
     }
 
     if (missing.length > 0 || changed.length > 0 || reappeared.length > 0) {

@@ -218,12 +218,55 @@ export function saveManifest(manifestPath: string, manifest: VaultManifest): voi
   fs.renameSync(temporary, manifestPath);
 }
 
-function pathExists(candidate: string): boolean {
+/**
+ * Whether a path exists, without following symlinks. A vaulted link can
+ * dangle while its shared target is vaulted too; the link itself is still
+ * there, and that is what the manifest records.
+ */
+export function pathExists(candidate: string): boolean {
   try {
     fs.lstatSync(candidate);
     return true;
   } catch {
     return false;
+  }
+}
+
+/**
+ * Directory whose `SKILL.md` describes a vaulted skill.
+ *
+ * A symlinked skill is stored as a link with its original target text, so it
+ * can dangle once the shared target is vaulted as well. Resolve the target
+ * against the original folder, then map it to that skill's vault path when the
+ * manifest owns it. Targets outside the vault (a project folder, an unmoved
+ * skill) are read where they are.
+ */
+export function resolveVaultSkillDir(entry: VaultManifestEntry, manifest: VaultManifest): string {
+  if (entry.kind === "directory") return entry.vaultPath;
+
+  const byOriginalPath = new Map(
+    manifest.entries.map((candidate) => [candidate.originalPath, candidate]),
+  );
+  const seen = new Set<string>();
+  let current = entry;
+
+  for (;;) {
+    if (current.kind === "directory") return current.vaultPath;
+
+    let target: string;
+    try {
+      target = fs.readlinkSync(current.vaultPath);
+    } catch {
+      return current.vaultPath;
+    }
+
+    const resolved = path.resolve(path.dirname(current.originalPath), target);
+    if (seen.has(resolved)) return current.vaultPath;
+    seen.add(resolved);
+
+    const next = byOriginalPath.get(resolved);
+    if (next === undefined) return resolved;
+    current = next;
   }
 }
 

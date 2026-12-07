@@ -8,6 +8,7 @@ import {
   loadManifest,
   readSkillSummary,
   resolveManifestPath,
+  resolveVaultSkillDir,
 } from "./vault.js";
 
 export interface AgentStatus {
@@ -78,7 +79,7 @@ export function collectStatus(homeDir: string = os.homedir()): StatusReport {
   for (const item of manifest.entries) {
     const status = entry(item.agent);
     status.vaultSkills++;
-    status.vaultTokens += estimateSkillTokens(item.vaultPath);
+    status.vaultTokens += estimateSkillTokens(resolveVaultSkillDir(item, manifest));
   }
 
   const agents = Array.from(byAgent.values()).sort((left, right) =>

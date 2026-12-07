@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { collectStatus, estimateSkillTokens, formatTokens } from "../src/status.js";
@@ -48,6 +49,28 @@ describe("collectStatus", () => {
 
     const claude = after.agents.find((agent) => agent.agent === "claude");
     expect(claude).toMatchObject({ nativeSkills: 1, vaultSkills: 1 });
+  });
+
+  it("counts a vaulted symlink whose shared target is vaulted too", () => {
+    writeSkill(home, ".agents/skills/shared", "name: shared\ndescription: shared skill");
+    fs.mkdirSync(path.join(home, ".claude/skills"), { recursive: true });
+    fs.symlinkSync("../../.agents/skills/shared", path.join(home, ".claude/skills/shared-link"));
+
+    const before = collectStatus(home);
+    expect(before.totals.nativeSkills).toBe(2);
+
+    vaultMove({ homeDir: home, all: true, yes: true });
+    const after = collectStatus(home);
+
+    expect(after.totals.nativeSkills).toBe(0);
+    expect(after.totals.vaultSkills).toBe(2);
+    // Both agents inject the same content, so their estimates must agree.
+    const claude = after.agents.find((agent) => agent.agent === "claude");
+    const codex = after.agents.find((agent) => agent.agent === "codex");
+    expect(claude?.vaultTokens).toBeGreaterThan(0);
+    expect(claude?.vaultTokens).toBe(codex?.vaultTokens);
+    expect(after.totals.beforeTokens).toBe(before.totals.beforeTokens);
+    expect(after.totals.savedTokens).toBe(after.totals.vaultTokens);
   });
 
   it("labels the estimate and never claims it is a measurement", () => {
