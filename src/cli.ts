@@ -239,6 +239,11 @@ function printInit(result: ReturnType<typeof runInit>): void {
       `  hook ${result.hook.status.padEnd(9)} claude: ${sanitizeDisplay(result.hook.path)}${backup}`,
     );
   }
+  if (result.hookError !== undefined) {
+    writeText(
+      `  hook ${"failed".padEnd(9)} claude: settings file left untouched (see error below)`,
+    );
+  }
   for (const warning of result.warnings) {
     writeText(`  note: ${sanitizeDisplay(warning)}`);
   }
@@ -934,10 +939,18 @@ program
       });
 
       if (opts.json) {
+        // A requested hook that could not be wired is a hard CONFIG error,
+        // not a successful install with a note.
+        if (result.hookError !== undefined) {
+          throw new CliError("CONFIG", result.hookError);
+        }
         writeJson(result, opts.pretty);
         return;
       }
       printInit(result);
+      if (result.hookError !== undefined) {
+        throw new CliError("CONFIG", result.hookError);
+      }
     },
   );
 

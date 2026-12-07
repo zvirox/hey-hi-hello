@@ -197,6 +197,24 @@ function writeSettings(
   fs.renameSync(temporary, targetPath);
 }
 
+/**
+ * Write the updated settings, deleting the backup again if the write fails:
+ * a backup must never outlive a file we did not actually change.
+ */
+function writeSettingsOrRestore(
+  settingsPath: string,
+  settings: SettingsFile,
+  previousRaw: string | null,
+  backupPath: string | undefined,
+): void {
+  try {
+    writeSettings(settingsPath, settings, previousRaw);
+  } catch (err) {
+    if (backupPath !== undefined) fs.rmSync(backupPath, { force: true });
+    throw err;
+  }
+}
+
 /** Copy of a settings object without its `hooks` key. */
 function omitHooks(settings: SettingsFile): SettingsFile {
   const result: SettingsFile = {};
@@ -233,7 +251,7 @@ export function installClaudeHook(settingsPath: string, command: string): HookCh
   const rebuilt = withoutOurHooks(groups);
   rebuilt.push({ hooks: [{ type: "command", command }] });
   settings.hooks = { ...(settings.hooks ?? {}), [CLAUDE_HOOK_EVENT]: rebuilt };
-  writeSettings(settingsPath, settings, raw);
+  writeSettingsOrRestore(settingsPath, settings, raw, backupPath);
 
   return {
     status: ours.length > 0 ? "updated" : "installed",
@@ -264,7 +282,7 @@ export function removeClaudeHook(settingsPath: string): HookChange {
     ...(Object.keys(hooks).length > 0 ? { hooks } : {}),
   };
 
-  writeSettings(settingsPath, nextSettings, raw);
+  writeSettingsOrRestore(settingsPath, nextSettings, raw, backupPath);
   return {
     status: "removed",
     path: settingsPath,

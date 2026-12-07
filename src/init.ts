@@ -105,6 +105,12 @@ export interface InitResult {
   vaultPath?: string;
   vaultStatus?: "created" | "exists";
   hook?: HookChange;
+  /**
+   * Set when a hook was requested but could not be wired (the settings file
+   * was left untouched). The CLI turns this into a CONFIG error and exit 2 —
+   * a user who explicitly asked for the hook must not be told it succeeded.
+   */
+  hookError?: string;
   warnings: string[];
 }
 
@@ -150,6 +156,20 @@ export function resolveInvocationCommand(options: InvocationOptions = {}): strin
 
 export function renderEntrySkill(template: string, command: string): string {
   return template.split(INVOCATION_PLACEHOLDER).join(command);
+}
+
+/**
+ * The user-facing reason a requested hook was not wired, or `undefined` for
+ * errors that are not the settings file's fault (those keep propagating).
+ * Settings problems already name the file; raw fs errors (unwritable file or
+ * directory) get the path added here.
+ */
+function hookFailureMessage(err: unknown, settingsPath: string): string | undefined {
+  if (err instanceof HookSettingsError) return err.message;
+  if (err instanceof Error && typeof (err as NodeJS.ErrnoException).code === "string") {
+    return `Cannot update ${settingsPath}: ${err.message}`;
+  }
+  return undefined;
 }
 
 export function runInit(options: InitOptions = {}): InitResult {
@@ -219,6 +239,7 @@ export function runInit(options: InitOptions = {}): InitResult {
   }
 
   let hook: HookChange | undefined;
+  let hookError: string | undefined;
   if (options.hook === "claude") {
     const settingsPath = claudeSettingsPath(homeDir);
     try {
@@ -226,10 +247,12 @@ export function runInit(options: InitOptions = {}): InitResult {
         ? removeClaudeHook(settingsPath)
         : installClaudeHook(settingsPath, `${invocation} hook`);
     } catch (err) {
-      if (!(err instanceof HookSettingsError)) throw err;
-      // Fail closed: the settings file is untouched and the skill install
-      // still succeeded, so report the problem instead of aborting.
-      warnings.push(`Hook not wired: ${err.message}`);
+      // The settings file is untouched and the skill install still
+      // succeeded, but the user explicitly asked for the hook, so surface
+      // the failure instead of downgrading it to a note. The CLI reports
+      // what did install and exits 2 with a CONFIG error.
+      hookError = hookFailureMessage(err, settingsPath);
+      if (hookError === undefined) throw err;
     }
   }
 
@@ -240,6 +263,7 @@ export function runInit(options: InitOptions = {}): InitResult {
     ...(vaultPath !== undefined ? { vaultPath } : {}),
     ...(vaultStatus !== undefined ? { vaultStatus } : {}),
     ...(hook !== undefined ? { hook } : {}),
+    ...(hookError !== undefined ? { hookError } : {}),
     warnings,
   };
 }

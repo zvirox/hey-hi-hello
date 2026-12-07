@@ -1066,18 +1066,87 @@ describe("init hook wiring", () => {
     expect(fs.readFileSync(path.join(home, ".claude", backups[0] ?? ""), "utf8")).toBe(original);
   });
 
-  it("leaves an invalid settings file untouched and reports a warning", () => {
+  const backupFiles = (): string[] =>
+    fs
+      .readdirSync(path.join(home, ".claude"))
+      .filter((file) => file.startsWith("settings.json.bak-"));
+
+  it("exits 2 with a CONFIG error on invalid settings JSON and leaves the file untouched", () => {
     fs.mkdirSync(path.join(home, ".claude"), { recursive: true });
     fs.writeFileSync(settingsPath(), "{oops");
 
     const result = run(["init", "--hook", "claude", "--yes", "--json"]);
-    const output = parseJson(result) as { hook?: unknown; warnings: string[] };
+    const output = parseJson(result) as {
+      ok: boolean;
+      error: { code: string; message: string };
+    };
 
-    expect(result.status).toBe(0);
-    expect(output.hook).toBeUndefined();
-    expect(output.warnings.join(" ")).toContain("Hook not wired");
+    expect(result.status).toBe(2);
+    expect(output.ok).toBe(false);
+    expect(output.error.code).toBe("CONFIG");
+    expect(output.error.message).toContain(settingsPath());
+    expect(output.error.message).toContain("not valid JSON");
+    expect(fs.readFileSync(settingsPath(), "utf8")).toBe("{oops");
+    expect(backupFiles()).toHaveLength(0);
+    // The entry skill install still happened, even though the hook failed.
+    expect(fs.existsSync(path.join(home, ".claude/skills/hey-hi-hello/SKILL.md"))).toBe(true);
+  });
+
+  it("exits 2 with a CONFIG error when settings.json is a JSON array", () => {
+    fs.mkdirSync(path.join(home, ".claude"), { recursive: true });
+    fs.writeFileSync(settingsPath(), "[]\n");
+
+    const result = run(["init", "--hook", "claude", "--yes", "--json"]);
+    const output = parseJson(result) as { error: { code: string; message: string } };
+
+    expect(result.status).toBe(2);
+    expect(output.error.code).toBe("CONFIG");
+    expect(output.error.message).toContain("must contain a JSON object");
+    expect(fs.readFileSync(settingsPath(), "utf8")).toBe("[]\n");
+    expect(backupFiles()).toHaveLength(0);
+  });
+
+  it("reports what installed in human mode before failing on a bad settings file", () => {
+    fs.mkdirSync(path.join(home, ".claude"), { recursive: true });
+    fs.writeFileSync(settingsPath(), "{oops");
+
+    const result = run(["init", "--hook", "claude", "--yes"]);
+
+    expect(result.status).toBe(2);
+    expect(result.stdout).toContain("claude:");
+    expect(result.stdout).toContain("hook failed");
+    expect(result.stderr).toContain("settings.json");
     expect(fs.readFileSync(settingsPath(), "utf8")).toBe("{oops");
   });
+
+  it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+    "exits 2 with a CONFIG error when the settings file cannot be written",
+    () => {
+      const claudeDir = path.join(home, ".claude");
+      const readOnlyDir = path.join(root, "read-only");
+      const target = path.join(readOnlyDir, "settings.json");
+      fs.mkdirSync(claudeDir, { recursive: true });
+      fs.mkdirSync(readOnlyDir, { recursive: true });
+      fs.writeFileSync(target, "{}\n");
+      // The settings file is a symlink into a read-only directory (the
+      // dotfile-manager setup writeSettings writes through), so the backup
+      // can be created but the update itself cannot.
+      fs.symlinkSync(target, settingsPath());
+      fs.chmodSync(readOnlyDir, 0o555);
+      try {
+        const result = run(["init", "--hook", "claude", "--yes", "--json"]);
+        const output = parseJson(result) as { error: { code: string; message: string } };
+
+        expect(result.status).toBe(2);
+        expect(output.error.code).toBe("CONFIG");
+        expect(output.error.message).toContain("settings.json");
+      } finally {
+        fs.chmodSync(readOnlyDir, 0o755);
+      }
+      expect(fs.readFileSync(target, "utf8")).toBe("{}\n");
+      expect(backupFiles()).toHaveLength(0);
+    },
+  );
 
   it("rejects contradictory or unsupported hook flags", () => {
     for (const args of [

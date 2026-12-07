@@ -217,6 +217,19 @@ describe("settings safety", () => {
     expect(backups()).toHaveLength(0);
   });
 
+  it("removes the backup again when the write itself fails", () => {
+    fs.mkdirSync(path.dirname(settingsPath), { recursive: true });
+    const original = `${JSON.stringify({ model: "opus" }, null, 2)}\n`;
+    fs.writeFileSync(settingsPath, original);
+    // Block the temp file the atomic write uses, so the backup is created
+    // but the update fails. A backup must not outlive an unchanged file.
+    fs.mkdirSync(`${settingsPath}.${process.pid}.tmp`, { recursive: true });
+
+    expect(() => installClaudeHook(settingsPath, "hey-hi-hello hook")).toThrow();
+    expect(fs.readFileSync(settingsPath, "utf8")).toBe(original);
+    expect(backups()).toHaveLength(0);
+  });
+
   it("refuses a malformed hooks section instead of replacing it", () => {
     fs.mkdirSync(path.dirname(settingsPath), { recursive: true });
     fs.writeFileSync(settingsPath, JSON.stringify({ hooks: { UserPromptSubmit: {} } }));
