@@ -67,7 +67,12 @@ describe("installClaudeHook", () => {
     expect(change.status).toBe("installed");
     expect(change.backupPath).toBeUndefined();
     expect(hookCommands()).toEqual(["hey-hi-hello hook"]);
-    expect(fs.statSync(settingsPath).mode & 0o777).toBe(0o600);
+    // Windows chmod only models the read-only bit, so the exact mode is POSIX-only.
+    if (process.platform === "win32") {
+      expect(fs.existsSync(settingsPath)).toBe(true);
+    } else {
+      expect(fs.statSync(settingsPath).mode & 0o777).toBe(0o600);
+    }
   });
 
   it("merges into existing settings, keeps their shape, and backs the file up", () => {

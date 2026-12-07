@@ -224,7 +224,9 @@ export function resolveConfigPath(homeDir?: string): string {
 
   if (process.platform === "win32") {
     const appData =
-      homeDir !== undefined ? home : (process.env.APPDATA ?? path.join(home, "AppData", "Roaming"));
+      homeDir !== undefined
+        ? path.join(home, "AppData", "Roaming")
+        : (process.env.APPDATA ?? path.join(home, "AppData", "Roaming"));
     return path.join(appData, "hey-hi-hello", "config.yaml");
   }
 

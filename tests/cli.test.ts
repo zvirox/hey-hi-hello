@@ -57,6 +57,11 @@ function parseJson(result: { stdout: string }) {
   return JSON.parse(result.stdout) as Record<string, unknown>;
 }
 
+/** Assert exit 0, showing the CLI's own error if it bailed. */
+function expectOk(result: { status: number | null; stdout: string; stderr: string }): void {
+  expect(result.status, `${result.stderr}${result.stdout}`).toBe(0);
+}
+
 /**
  * The throwaway home, with symlinks resolved. The CLI canonicalizes discovery
  * roots, and macOS temp directories live behind `/var` -> `/private/var`, so
@@ -266,7 +271,7 @@ describe("config", () => {
       skills: Array<{ id: string; trust: string }>;
     };
 
-    expect(result.status).toBe(0);
+    expectOk(result);
     const byId = new Map(output.skills.map((item) => [item.id, item.trust]));
     expect(byId.get("trusted-a")).toBe("trusted");
     expect(byId.get("plain-a")).toBe("unknown");
@@ -512,7 +517,7 @@ describe("config", () => {
     });
     const output = parseJson(result) as { skills: Array<{ id: string; trust: string }> };
 
-    expect(result.status).toBe(0);
+    expectOk(result);
     expect(output.skills.find((item) => item.id === "env-a")?.trust).toBe("trusted");
   });
 });
@@ -980,7 +985,7 @@ describe("init hook wiring", () => {
     );
 
     const first = run(["init", "--hook", "claude", "--json"]);
-    expect(first.status).toBe(0);
+    expectOk(first);
     const firstOutput = parseJson(first) as {
       hook: { status: string };
       installed: Array<{ agent: string }>;
@@ -1001,17 +1006,20 @@ describe("init hook wiring", () => {
         prompt: "design an accessible settings dashboard",
         cwd: project,
       }),
-      env: { ...process.env, HOME: home, VITEST: "" },
+      // Windows needs USERPROFILE alongside HOME for the child to see the home.
+      env: { ...process.env, HOME: home, USERPROFILE: home, VITEST: "" },
       timeout: 30_000,
     });
-    expect(executed.status).toBe(0);
-    expect(executed.stdout).toContain("Relevant skills for this task (read before starting):");
+    expect(executed.status, executed.stderr).toBe(0);
+    expect(executed.stdout, executed.stderr).toContain(
+      "Relevant skills for this task (read before starting):",
+    );
 
     const second = run(["init", "--hook", "claude", "--json"]);
     expect((parseJson(second) as { hook: { status: string } }).hook.status).toBe("unchanged");
 
     const removed = run(["init", "--hook", "claude", "--remove", "--json"]);
-    expect(removed.status).toBe(0);
+    expectOk(removed);
     const removedOutput = parseJson(removed) as {
       hook: { status: string };
       installed: unknown[];
