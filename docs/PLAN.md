@@ -144,7 +144,7 @@ Every phase must preserve these reconciled rules from the core specifications:
 
 ### Exit Criteria
 - Green CI across Linux, macOS, and Windows. ✅
-- Both `npx` installation paths work out of the box on a clean machine. ⚠️ `npm install` verified on Linux from the registry; the `npx skills add` path and real macOS/Windows hardware installs are still open.
+- Both `npx` installation paths work out of the box on a clean machine. ⚠️ `npm install` and `npx hey-hi-hello` verified on Linux from the registry (the latter from a clean directory, prints the version); the `npx skills add` path and real macOS/Windows hardware installs are still open.
 - `v1.0.0` published to npm and GitHub Releases. ❌ Currently at 0.1.1, published ahead of schedule; 1.0.0 waits on the Phase 2/3 exit criteria.
 
 ---

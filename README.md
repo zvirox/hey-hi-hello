@@ -112,7 +112,9 @@ hey-hi-hello init --hook claude
 The hook prints the matching skill files just before Claude answers. It fails
 silent on any error, so a broken install can never block your prompt. The
 command merges into `~/.claude/settings.json` after backing it up; remove it
-with `hey-hi-hello init --hook claude --remove`.
+with `hey-hi-hello init --hook claude --remove`. If you move or delete the
+folder this was installed from, run `hey-hi-hello doctor` — it checks that
+the wired command still runs.
 
 After `hey-hi-hello init --hook claude`, just type your task normally:
 

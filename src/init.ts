@@ -143,8 +143,10 @@ export interface InvocationOptions {
 /**
  * The command the entry skill should tell the agent to run. A globally
  * installed `hey-hi-hello` wins; otherwise the agent runs this package's own
- * CLI by absolute path. There is no `npx` fallback: the package is not
- * published yet, so it would 404.
+ * CLI by absolute path (the from-a-checkout install). There is deliberately
+ * no `npx` fallback: the entry skill and hook must run the already-installed
+ * package offline, not fetch one per invocation. If the checkout moves, the
+ * absolute path goes stale — `hey-hi-hello doctor` reports that.
  */
 export function resolveInvocationCommand(options: InvocationOptions = {}): string {
   const pathEnv = options.pathEnv ?? process.env.PATH ?? "";

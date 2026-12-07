@@ -46,6 +46,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   (vault on a 442-skill inventory, headless Claude Code hook session,
   wizard in a real terminal) with dates and reproduction steps. The stale
   ~120/~210 ms README latency figures now read ~150/~216 ms.
+- `npx hey-hi-hello` verified from a clean directory (prints `0.1.1`);
+  `init` already prefers the `hey-hi-hello` binary on PATH over an absolute
+  checkout path for both the entry skill and the hook command — the stale
+  "package is not published yet" comment is corrected, and the README now
+  points users at `hey-hi-hello doctor` if they move the folder.
 
 ### Dependencies
 
