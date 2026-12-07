@@ -1,0 +1,100 @@
+[
+  {
+    "prompt": "fix the layout breaking on mobile in the settings page",
+    "expected": ["frontend-ui"]
+  },
+  {
+    "prompt": "the dashboard renders slowly after adding charts",
+    "expected": ["react-performance", "frontend-ui"]
+  },
+  {
+    "prompt": "add keyboard navigation and screen reader labels to the modal",
+    "expected": ["accessibility-audit", "frontend-ui"]
+  },
+  {
+    "prompt": "check color contrast on our buttons for WCAG AA",
+    "expected": ["accessibility-audit"]
+  },
+  {
+    "prompt": "my rust code has a borrow checker error with async closures",
+    "expected": ["rust-development"]
+  },
+  { "prompt": "write pytest fixtures for the payment service", "expected": ["python-testing"] },
+  { "prompt": "goroutine leak in the worker pool", "expected": ["go-concurrency"] },
+  {
+    "prompt": "audit this endpoint for SQL injection and authz bugs",
+    "expected": ["security-audit"]
+  },
+  { "prompt": "design a paginated REST endpoint for orders", "expected": ["api-design"] },
+  {
+    "prompt": "add a migration for the users table with a new index",
+    "expected": ["database-migrations"]
+  },
+  {
+    "prompt": "optimize the slow postgres query on order history",
+    "expected": ["sql-optimization", "database-migrations"]
+  },
+  { "prompt": "build a multi-stage Dockerfile for the node app", "expected": ["docker-deploy"] },
+  { "prompt": "pod keeps crash looping with OOMKilled", "expected": ["kubernetes-ops"] },
+  {
+    "prompt": "set up a GitHub Actions workflow with a matrix build",
+    "expected": ["ci-pipelines"]
+  },
+  {
+    "prompt": "write a README and usage guide for the library",
+    "expected": ["documentation-writing"]
+  },
+  { "prompt": "review this pull request diff for bugs", "expected": ["code-review"] },
+  {
+    "prompt": "the login test fails intermittently, help me find why",
+    "expected": ["debugging", "python-testing"]
+  },
+  { "prompt": "refactor this 400 line function into smaller pieces", "expected": ["refactoring"] },
+  { "prompt": "analyze this sales CSV and plot monthly trends", "expected": ["data-analysis"] },
+  {
+    "prompt": "train a classifier and evaluate precision and recall",
+    "expected": ["machine-learning"]
+  },
+  { "prompt": "swiftui sheet not dismissing on iphone", "expected": ["mobile-ios"] },
+  { "prompt": "jetpack compose state not updating after click", "expected": ["mobile-android"] },
+  { "prompt": "bash script breaks on filenames with spaces", "expected": ["shell-scripting"] },
+  { "prompt": "resolve a merge conflict while rebasing on main", "expected": ["git-workflow"] },
+  { "prompt": "profile memory usage in the node service", "expected": ["performance-profiling"] },
+  {
+    "prompt": "add structured logging and traces to the api",
+    "expected": ["logging-observability"]
+  },
+  {
+    "prompt": "translate the app strings to French with proper pluralization",
+    "expected": ["i18n-localization"]
+  },
+  {
+    "prompt": "graphql resolver causes N+1 queries",
+    "expected": ["graphql-api", "sql-optimization"]
+  },
+  { "prompt": "implement OAuth login with JWT refresh tokens", "expected": ["auth-security"] },
+  { "prompt": "build a responsive pricing page with tailwind", "expected": ["frontend-ui"] },
+  {
+    "prompt": "make the form accessible with proper labels and error messages",
+    "expected": ["accessibility-audit", "frontend-ui"]
+  },
+  { "prompt": "unit test coverage for the cli parser in python", "expected": ["python-testing"] },
+  { "prompt": "memory leak in rust tokio task", "expected": ["rust-development"] },
+  { "prompt": "channel deadlock in go service", "expected": ["go-concurrency"] },
+  { "prompt": "threat model the file upload endpoint", "expected": ["security-audit"] },
+  { "prompt": "version the public API without breaking clients", "expected": ["api-design"] },
+  { "prompt": "docker image is 2GB, reduce it", "expected": ["docker-deploy"] },
+  { "prompt": "k8s deployment rolling update stuck", "expected": ["kubernetes-ops"] },
+  { "prompt": "cache npm dependencies in CI", "expected": ["ci-pipelines"] },
+  { "prompt": "document the config file options", "expected": ["documentation-writing"] },
+  { "prompt": "debug a flaky integration test", "expected": ["debugging"] },
+  { "prompt": "clean up duplicated validation logic", "expected": ["refactoring"] },
+  { "prompt": "plot the distribution of response times", "expected": ["data-analysis"] },
+  { "prompt": "feature engineering for churn prediction", "expected": ["machine-learning"] },
+  { "prompt": "ios app crashes on launch after adding a framework", "expected": ["mobile-ios"] },
+  { "prompt": "android gradle build fails with duplicate classes", "expected": ["mobile-android"] },
+  { "prompt": "write a backup script with error handling", "expected": ["shell-scripting"] },
+  { "prompt": "squash my commits before merging", "expected": ["git-workflow"] },
+  { "prompt": "cpu profile shows hot path in json parsing", "expected": ["performance-profiling"] },
+  { "prompt": "set up prometheus metrics for the worker", "expected": ["logging-observability"] }
+]
