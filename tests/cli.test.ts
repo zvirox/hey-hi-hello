@@ -617,6 +617,15 @@ describe("init command", () => {
     expect(executed.status).toBe(0);
   });
 
+  it("the packaged SKILL.md works verbatim: runnable npx default, no placeholders in the command", () => {
+    const template = fs.readFileSync(path.resolve("SKILL.md"), "utf8");
+    const bashBlock = template.match(/```bash\n([\s\S]*?)```/);
+    expect(bashBlock).not.toBeNull();
+    const command = bashBlock?.[1]?.trim() ?? "";
+    expect(command).not.toContain("{{");
+    expect(command).toContain("npx -y hey-hi-hello rank");
+  });
+
   it("keeps the installed entry skill small because it costs tokens every turn", () => {
     const template = fs.readFileSync(path.resolve("SKILL.md"), "utf8");
 
@@ -926,9 +935,10 @@ describe("packaging", () => {
   it("ships the SKILL.md template next to dist so init can read it from the package", () => {
     const pkgRoot = path.resolve();
     expect(fs.existsSync(path.join(pkgRoot, "SKILL.md"))).toBe(true);
-    expect(fs.readFileSync(path.join(pkgRoot, "SKILL.md"), "utf8")).toContain(
-      "{{HEY_HI_HELLO_COMMAND}}",
-    );
+    const template = fs.readFileSync(path.join(pkgRoot, "SKILL.md"), "utf8");
+    // Verbatim-safe npx default for the command (fix3 §5); init replaces it.
+    expect(template).toContain("npx -y hey-hi-hello rank");
+    expect(template).toContain("{{HEY_HI_HELLO_VERSION}}");
   });
 });
 

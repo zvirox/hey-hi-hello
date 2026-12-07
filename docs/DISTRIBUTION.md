@@ -21,7 +21,13 @@ npx skills add zvirox/hey-hi-hello -g
 ```
 
 * Copies the root `SKILL.md` into the user's global agent skills directory.
-* Inside `SKILL.md`, the agent is instructed to invoke `hey-hi-hello rank "<prompt>" --json` if installed globally, or `node <absolute path to dist/cli.js>` otherwise. `init` detects which at install time and writes it in; a version-pinned `npx` fallback is added only after the package is published.
+* Inside `SKILL.md`, the agent is instructed to invoke
+  `npx -y hey-hi-hello rank "<prompt>" --json --top 3` — that default works
+  on a clean machine with no prior install, so a verbatim copy is runnable.
+  `init` (Path B) replaces the default with the faster already-installed
+  command (`hey-hi-hello` on PATH, else the absolute `dist/cli.js` path) so
+  installed copies run offline. The `skills add` route itself is not yet
+  verified end to end.
 
 ### Path B: Setup Installer (Recommended)
 
@@ -130,7 +136,7 @@ hey-hi-hello/
 ├── tsconfig.json             # Strict TypeScript config (src + tests)
 ├── biome.json                # Linting and formatting rules
 ├── vitest.config.ts          # Vitest configuration
-├── tsup.config.ts            # Single-file ESM CLI bundle config
+├── tsup.config.ts            # ESM CLI bundle config (lazy wizard/update chunks)
 ├── .gitignore                # node_modules/, dist/, *.tgz
 ├── docs/
 │   ├── PRD.md                # Product Requirements Document

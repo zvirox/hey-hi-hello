@@ -87,6 +87,12 @@ describe("doctor entry skill version", () => {
     expect(parseEntryStamp("<!-- hey-hi-hello v{{HEY_HI_HELLO_VERSION}} -->")).toBeNull();
   });
 
+  it("rendering replaces the verbatim npx default with the local command", () => {
+    expect(renderEntrySkill('npx -y hey-hi-hello rank "x"', "hey-hi-hello")).toBe(
+      'hey-hi-hello rank "x"',
+    );
+  });
+
   it("is ok when the installed copy carries the current stamp", () => {
     writeEntry(renderEntrySkill(template(), "hey-hi-hello"));
 

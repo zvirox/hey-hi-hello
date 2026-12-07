@@ -146,6 +146,8 @@ function defaultSourceSkillFile(): string {
 
 const INVOCATION_PLACEHOLDER = "{{HEY_HI_HELLO_COMMAND}}";
 const VERSION_PLACEHOLDER = "{{HEY_HI_HELLO_VERSION}}";
+/** The verbatim-safe default in the packaged template; init replaces it. */
+const DEFAULT_INVOCATION = "npx -y hey-hi-hello";
 
 let cachedPackageVersion: string | undefined;
 
@@ -183,12 +185,14 @@ export interface InvocationOptions {
 }
 
 /**
- * The command the entry skill should tell the agent to run. A globally
- * installed `hey-hi-hello` wins; otherwise the agent runs this package's own
- * CLI by absolute path (the from-a-checkout install). There is deliberately
- * no `npx` fallback: the entry skill and hook must run the already-installed
- * package offline, not fetch one per invocation. If the checkout moves, the
- * absolute path goes stale — `hey-hi-hello doctor` reports that.
+ * The command an installed entry skill should run. A globally installed
+ * `hey-hi-hello` wins; otherwise this package's own CLI by absolute path
+ * (the from-a-checkout install). The packaged template defaults to
+ * `npx -y hey-hi-hello` so a verbatim copy works on a clean machine;
+ * `init`/`init --refresh` replace that default with this local command so
+ * installed copies run the already-installed package offline instead of
+ * fetching per invocation. If the checkout moves, the absolute path goes
+ * stale — `hey-hi-hello doctor` reports that.
  */
 export function resolveInvocationArgv(options: InvocationOptions = {}): string[] {
   const pathEnv = options.pathEnv ?? process.env.PATH ?? "";
@@ -215,6 +219,8 @@ export function renderEntrySkill(
 ): string {
   return template
     .split(INVOCATION_PLACEHOLDER)
+    .join(command)
+    .split(DEFAULT_INVOCATION)
     .join(command)
     .split(VERSION_PLACEHOLDER)
     .join(version);
