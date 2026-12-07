@@ -8,7 +8,7 @@ import { Command, CommanderError } from "commander";
 import { ConfigError, loadConfig } from "./config.js";
 import { runHook } from "./hook.js";
 import { detectAgents, parseAgentList, runInit } from "./init.js";
-import { rankSkills } from "./ranker.js";
+import { type RankExplanation, rankSkills } from "./ranker.js";
 import { scanSkills } from "./scanner.js";
 import { type StatusReport, collectStatus, formatTokens } from "./status.js";
 import { sanitizeDisplay } from "./text.js";
@@ -196,6 +196,71 @@ function printInit(result: ReturnType<typeof runInit>): void {
 
 function usageError(message: string): CliError {
   return new CliError("USAGE", message);
+}
+
+interface InventoryEntry {
+  id: string;
+  scope: string;
+  trust: string;
+  location: "native" | "vault";
+  agent?: string;
+  path: string;
+}
+
+function inventoryEntries(result: ScanResult): InventoryEntry[] {
+  return result.skills.map((skill) => ({
+    id: skill.id,
+    scope: skill.scope,
+    trust: skill.trust,
+    location: skill.scope === "vault" ? "vault" : "native",
+    ...(skill.agent !== undefined ? { agent: skill.agent } : {}),
+    path: skill.skillFile,
+  }));
+}
+
+function printInventory(entries: InventoryEntry[]): void {
+  writeText(`Hey-Hi-Hello — Inventory (${entries.length} skills)\n`);
+  for (const entry of entries) {
+    const agentTag = entry.agent === undefined ? "" : `/${entry.agent}`;
+    writeText(
+      `  ${entry.id.padEnd(28)} ${`${entry.scope}${agentTag}/${entry.trust}`.padEnd(22)} ${entry.location.padEnd(6)} ${sanitizeDisplay(entry.path)}`,
+    );
+  }
+  if (entries.length === 0) writeText("No skills discovered.");
+}
+
+function printExplanation(explanation: RankExplanation, prompt: string): void {
+  const skill = explanation.skill;
+  writeText("Hey-Hi-Hello — Explain\n");
+  writeText(`  skill:  ${sanitizeDisplay(skill.id)} (${sanitizeDisplay(skill.skillFile)})`);
+  writeText(`  scope:  ${skill.scope}   trust: ${skill.trust}`);
+  writeText(`  prompt: ${sanitizeDisplay(prompt)}`);
+
+  if (!explanation.eligible) {
+    writeText(
+      `  decision: excluded - ${sanitizeDisplay(explanation.excludedReason ?? "not eligible")}`,
+    );
+    return;
+  }
+
+  writeText(
+    `  score:  ${explanation.score} (${explanation.band})   minimum: ${explanation.minScore}`,
+  );
+  writeText(
+    explanation.matchedTerms.length > 0
+      ? `  matched: ${sanitizeDisplay(explanation.matchedTerms.join(", "))} in ${explanation.matchedFields.join(", ")}`
+      : "  matched: nothing",
+  );
+
+  if (explanation.selected) {
+    writeText("  decision: selected");
+  } else if (explanation.matchedTerms.length === 0) {
+    writeText("  decision: not selected - no query term matched this skill");
+  } else {
+    writeText(
+      `  decision: not selected - score ${explanation.score} is below the minimum ${explanation.minScore}`,
+    );
+  }
 }
 
 function printVault(result: VaultResult): void {
@@ -523,6 +588,61 @@ program
     }
     printStatus(report);
   });
+
+program
+  .command("inventory")
+  .description("List every discovered skill with scope, trust, and native/vault location")
+  .option("--json", "Output machine-readable JSON", false)
+  .option("--pretty", "Pretty-print JSON output", false)
+  .action((opts: { json: boolean; pretty: boolean }) => {
+    const scan = scanSkills({ cwd: process.cwd(), config: loadAppConfig(undefined).config });
+    const entries = inventoryEntries(scan);
+    if (opts.json) {
+      writeJson({ ok: true, skills: entries }, opts.pretty);
+      return;
+    }
+    printInventory(entries);
+  });
+
+program
+  .command("explain")
+  .description("Explain why one skill was or was not selected for a prompt")
+  .argument("<skill>", "Skill id")
+  .argument("<prompt>", "Task prompt to analyze")
+  .option("--cwd <dir>", "Project directory to scan", process.cwd())
+  .option("--config <file>", "Config file (defaults to the platform config path)")
+  .option("--json", "Output machine-readable JSON", false)
+  .option("--pretty", "Pretty-print JSON output", false)
+  .action(
+    (
+      skill: string,
+      prompt: string,
+      opts: { cwd: string; config?: string; json: boolean; pretty: boolean },
+    ) => {
+      if (prompt.trim().length === 0) {
+        throw usageError("The task prompt must not be empty.");
+      }
+      const cwd = resolveCwd(opts.cwd);
+      const loaded = loadAppConfig(opts.config);
+      const scan = scanSkills({ cwd, config: loaded.config });
+      const ranked = rankSkills(prompt, scan.skills, {
+        topK: loaded.config.ranking.primary_limit,
+        minScore: loaded.config.ranking.minimum_score,
+        cwd,
+        explainId: skill,
+      });
+
+      if (ranked.explained === undefined) {
+        throw usageError(`No installed skill with id "${skill}". Try \`hey-hi-hello inventory\`.`);
+      }
+
+      if (opts.json) {
+        writeJson({ ok: true, query: prompt, ...ranked.explained }, opts.pretty);
+        return;
+      }
+      printExplanation(ranked.explained, prompt);
+    },
+  );
 
 program
   .command("hook")

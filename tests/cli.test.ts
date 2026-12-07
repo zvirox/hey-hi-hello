@@ -500,6 +500,66 @@ describe("status command", () => {
   });
 });
 
+describe("inventory and explain commands", () => {
+  it("lists skills with scope, trust, and location, and marks vaulted ones", () => {
+    writeSkill(
+      home,
+      ".agents/skills/frontend-ui",
+      "name: frontend-ui\ndescription: build accessible dashboards",
+    );
+
+    const native = run(["inventory", "--json"]);
+    expect(native.status).toBe(0);
+    const nativeOutput = parseJson(native) as {
+      skills: Array<{ id: string; scope: string; trust: string; location: string; path: string }>;
+    };
+    expect(nativeOutput.skills.find((skill) => skill.id === "frontend-ui")).toMatchObject({
+      scope: "shared",
+      trust: "unknown",
+      location: "native",
+      path: path.join(home, ".agents/skills/frontend-ui/SKILL.md"),
+    });
+
+    run(["vault", "move", "frontend-ui", "--yes", "--json"]);
+    const vaulted = run(["inventory", "--json"]);
+    const vaultedOutput = parseJson(vaulted) as { skills: Array<{ id: string; location: string }> };
+    expect(vaultedOutput.skills.find((skill) => skill.id === "frontend-ui")?.location).toBe(
+      "vault",
+    );
+  });
+
+  it("explains a selected skill and rejects an unknown one", () => {
+    writeSkill(
+      home,
+      ".agents/skills/frontend-ui",
+      "name: frontend-ui\ndescription: build accessible settings dashboards",
+    );
+
+    const result = run([
+      "explain",
+      "frontend-ui",
+      "design an accessible settings dashboard",
+      "--json",
+    ]);
+    expect(result.status).toBe(0);
+    const output = parseJson(result) as {
+      eligible: boolean;
+      selected: boolean;
+      matchedTerms: string[];
+    };
+    expect(output).toMatchObject({ eligible: true, selected: true });
+    expect(output.matchedTerms).toContain("dashboard");
+
+    const text = run(["explain", "frontend-ui", "design an accessible settings dashboard"]);
+    expect(text.stdout).toContain("Hey-Hi-Hello — Explain");
+    expect(text.stdout).toContain("decision: selected");
+
+    const missing = run(["explain", "no-such-skill", "design a dashboard", "--json"]);
+    expect(missing.status).toBe(2);
+    expect((parseJson(missing) as { error: { code: string } }).error.code).toBe("USAGE");
+  });
+});
+
 describe("packaging", () => {
   it("ships an executable dist/cli.js with a node shebang and a matching bin field", () => {
     const pkg = JSON.parse(fs.readFileSync("package.json", "utf8")) as {

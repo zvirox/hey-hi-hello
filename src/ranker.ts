@@ -230,6 +230,23 @@ export interface RankOptions {
   strictTrust?: boolean;
   excludeIds?: readonly string[];
   cwd?: string;
+  /** Also report this skill's score and why it was or was not selected. */
+  explainId?: string;
+}
+
+/** Why one skill was or was not selected, including skills the ranker never scored. */
+export interface RankExplanation {
+  skill: SkillRecord;
+  eligible: boolean;
+  /** Set when the skill was filtered out before scoring. */
+  excludedReason?: string;
+  score?: number;
+  band?: RankBand;
+  matchedTerms: string[];
+  matchedFields: string[];
+  reason: string;
+  selected: boolean;
+  minScore: number;
 }
 
 export function rankSkills(
@@ -239,6 +256,7 @@ export function rankSkills(
 ): {
   eligibleCount: number;
   selected: RankedSkill[];
+  explained?: RankExplanation;
   inProcessRankMs: number;
 } {
   const start = performance.now();
@@ -262,13 +280,6 @@ export function rankSkills(
   });
 
   const queryTerms = tokenizeWords(query);
-  if (queryTerms.length === 0 || eligible.length === 0) {
-    return {
-      eligibleCount: eligible.length,
-      selected: [],
-      inProcessRankMs: Number((performance.now() - start).toFixed(2)),
-    };
-  }
 
   const docs: SkillDoc[] = eligible.map((skill) => {
     const fields: Record<FieldName, Map<string, number>> = {
@@ -336,7 +347,7 @@ export function rankSkills(
       if (contextTokens.has(term.stem) && doc.allTerms.has(term.stem)) contextHits++;
     }
 
-    const denominator = queryTerms.length;
+    const denominator = Math.max(1, queryTerms.length);
     const coverage = coverageSum / denominator;
     const contextCoverage = contextHits / denominator;
 
@@ -376,9 +387,51 @@ export function rankSkills(
       reason: item.reason,
     }));
 
+  let explained: RankExplanation | undefined;
+  const explainId = options.explainId?.toLowerCase();
+  if (explainId !== undefined) {
+    const skill = skills.find((candidate) => candidate.id.toLowerCase() === explainId);
+    if (skill !== undefined) {
+      const scoredItem = scored.find((item) => item.skill.id === skill.id);
+      if (scoredItem !== undefined) {
+        explained = {
+          skill,
+          eligible: true,
+          score: scoredItem.score,
+          band: scoreBand(scoredItem.score),
+          matchedTerms: scoredItem.matchedTerms,
+          matchedFields: scoredItem.matchedFields,
+          reason: scoredItem.reason,
+          selected: ranked.some((item) => item.skill.id === skill.id),
+          minScore,
+        };
+      } else {
+        let excludedReason = "not eligible for ranking";
+        if (excludeSet.has(skill.id)) {
+          excludedReason = "the router excludes its own entry skill";
+        } else if (skill.trust === "disabled") {
+          excludedReason = "disabled by trust settings";
+        } else if (strictTrust && skill.trust !== "trusted") {
+          excludedReason = "strict trust is on and this skill is not trusted";
+        }
+        explained = {
+          skill,
+          eligible: false,
+          excludedReason,
+          matchedTerms: [],
+          matchedFields: [],
+          reason: excludedReason,
+          selected: false,
+          minScore,
+        };
+      }
+    }
+  }
+
   return {
     eligibleCount: eligible.length,
     selected: ranked,
+    ...(explained !== undefined ? { explained } : {}),
     inProcessRankMs: Number((performance.now() - start).toFixed(2)),
   };
 }

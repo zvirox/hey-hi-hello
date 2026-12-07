@@ -101,6 +101,92 @@ describe("rankSkills", () => {
     expect(result.selected.map((item) => item.skill.id)).toEqual(["frontend-ui"]);
   });
 
+  it("explains a selected skill", () => {
+    const result = rankSkills(
+      "design an accessible settings dashboard",
+      [
+        skill({
+          id: "frontend-ui",
+          name: "frontend-ui",
+          description: "build accessible settings screens and dashboards",
+        }),
+      ],
+      { minScore: DEFAULT_MIN_SCORE, explainId: "frontend-ui" },
+    );
+
+    expect(result.explained).toMatchObject({
+      eligible: true,
+      selected: true,
+      minScore: DEFAULT_MIN_SCORE,
+    });
+    expect(result.explained?.score).toBeGreaterThanOrEqual(DEFAULT_MIN_SCORE);
+    expect(result.explained?.matchedTerms).toContain("dashboard");
+  });
+
+  it("explains a skill that matched but scored below the minimum", () => {
+    const result = rankSkills(
+      "design an accessible settings dashboard for the whole company intranet portal",
+      [
+        skill({
+          id: "frontend-ui",
+          name: "frontend-ui",
+          description: "build accessible settings screens and dashboards",
+        }),
+      ],
+      { minScore: 99, explainId: "frontend-ui" },
+    );
+
+    expect(result.explained).toMatchObject({ eligible: true, selected: false });
+    expect(result.explained?.score).toBeLessThan(99);
+    expect(result.explained?.score).toBeGreaterThan(0);
+  });
+
+  it("explains a skill that no query term matched", () => {
+    const result = rankSkills(
+      "cooking recipes",
+      [
+        skill({
+          id: "rust-development",
+          name: "rust",
+          description: "borrow checker and lifetimes",
+        }),
+      ],
+      { explainId: "rust-development" },
+    );
+
+    expect(result.explained?.eligible).toBe(true);
+    expect(result.explained?.matchedTerms).toEqual([]);
+    expect(result.explained?.selected).toBe(false);
+  });
+
+  it("explains why a skill was excluded before scoring", () => {
+    const disabled = rankSkills("security audit", [skill({ id: "off", trust: "disabled" })], {
+      explainId: "off",
+    });
+    expect(disabled.explained).toMatchObject({
+      eligible: false,
+      excludedReason: "disabled by trust settings",
+    });
+
+    const strict = rankSkills("security audit", [skill({ id: "maybe", trust: "unknown" })], {
+      strictTrust: true,
+      explainId: "maybe",
+    });
+    expect(strict.explained?.excludedReason).toContain("strict trust");
+
+    const own = rankSkills("hey hi hello", [skill({ id: "hey-hi-hello" })], {
+      explainId: "hey-hi-hello",
+    });
+    expect(own.explained?.excludedReason).toContain("entry skill");
+  });
+
+  it("returns no explanation for an unknown skill id", () => {
+    const result = rankSkills("security audit", [skill({ id: "known" })], {
+      explainId: "missing",
+    });
+    expect(result.explained).toBeUndefined();
+  });
+
   it("keeps scores stable when unrelated skills are added", () => {
     const target = skill({
       id: "security-audit",

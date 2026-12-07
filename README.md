@@ -123,6 +123,8 @@ with `hey-hi-hello init --hook claude --remove`.
 | `hey-hi-hello init --hook claude` | Wires automatic routing into Claude Code. |
 | `hey-hi-hello vault move --all` | Moves unused skills into the vault (dry run; `--yes` applies). |
 | `hey-hi-hello status` | Shows the estimated tokens saved per turn. |
+| `hey-hi-hello inventory` | Lists every skill, where it lives, and its trust. |
+| `hey-hi-hello explain <skill> "<task>"` | Says why one skill matched or did not. |
 
 `scan`, `rank` and `init` take `--json` for machine-readable output. Every flag
 and exit code is in [docs/CLI.md](docs/CLI.md).
@@ -141,13 +143,15 @@ Working today, verified on Linux:
 - Moves skills into the vault and restores them losslessly
   (`vault move/restore`, dry run by default, hash-verified), and `status`
   reports the estimated per-turn token saving.
-- 141 automated tests; `scan` and `rank` never write to your files.
+- `inventory` lists every skill with its location and trust, and `explain`
+  shows why one skill did or did not match a prompt.
+- 148 automated tests; `scan` and `rank` never write to your files.
 
 In development, in order:
 
 - Hook mode for the other agents (Codex, OpenCode, Cursor keep using the entry
   skill until then).
-- `explain`, `inventory`, `doctor`, and the remaining config budgets.
+- `doctor`, `config`, and the remaining config budgets.
 
 Known limitations: npm publishing comes last, so there is no `npx` yet; and
 Windows and macOS are implemented but not yet tested.
