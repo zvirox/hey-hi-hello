@@ -237,7 +237,9 @@ public repository.
 ### CI Pipeline (GitHub Actions)
 
 `.github/workflows/ci.yml` runs `biome check`, `tsc --noEmit`, and `vitest run`
-on `ubuntu-latest`, `macos-latest`, and `windows-latest` against Node 20.x and
-22.x, plus a job that asserts the tarball contains `dist/cli.js` and nothing
-from `docs/` or `tests/` and audits the runtime dependencies. The local
-equivalents of these gates are `npm run check` and `npm pack --dry-run`.
+on Ubuntu and Windows against Node 20.x and 22.x, and on macOS against 22.x,
+plus a job that asserts the tarball contains `dist/cli.js` and nothing from
+`docs/` or `tests/` and audits the runtime dependencies. macOS pins the Intel
+image (`macos-15-intel`) because `macos-latest` is macOS 26 arm64, whose hosted
+runners queue long enough that GitHub cancels the job before it starts. The
+local equivalents of these gates are `npm run check` and `npm pack --dry-run`.
