@@ -22,7 +22,7 @@ into your agent skill directories, can merge a hook into
 | `explain <skill> "<prompt>"` | Why one skill was or was not selected for a prompt: score, band, matched terms and fields, or the reason it was excluded (disabled, strict trust, no match, below minimum). |
 | `doctor` | Health check: config validity, entry skill installed and its command runnable, hook installed and actually executed, vault manifest consistent with disk, privacy switches, index cache readable. Read-only. |
 | `hook` | Reads a Claude Code `UserPromptSubmit` event as JSON on stdin and prints the matching skill files. Wired automatically by `init --hook claude`; not meant to be run by hand. Always exits `0` and prints nothing on error. |
-| `init` | Installs the `hey-hi-hello` entry-point `SKILL.md` into the agents it detects (`claude`, `codex`, `opencode`, `cursor`), optionally wires the Claude Code hook, and optionally creates the vault directory. |
+| `init` | Installs the `hey-hi-hello` entry-point `SKILL.md` into the agents you choose (`claude`, `codex`, `opencode`, `cursor`), optionally creates the vault directory, and optionally wires the Claude Code hook. |
 
 ## Flags
 
@@ -92,9 +92,16 @@ hey-hi-hello init --hook claude              # entry skill + automatic Claude Co
 hey-hi-hello init --hook claude --remove     # remove the hook again
 ```
 
-In a non-interactive shell without `--yes` or `--agents`, `init` fails closed:
-no filesystem changes, exit code `2`, and one line naming the flag it needs.
-`--hook claude` counts as an explicit target, so it works non-interactively.
+In a non-interactive shell without `--yes` or `--agents` — including `--json`
+mode — `init` fails closed: no filesystem changes, exit code `2`, and one line
+naming the flag it needs. `--hook claude` counts as an explicit target, so it
+works non-interactively.
+
+Run `init` with no flags in a terminal and you get the setup wizard
+(`@clack/prompts`): a multi-select of agents with the detected ones
+pre-selected, a vault creation question, a hook wiring question when Claude is
+selected, a plan summary, and a final confirmation. Cancelling at any prompt
+(`Esc` or `Ctrl-C`) installs nothing.
 
 ## The vault
 

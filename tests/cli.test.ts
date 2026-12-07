@@ -518,6 +518,16 @@ describe("init command", () => {
     expect(fs.existsSync(path.join(home, ".claude/skills"))).toBe(false);
   });
 
+  it("fails closed in text mode without flags too", () => {
+    fs.mkdirSync(path.join(home, ".claude"), { recursive: true });
+
+    const result = run(["init"]);
+
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain("Non-interactive shell detected");
+    expect(fs.existsSync(path.join(home, ".claude/skills"))).toBe(false);
+  });
+
   it("installs the entry-point skill into detected agents with --yes", () => {
     fs.mkdirSync(path.join(home, ".claude"), { recursive: true });
 

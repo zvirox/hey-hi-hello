@@ -77,7 +77,7 @@ Every phase must preserve these reconciled rules from the core specifications:
   - [x] Non-TTY / CI fail-closed guard (`!process.stdin.isTTY || process.env.CI` exits non-zero with the flag hint and zero mutations).
   - [x] Accessible scriptable flags: `--yes` / `-y`, `--agents <list>`, `--vault`, `--hook <agent>` / `--remove`, `--no-hooks`.
   - [x] Claude Code hook wiring: `hey-hi-hello hook` plus `init --hook claude [--remove]`, which merges into `~/.claude/settings.json` after backing it up.
-  - [ ] Replace the single confirmation question with the accessible `@clack/prompts` flow.
+  - [x] Replace the single confirmation question with the accessible `@clack/prompts` flow. Verified in a real TTY (tmux): detected agents pre-selected, vault and hook questions, plan summary, cancel installs nothing, `--json`/CI fail closed.
 - [x] **Index Cache:** `~/.hey-hi-hello/index.json` with `mtime`/content-hash invalidation. Repeat runs measured ~124 ms on 163 skills; the first uncached run is still ~210 ms, above the `< 150 ms` cold-start target.
 
 ### Exit Criteria

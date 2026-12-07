@@ -2,7 +2,6 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { performance } from "node:perf_hooks";
-import { createInterface } from "node:readline/promises";
 import { fileURLToPath } from "node:url";
 import { Command, CommanderError } from "commander";
 import {
@@ -15,13 +14,14 @@ import {
 } from "./config.js";
 import { type DoctorReport, runDoctor } from "./doctor.js";
 import { runHook } from "./hook.js";
-import { detectAgents, parseAgentList, runInit } from "./init.js";
+import { parseAgentList, runInit } from "./init.js";
 import { type RankExplanation, rankSkills } from "./ranker.js";
 import { scanSkills } from "./scanner.js";
 import { type StatusReport, collectStatus, formatTokens } from "./status.js";
 import { sanitizeDisplay } from "./text.js";
 import type { DeferReason, ErrorOutput, RankOutput, ScanIssue, ScanResult } from "./types.js";
 import { VaultError, type VaultResult, vaultMove, vaultRestore } from "./vault.js";
+import { runInitWizard } from "./wizard.js";
 
 const MAX_TEXT_ISSUES = 20;
 
@@ -892,13 +892,15 @@ program
       if (opts.hook !== undefined && !opts.hooks) {
         throw usageError("--no-hooks cannot be combined with --hook.");
       }
-      const hookAgent = opts.hook?.toLowerCase();
-      if (hookAgent !== undefined && hookAgent !== "claude") {
+      const requestedHook = opts.hook?.toLowerCase();
+      if (requestedHook !== undefined && requestedHook !== "claude") {
         throw usageError(`Hooks are only supported for claude so far (got "${opts.hook}").`);
       }
+      let hookAgent: "claude" | undefined = requestedHook;
 
       let agents = resolveAgentOption(opts.agents);
-      const nonInteractive = !process.stdin.isTTY || Boolean(process.env.CI);
+      let vaultRequested = opts.vault;
+      const nonInteractive = !process.stdin.isTTY || Boolean(process.env.CI) || opts.json;
 
       if (!opts.remove && !opts.yes && agents === undefined && hookAgent === undefined) {
         if (nonInteractive) {
@@ -907,18 +909,13 @@ program
           );
         }
 
-        const detected = detectAgents();
-        const names = detected.map((entry) => entry.agent).join(", ") || "none";
-        const prompt = createInterface({ input: process.stdin, output: process.stdout });
-        const answer = await prompt.question(
-          `Install hey-hi-hello for detected agents (${names})? [y/N] `,
-        );
-        prompt.close();
-
-        if (!/^y(es)?$/i.test(answer.trim())) {
-          writeText("Cancelled. No files were changed.");
-          return;
-        }
+        const choices = await runInitWizard({
+          ...(opts.vault ? { vault: true } : {}),
+        });
+        if (choices === undefined) return;
+        agents = choices.agents;
+        vaultRequested = choices.vault;
+        hookAgent = choices.hook;
       }
 
       // An explicit hook target is also an explicit skill target for that agent.
@@ -929,7 +926,7 @@ program
       const result = runInit({
         ...(opts.yes ? { yes: true } : {}),
         ...(agents !== undefined ? { agents } : {}),
-        ...(opts.vault
+        ...(vaultRequested
           ? { vault: true, vaultDir: resolveVaultPath(loadAppConfig(undefined).config) }
           : {}),
         ...(hookAgent !== undefined ? { hook: hookAgent } : {}),
