@@ -87,6 +87,21 @@ chain in `dependencyIssues` and `explain` shows it for that skill.
 "Enforced? = Parsed only" means the key is accepted and validated but has no
 effect yet; the phase column says when it will.
 
+### Paths on Windows
+
+Write a Windows path either unquoted or single-quoted:
+
+```yaml
+safety:
+  trusted_directories:
+    - C:\Users\me\.agents\skills    # literal backslashes in a plain scalar
+    - 'C:\Users\me\other'           # literal backslashes in single quotes
+```
+
+Double quotes do **not** work: YAML treats `\` there as an escape character, so
+`- "C:\Users\me"` is an invalid escape sequence and the config fails to parse.
+`~` expands to your home directory on every platform.
+
 `vault.enabled: false` does not delete anything: it only removes the vault
 directory from discovery, so a moved skill stops being injected *and* stops
 being routed. `doctor` warns when a non-empty vault is hidden this way.
