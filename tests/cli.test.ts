@@ -1556,6 +1556,78 @@ describe("lazy-loaded wizard", () => {
   });
 });
 
+describe("lazy update module", () => {
+  it("hook, rank and scan run without the update chunk; update itself needs it", () => {
+    const cliText = fs.readFileSync(path.resolve("dist/cli.js"), "utf8");
+    expect(cliText).toContain('import("./update-');
+    expect(cliText).not.toContain('from "./update-');
+
+    writeSkill(
+      home,
+      ".agents/skills/frontend-ui",
+      "name: frontend-ui\ndescription: design accessible dashboards and settings screens",
+    );
+
+    // Isolated bundle copy with the update chunk deleted (node_modules linked).
+    const isolated = path.join(root, "isolated-update");
+    fs.mkdirSync(isolated, { recursive: true });
+    const updateChunks = fs.readdirSync("dist").filter((file) => /^update-.*\.js$/.test(file));
+    expect(updateChunks.length).toBeGreaterThan(0);
+    for (const file of fs.readdirSync("dist")) {
+      if (file.endsWith(".js") && !updateChunks.includes(file)) {
+        fs.copyFileSync(path.join("dist", file), path.join(isolated, file));
+      }
+    }
+    const isolatedModules = path.join(isolated, "node_modules");
+    fs.mkdirSync(isolatedModules);
+    for (const entry of fs.readdirSync("node_modules")) {
+      const target = path.resolve("node_modules", entry);
+      const type = fs.statSync(target).isDirectory() ? "junction" : "file";
+      fs.symlinkSync(target, path.join(isolatedModules, entry), type);
+    }
+
+    const cli = path.join(isolated, "cli.js");
+    const env = {
+      ...process.env,
+      HOME: home,
+      USERPROFILE: home,
+      CI: "",
+      NO_COLOR: "1",
+      VITEST: "",
+    };
+    const hook = spawnSync(process.execPath, [cli, "hook"], {
+      encoding: "utf8",
+      cwd: project,
+      input: JSON.stringify({
+        hook_event_name: "UserPromptSubmit",
+        prompt: "design an accessible settings dashboard",
+        cwd: project,
+      }),
+      env,
+      timeout: 30_000,
+    });
+    expect(hook.status, hook.stderr).toBe(0);
+    expect(hook.stdout).toContain("Relevant skills for this task (read before starting):");
+
+    const scan = spawnSync(process.execPath, [cli, "scan", "--json"], {
+      encoding: "utf8",
+      cwd: project,
+      env,
+      timeout: 30_000,
+    });
+    expect(scan.status, scan.stderr).toBe(0);
+
+    const update = spawnSync(process.execPath, [cli, "update", "--check", "--json"], {
+      encoding: "utf8",
+      cwd: project,
+      env,
+      timeout: 30_000,
+    });
+    expect(update.status).not.toBe(0);
+    expect(`${update.stdout}${update.stderr}`).toContain("update-");
+  });
+});
+
 describe("configured vault path", () => {
   it("moves and discovers skills through vault.path from --config", () => {
     writeSkill(home, ".claude/skills/alpha", "name: alpha\ndescription: alpha skill");

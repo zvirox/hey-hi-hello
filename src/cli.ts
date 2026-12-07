@@ -20,6 +20,7 @@ import { scanSkills } from "./scanner.js";
 import { type StatusReport, collectStatus, formatTokens } from "./status.js";
 import { sanitizeDisplay } from "./text.js";
 import type { DeferReason, ErrorOutput, RankOutput, ScanIssue, ScanResult } from "./types.js";
+import type { UpdateOutcome } from "./update.js";
 import { VaultError, type VaultResult, vaultMove, vaultRestore } from "./vault.js";
 
 const MAX_TEXT_ISSUES = 20;
@@ -266,6 +267,56 @@ function printRefresh(result: ReturnType<typeof runInitRefresh>): void {
   }
   for (const warning of result.warnings) {
     writeText(`  note: ${sanitizeDisplay(warning)}`);
+  }
+}
+
+function printUpdate(outcome: UpdateOutcome): void {
+  writeText("Hey-Hi-Hello — Update\n");
+  switch (outcome.action) {
+    case "check":
+    case "current": {
+      writeText(`\n  current   ${outcome.current}\n`);
+      if (outcome.latest !== undefined) writeText(`  latest    ${outcome.latest}\n`);
+      writeText(
+        outcome.updateAvailable
+          ? "\n  A newer version is available. Run `hey-hi-hello update` to upgrade.\n"
+          : "\n  Already up to date.\n",
+      );
+      if (outcome.installMethod !== "npm-global") {
+        writeText(`  install   ${outcome.installMethod}\n`);
+      }
+      if (outcome.entrySkillStale) {
+        writeText("  Your installed entry skill is stale; run `hey-hi-hello init --refresh`.\n");
+      }
+      return;
+    }
+    case "dry-run": {
+      writeText(`\n${outcome.message}\n`);
+      for (const command of outcome.plannedCommands ?? []) {
+        writeText(`  $ ${command}\n`);
+      }
+      return;
+    }
+    case "updated": {
+      writeText(`\n${outcome.message}\n`);
+      if (outcome.refresh !== undefined) {
+        writeText("\n");
+        printRefresh(outcome.refresh);
+      }
+      if (outcome.rollbackCommands !== undefined && outcome.rollbackCommands.length > 0) {
+        writeText("\nRollback:\n");
+        for (const command of outcome.rollbackCommands) {
+          writeText(`  $ ${command}\n`);
+        }
+      }
+      return;
+    }
+    case "instructions":
+    case "cancelled":
+    case "refused": {
+      writeText(`\n${outcome.message}\n`);
+      return;
+    }
   }
 }
 
@@ -1017,6 +1068,81 @@ program
       if (result.hookError !== undefined) {
         throw new CliError("CONFIG", result.hookError);
       }
+    },
+  );
+
+program
+  .command("update")
+  .description(
+    "Check npm for a newer hey-hi-hello and upgrade in place (npm-global installs; other install methods get instructions)",
+  )
+  .option("--check", "Only report current vs latest; change nothing", false)
+  .option(
+    "-y, --yes",
+    "Skip confirmation (required for major upgrades and non-interactive runs)",
+    false,
+  )
+  .option("--dry-run", "Show what would run; run nothing", false)
+  .option("--tag <name>", "npm dist-tag or version to resolve (default: latest)")
+  .option("--json", "Output machine-readable JSON", false)
+  .option("--pretty", "Pretty-print JSON output", false)
+  .action(
+    async (opts: {
+      check: boolean;
+      yes: boolean;
+      dryRun: boolean;
+      tag?: string;
+      json: boolean;
+      pretty: boolean;
+    }) => {
+      if (opts.tag !== undefined && !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(opts.tag)) {
+        throw usageError(`Invalid --tag "${opts.tag}": expected an npm dist-tag name.`);
+      }
+      // Lazy: the update module (and the npm spawns behind it) loads only
+      // when the user explicitly runs update. No other command imports it.
+      const { UpdateError, runUpdate } = await import("./update.js");
+      let outcome: Awaited<ReturnType<typeof runUpdate>>;
+      try {
+        outcome = await runUpdate({
+          checkOnly: opts.check,
+          yes: opts.yes,
+          dryRun: opts.dryRun,
+          ...(opts.tag !== undefined ? { tag: opts.tag } : {}),
+          interactive: Boolean(process.stdin.isTTY) && !process.env.CI && !opts.json,
+        });
+      } catch (err) {
+        if (err instanceof UpdateError) throw new CliError("INTERNAL", err.message, 1);
+        throw err;
+      }
+      if (outcome.action === "refused") {
+        throw new CliError("USAGE", outcome.message, 2);
+      }
+      if (opts.json) {
+        writeJson(
+          outcome.action === "check"
+            ? {
+                ok: true,
+                current: outcome.current,
+                latest: outcome.latest,
+                updateAvailable: outcome.updateAvailable,
+                installMethod: outcome.installMethod,
+              }
+            : {
+                ok: true,
+                action: outcome.action,
+                current: outcome.current,
+                latest: outcome.latest ?? null,
+                tag: outcome.tag,
+                installMethod: outcome.installMethod,
+                updateAvailable: outcome.updateAvailable,
+                refresh: outcome.refresh ?? null,
+                rollbackCommands: outcome.rollbackCommands ?? [],
+              },
+          opts.pretty,
+        );
+        return;
+      }
+      printUpdate(outcome);
     },
   );
 
