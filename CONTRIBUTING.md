@@ -31,6 +31,11 @@ not argued about.
 6. **Never claim an unverified capability.** Adapters report
    `loaded_verified` / `invocation_requested` honestly; unknown support is
    reported as manual fallback rather than assumed.
+7. **Manifest migrations are forever.** Any change to the vault manifest
+   format ships with a migration step in `MANIFEST_MIGRATIONS`
+   (`src/vault.ts`) and a test fixture of the previous version. Older
+   manifests migrate (backed up first); newer ones are refused with an
+   update hint — never strand a user's vault.
 
 ## Setup
 

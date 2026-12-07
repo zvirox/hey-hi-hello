@@ -2,9 +2,11 @@ import fs from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  VAULT_MANIFEST_VERSION,
   discoverNativeSkills,
   hashPath,
   loadManifest,
+  migrateManifest,
   movePath,
   resolveManifestPath,
   resolveVaultDir,
@@ -240,5 +242,98 @@ describe("movePath", () => {
     expect(() => movePath(source, destination, "sha256:wrong")).toThrow(/did not match/);
     expect(exists(source)).toBe(true);
     expect(exists(destination)).toBe(false);
+  });
+});
+
+describe("manifest migration", () => {
+  const manifestPath = (): string => resolveManifestPath(home, resolveVaultDir(home));
+
+  function downgradeManifestToV0(): string {
+    const parsed = JSON.parse(fs.readFileSync(manifestPath(), "utf8")) as {
+      version: number;
+      entries: unknown[];
+    };
+    const v0 = `${JSON.stringify({ ...parsed, version: 0 }, null, 2)}\n`;
+    fs.writeFileSync(manifestPath(), v0);
+    return v0;
+  }
+
+  function manifestBackups(): string[] {
+    try {
+      return fs
+        .readdirSync(path.dirname(manifestPath()))
+        .filter((file) => file.startsWith("manifest.json.bak-"))
+        .sort();
+    } catch {
+      return [];
+    }
+  }
+
+  it("migrates a v0 manifest on applied restore and restores byte-identically", () => {
+    setup();
+    const originalAlpha = readSkill(path.join(home, ".claude/skills/alpha"));
+    vaultMove({ homeDir: home, all: true, yes: true });
+    downgradeManifestToV0();
+
+    const result = vaultRestore({ homeDir: home, all: true, yes: true });
+
+    expect(result.mode).toBe("applied");
+    expect(readSkill(path.join(home, ".claude/skills/alpha"))).toBe(originalAlpha);
+    const migrated = JSON.parse(fs.readFileSync(manifestPath(), "utf8")) as { version: number };
+    expect(migrated.version).toBe(VAULT_MANIFEST_VERSION);
+  });
+
+  it.skipIf(process.platform === "win32")(
+    "backs up the v0 manifest (0600) before migrating",
+    () => {
+      setup();
+      vaultMove({ homeDir: home, all: true, yes: true });
+      const v0 = downgradeManifestToV0();
+
+      vaultRestore({ homeDir: home, all: true, yes: true });
+
+      expect(manifestBackups()).toHaveLength(1);
+      const backup = path.join(path.dirname(manifestPath()), manifestBackups()[0] ?? "");
+      expect(fs.readFileSync(backup, "utf8")).toBe(v0);
+      expect(fs.statSync(backup).mode & 0o777).toBe(0o600);
+    },
+  );
+
+  it("loads and dry-runs a v0 manifest in memory only, writing nothing", () => {
+    setup();
+    vaultMove({ homeDir: home, all: true, yes: true });
+    const v0 = downgradeManifestToV0();
+
+    const loaded = loadManifest(manifestPath());
+    expect(loaded.version).toBe(VAULT_MANIFEST_VERSION);
+    expect(loaded.entries.length).toBeGreaterThan(0);
+
+    const dry = vaultRestore({ homeDir: home, all: true });
+    expect(dry.mode).toBe("dry-run");
+    expect(fs.readFileSync(manifestPath(), "utf8")).toBe(v0);
+    expect(manifestBackups()).toHaveLength(0);
+  });
+
+  it("refuses a newer manifest with an update hint", () => {
+    setup();
+    vaultMove({ homeDir: home, all: true, yes: true });
+    const parsed = JSON.parse(fs.readFileSync(manifestPath(), "utf8")) as object;
+    fs.writeFileSync(manifestPath(), JSON.stringify({ ...parsed, version: 99 }));
+
+    expect(() => loadManifest(manifestPath())).toThrow(/newer hey-hi-hello/);
+    expect(() => vaultRestore({ homeDir: home, all: true, yes: true })).toThrow(
+      /hey-hi-hello update/,
+    );
+  });
+
+  it("migrateManifest treats a missing version as v0 and validates entries", () => {
+    expect(migrateManifest({ entries: [] }, "/tmp/manifest.json")).toEqual({
+      version: VAULT_MANIFEST_VERSION,
+      entries: [],
+    });
+    expect(() =>
+      migrateManifest({ version: 1, entries: [{ skillId: 1 }] }, "/tmp/manifest.json"),
+    ).toThrow(/malformed entry/);
+    expect(() => migrateManifest([], "/tmp/manifest.json")).toThrow(/JSON object/);
   });
 });

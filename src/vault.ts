@@ -172,6 +172,78 @@ export function readSkillSummary(skillDir: string): { name: string; description:
   }
 }
 
+type ManifestMigration = (raw: Record<string, unknown>) => Record<string, unknown>;
+
+/**
+ * Upgrade steps keyed by the version they upgrade FROM. A future manifest
+ * format change adds one step here (plus a test fixture of the previous
+ * version — see CONTRIBUTING.md) instead of stranding existing vaults.
+ * v0 → v1 is identity-plus-version: v1 entries already carry every field
+ * the current shape validates.
+ */
+const MANIFEST_MIGRATIONS: Record<number, ManifestMigration> = {
+  0: (raw) => ({ ...raw, version: 1 }),
+};
+
+function manifestVersionOf(raw: unknown): number {
+  if (typeof raw === "object" && raw !== null && !Array.isArray(raw)) {
+    const version = (raw as { version?: unknown }).version;
+    if (typeof version === "number") return version;
+  }
+  return 0;
+}
+
+/**
+ * Validate a parsed manifest of any known older version and migrate it to
+ * the current one, in memory. A newer manifest (written by a newer
+ * hey-hi-hello) is refused with an update hint rather than misread.
+ */
+export function migrateManifest(raw: unknown, manifestPath: string): VaultManifest {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+    throw new VaultError(`${manifestPath} must contain a JSON object.`);
+  }
+  let candidate = raw as Record<string, unknown>;
+  let version = manifestVersionOf(candidate);
+  if (version > VAULT_MANIFEST_VERSION) {
+    throw new VaultError(
+      `${manifestPath} was written by a newer hey-hi-hello (manifest version ${version}; ` +
+        `this version supports up to ${VAULT_MANIFEST_VERSION}). Run \`hey-hi-hello update\` ` +
+        `or install the newer release, then retry.`,
+    );
+  }
+  while (version < VAULT_MANIFEST_VERSION) {
+    const step = MANIFEST_MIGRATIONS[version];
+    if (step === undefined) {
+      throw new VaultError(
+        `${manifestPath} has an unsupported shape (expected version ${VAULT_MANIFEST_VERSION}).`,
+      );
+    }
+    candidate = step(candidate);
+    version++;
+  }
+  if (!Array.isArray(candidate.entries)) {
+    throw new VaultError(
+      `${manifestPath} has an unsupported shape (expected version ${VAULT_MANIFEST_VERSION}).`,
+    );
+  }
+  const entries = candidate.entries as VaultManifestEntry[];
+  for (const entry of entries) {
+    const value = entry as Partial<VaultManifestEntry> | null;
+    if (
+      typeof value !== "object" ||
+      value === null ||
+      typeof value.skillId !== "string" ||
+      typeof value.originalPath !== "string" ||
+      typeof value.vaultPath !== "string" ||
+      typeof value.contentHash !== "string" ||
+      (value.kind !== "directory" && value.kind !== "symlink")
+    ) {
+      throw new VaultError(`${manifestPath} contains a malformed entry.`);
+    }
+  }
+  return { version: VAULT_MANIFEST_VERSION, entries };
+}
+
 export function loadManifest(manifestPath: string): VaultManifest {
   let raw: string;
   try {
@@ -189,30 +261,47 @@ export function loadManifest(manifestPath: string): VaultManifest {
   } catch {
     throw new VaultError(`${manifestPath} is not valid JSON; refusing to touch the vault.`);
   }
-  if (typeof parsed !== "object" || parsed === null) {
-    throw new VaultError(`${manifestPath} must contain a JSON object.`);
-  }
-  const candidate = parsed as Partial<VaultManifest>;
-  if (candidate.version !== VAULT_MANIFEST_VERSION || !Array.isArray(candidate.entries)) {
-    throw new VaultError(
-      `${manifestPath} has an unsupported shape (expected version ${VAULT_MANIFEST_VERSION}).`,
-    );
-  }
-  for (const entry of candidate.entries) {
-    const value = entry as Partial<VaultManifestEntry> | null;
-    if (
-      typeof value !== "object" ||
-      value === null ||
-      typeof value.skillId !== "string" ||
-      typeof value.originalPath !== "string" ||
-      typeof value.vaultPath !== "string" ||
-      typeof value.contentHash !== "string" ||
-      (value.kind !== "directory" && value.kind !== "symlink")
-    ) {
-      throw new VaultError(`${manifestPath} contains a malformed entry.`);
+  // Read-only migration: older manifests load fine for status/doctor/restore
+  // planning, but nothing is written here. ensureManifestMigrated persists.
+  return migrateManifest(parsed, manifestPath);
+}
+
+/**
+ * Load the manifest for a mutating vault command, persisting any needed
+ * migration first: the original file is backed up (`manifest.json.bak-*`,
+ * mode 0600) and the migrated manifest written atomically, so an upgrade
+ * never strands or silently rewrites a vault.
+ */
+export function ensureManifestMigrated(manifestPath: string): VaultManifest {
+  let raw: string;
+  try {
+    raw = fs.readFileSync(manifestPath, "utf8");
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") {
+      return { version: VAULT_MANIFEST_VERSION, entries: [] };
     }
+    throw new VaultError(`Cannot read ${manifestPath}: ${String(err)}`);
   }
-  return { version: candidate.version, entries: candidate.entries };
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    throw new VaultError(`${manifestPath} is not valid JSON; refusing to touch the vault.`);
+  }
+  const manifest = migrateManifest(parsed, manifestPath);
+  if (manifestVersionOf(parsed) < VAULT_MANIFEST_VERSION) {
+    const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+    let backupPath = `${manifestPath}.bak-${stamp}`;
+    let counter = 1;
+    while (fs.existsSync(backupPath)) {
+      backupPath = `${manifestPath}.bak-${stamp}-${counter}`;
+      counter++;
+    }
+    fs.writeFileSync(backupPath, raw, { encoding: "utf8", mode: 0o600 });
+    saveManifest(manifestPath, manifest);
+  }
+  return manifest;
 }
 
 /** Atomic: a crash leaves the previous manifest or the new one, never half. */
@@ -337,7 +426,9 @@ export function vaultMove(options: VaultMoveOptions = {}): VaultResult {
   const homeDir = options.homeDir ?? os.homedir();
   const vaultPath = options.vaultDir ?? resolveVaultDir(homeDir);
   const manifestPath = resolveManifestPath(homeDir, vaultPath);
-  const manifest = loadManifest(manifestPath);
+  // Applied runs persist a needed manifest migration (with backup) first;
+  // dry runs only ever read.
+  const manifest = options.yes ? ensureManifestMigrated(manifestPath) : loadManifest(manifestPath);
   const keep = new Set([ENTRY_SKILL_ID, ...(options.keep ?? [])]);
   const wanted = new Set(options.skillIds ?? []);
 
@@ -438,7 +529,7 @@ export function vaultRestore(options: VaultRestoreOptions = {}): VaultResult {
   const homeDir = options.homeDir ?? os.homedir();
   const vaultPath = options.vaultDir ?? resolveVaultDir(homeDir);
   const manifestPath = resolveManifestPath(homeDir, vaultPath);
-  const manifest = loadManifest(manifestPath);
+  const manifest = options.yes ? ensureManifestMigrated(manifestPath) : loadManifest(manifestPath);
   const wanted = new Set(options.skillIds ?? []);
 
   if (!options.all && wanted.size === 0) {
