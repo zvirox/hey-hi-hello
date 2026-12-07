@@ -11,6 +11,8 @@
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-22C55E?style=flat-square&labelColor=0F172A" alt="License: MIT" /></a>
   <a href="#install"><img src="https://img.shields.io/badge/node-%3E%3D20-22C55E?style=flat-square&logo=node.js&logoColor=white&labelColor=0F172A" alt="Requires Node.js 20 or newer" /></a>
+  <a href="https://github.com/zvirox/hey-hi-hello/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/zvirox/hey-hi-hello/ci.yml?branch=main&style=flat-square&label=CI&labelColor=0F172A" alt="CI status" /></a>
+  <a href="https://www.npmjs.com/package/hey-hi-hello"><img src="https://img.shields.io/badge/npm-pending publishing-F59E0B?style=flat-square&logo=npm&logoColor=white&labelColor=0F172A" alt="npm: not published yet" /></a>
 </p>
 
 <a id="top"></a>
@@ -112,6 +114,14 @@ The hook prints the matching skill files just before Claude answers. It fails
 silent on any error, so a broken install can never block your prompt. The
 command merges into `~/.claude/settings.json` after backing it up; remove it
 with `hey-hi-hello init --hook claude --remove`.
+
+| Agent | Install | Automatic routing |
+| :--- | :--- | :--- |
+| Claude Code | `init --yes` / `init --hook claude` | Yes, via its `UserPromptSubmit` hook |
+| Codex | `init --yes` | Not yet — use `/hey-hi-hello` in a prompt |
+| OpenCode | `init --yes` | Not yet — use `/hey-hi-hello` in a prompt |
+| Cursor | `init --yes` | Not yet — use `/hey-hi-hello` in a prompt |
+| Antigravity | `npx skills add zvirox/hey-hi-hello` | Not yet, and its paths are unverified |
 
 ## Commands
 

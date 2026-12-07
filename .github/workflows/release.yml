@@ -1,0 +1,53 @@
+name: Release
+
+# Trusted publishing: no npm token exists in this repository. GitHub's OIDC
+# token is what npm checks, which is the whole point. Reproduce the
+# configuration at https://docs.npmjs.com/trusted-publishers/.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  publish:
+    name: publish to npm
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: read
+      id-token: write # the only credential GitHub hands this job
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+
+      - name: Fail if the release tag and package.json disagree
+        # `release` events run on the target branch, so the tag arrives in the
+        # event payload rather than GITHUB_REF_NAME; a manual run has no tag.
+        env:
+          TAG_NAME: ${{ github.event.release.tag_name }}
+        run: |
+          if [ -z "$TAG_NAME" ]; then
+            echo "No release tag in context (manual run); publishing the package.json version"
+            exit 0
+          fi
+          tag="${TAG_NAME#v}"
+          version=$(node -p "require('./package.json').version")
+          if [ "$tag" != "$version" ]; then
+            echo "Release $TAG_NAME does not match package.json $version."
+            exit 1
+          fi
+
+      # Suite, lint, and a build; a red gate here stops the publish.
+      - run: npm run check
+
+      - name: Show what will ship
+        run: npm pack --dry-run --ignore-scripts
+
+      - run: npm publish --provenance --access public
