@@ -25,11 +25,12 @@ afterEach(() => {
 
 function run(
   args: string[],
-  options: { cwd?: string; home?: string; env?: Record<string, string> } = {},
+  options: { cwd?: string; home?: string; env?: Record<string, string>; input?: string } = {},
 ) {
   const result = spawnSync(process.execPath, [CLI, ...args], {
     encoding: "utf8",
     cwd: options.cwd ?? project,
+    input: options.input,
     env: {
       ...process.env,
       HOME: options.home ?? home,
@@ -426,5 +427,192 @@ describe("packaging", () => {
     expect(fs.readFileSync(path.join(pkgRoot, "SKILL.md"), "utf8")).toContain(
       "{{HEY_HI_HELLO_COMMAND}}",
     );
+  });
+});
+
+describe("hook command", () => {
+  const event = (prompt: string): string =>
+    JSON.stringify({
+      hook_event_name: "UserPromptSubmit",
+      session_id: "ses-test",
+      cwd: project,
+      prompt,
+    });
+
+  it("prints a short hint block with the matching skill files", () => {
+    writeSkill(
+      home,
+      ".agents/skills/frontend-ui",
+      "name: frontend-ui\ndescription: design accessible dashboards and settings screens",
+    );
+
+    const result = run(["hook"], { input: event("design an accessible settings dashboard") });
+
+    expect(result.status).toBe(0);
+    expect(result.stderr).toBe("");
+    expect(result.stdout).toContain("Relevant skills for this task (read before starting):");
+    expect(result.stdout).toContain("- frontend-ui — ");
+    expect(result.stdout).toContain(path.join(home, ".agents/skills/frontend-ui/SKILL.md"));
+    expect(result.stdout.trim().split("\n")).toHaveLength(2);
+  });
+
+  it("stays silent for greetings, unmatched prompts, foreign events, bad JSON and its own output", () => {
+    writeSkill(
+      home,
+      ".agents/skills/frontend-ui",
+      "name: frontend-ui\ndescription: design accessible dashboards and settings screens",
+    );
+
+    const inputs = [
+      event("hi"),
+      event("quantum chromodynamics lattice"),
+      event("Relevant skills for this task (read before starting):\n- frontend-ui"),
+      JSON.stringify({ hook_event_name: "PreToolUse", prompt: "design a settings dashboard" }),
+      "{not json",
+      "",
+    ];
+
+    for (const input of inputs) {
+      const result = run(["hook"], { input });
+      expect(result.status, input).toBe(0);
+      expect(result.stdout, input).toBe("");
+      expect(result.stderr, input).toBe("");
+    }
+  });
+
+  it("fails silent when the config is invalid", () => {
+    fs.writeFileSync(path.join(root, "bad.yaml"), "ranking: [\n");
+
+    const result = run(["hook"], {
+      input: event("design an accessible settings dashboard"),
+      env: { HEY_HI_HELLO_CONFIG: path.join(root, "bad.yaml") },
+    });
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toBe("");
+  });
+});
+
+describe("init hook wiring", () => {
+  interface TestHookGroup {
+    hooks?: Array<{ command?: string }>;
+    [key: string]: unknown;
+  }
+  interface TestSettings {
+    hooks?: Record<string, TestHookGroup[]>;
+    [key: string]: unknown;
+  }
+
+  const settingsPath = (): string => path.join(home, ".claude/settings.json");
+  const readSettings = (): TestSettings =>
+    JSON.parse(fs.readFileSync(settingsPath(), "utf8")) as TestSettings;
+
+  const hookCommands = (): string[] =>
+    (readSettings().hooks?.UserPromptSubmit ?? []).flatMap((group) =>
+      (group.hooks ?? []).map((hook) => hook.command ?? ""),
+    );
+
+  it("wires a runnable hook non-interactively, is idempotent, and removes it", () => {
+    fs.mkdirSync(path.join(home, ".claude"), { recursive: true });
+    writeSkill(
+      home,
+      ".agents/skills/frontend-ui",
+      "name: frontend-ui\ndescription: design accessible dashboards and settings screens",
+    );
+
+    const first = run(["init", "--hook", "claude", "--json"]);
+    expect(first.status).toBe(0);
+    const firstOutput = parseJson(first) as {
+      hook: { status: string };
+      installed: Array<{ agent: string }>;
+    };
+    expect(firstOutput.hook.status).toBe("installed");
+    expect(firstOutput.installed).toEqual([expect.objectContaining({ agent: "claude" })]);
+
+    const commands = hookCommands();
+    expect(commands).toHaveLength(1);
+    expect(commands[0]).toMatch(/ hook$/);
+
+    // The command Claude Code would run must produce the hint block.
+    const executed = spawnSync(commands[0] ?? "", {
+      encoding: "utf8",
+      shell: true,
+      input: JSON.stringify({
+        hook_event_name: "UserPromptSubmit",
+        prompt: "design an accessible settings dashboard",
+        cwd: project,
+      }),
+      env: { ...process.env, HOME: home, VITEST: "" },
+      timeout: 30_000,
+    });
+    expect(executed.status).toBe(0);
+    expect(executed.stdout).toContain("Relevant skills for this task (read before starting):");
+
+    const second = run(["init", "--hook", "claude", "--json"]);
+    expect((parseJson(second) as { hook: { status: string } }).hook.status).toBe("unchanged");
+
+    const removed = run(["init", "--hook", "claude", "--remove", "--json"]);
+    expect(removed.status).toBe(0);
+    const removedOutput = parseJson(removed) as {
+      hook: { status: string };
+      installed: unknown[];
+    };
+    expect(removedOutput.hook.status).toBe("removed");
+    expect(removedOutput.installed).toEqual([]);
+    expect(readSettings().hooks?.UserPromptSubmit).toBeUndefined();
+
+    const again = run(["init", "--hook", "claude", "--remove", "--json"]);
+    expect((parseJson(again) as { hook: { status: string } }).hook.status).toBe("absent");
+  });
+
+  it("merges into existing settings and backs the file up first", () => {
+    fs.mkdirSync(path.join(home, ".claude"), { recursive: true });
+    const original = `${JSON.stringify(
+      {
+        model: "opus",
+        hooks: { UserPromptSubmit: [{ hooks: [{ type: "command", command: "other-tool run" }] }] },
+      },
+      null,
+      2,
+    )}\n`;
+    fs.writeFileSync(settingsPath(), original);
+
+    const result = run(["init", "--hook", "claude", "--yes", "--json"]);
+
+    expect(result.status).toBe(0);
+    expect(readSettings().model).toBe("opus");
+    expect(hookCommands()).toEqual(["other-tool run", expect.stringMatching(/ hook$/)]);
+
+    const backups = fs
+      .readdirSync(path.join(home, ".claude"))
+      .filter((file) => file.startsWith("settings.json.bak-"));
+    expect(backups).toHaveLength(1);
+    expect(fs.readFileSync(path.join(home, ".claude", backups[0] ?? ""), "utf8")).toBe(original);
+  });
+
+  it("leaves an invalid settings file untouched and reports a warning", () => {
+    fs.mkdirSync(path.join(home, ".claude"), { recursive: true });
+    fs.writeFileSync(settingsPath(), "{oops");
+
+    const result = run(["init", "--hook", "claude", "--yes", "--json"]);
+    const output = parseJson(result) as { hook?: unknown; warnings: string[] };
+
+    expect(result.status).toBe(0);
+    expect(output.hook).toBeUndefined();
+    expect(output.warnings.join(" ")).toContain("Hook not wired");
+    expect(fs.readFileSync(settingsPath(), "utf8")).toBe("{oops");
+  });
+
+  it("rejects contradictory or unsupported hook flags", () => {
+    for (const args of [
+      ["init", "--remove", "--json"],
+      ["init", "--hook", "codex", "--json"],
+      ["init", "--hook", "claude", "--no-hooks", "--json"],
+    ]) {
+      const result = run(args);
+      expect(result.status, args.join(" ")).toBe(2);
+      expect((parseJson(result) as { error: { code: string } }).error.code).toBe("USAGE");
+    }
   });
 });

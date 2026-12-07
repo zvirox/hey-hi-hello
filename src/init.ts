@@ -2,6 +2,13 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  type HookChange,
+  HookSettingsError,
+  claudeSettingsPath,
+  installClaudeHook,
+  removeClaudeHook,
+} from "./hook-settings.js";
 import type { AgentType } from "./types.js";
 
 export interface AgentTarget {
@@ -60,6 +67,14 @@ export interface InitOptions {
   agents?: AgentType[];
   vault?: boolean;
   sourceSkillFile?: string;
+  /** Wire this agent's automatic hook. Only Claude Code is supported so far. */
+  hook?: "claude";
+  /** Remove our hook instead of installing it. */
+  hookRemove?: boolean;
+  /** Set false to only touch hooks, not the entry-point skill. */
+  installSkills?: boolean;
+  /** Override the command written into the hook (tests). */
+  invocationCommand?: string;
 }
 
 export interface InitResult {
@@ -72,6 +87,7 @@ export interface InitResult {
   }>;
   vaultPath?: string;
   vaultStatus?: "created" | "exists";
+  hook?: HookChange;
   warnings: string[];
 }
 
@@ -122,7 +138,7 @@ export function renderEntrySkill(template: string, command: string): string {
 export function runInit(options: InitOptions = {}): InitResult {
   const homeDir = options.homeDir ?? os.homedir();
   const sourceFile = options.sourceSkillFile ?? defaultSourceSkillFile();
-  const warnings: string[] = ["Hook wiring is deferred to Phase 1; no agent hooks were changed."];
+  const warnings: string[] = [];
 
   let sourceContent: string;
   try {
@@ -132,23 +148,27 @@ export function runInit(options: InitOptions = {}): InitResult {
       `Cannot read the packaged SKILL.md at ${sourceFile}: ${err instanceof Error ? err.message : String(err)}`,
     );
   }
-  const entryContent = renderEntrySkill(sourceContent, resolveInvocationCommand());
+  const invocation = options.invocationCommand ?? resolveInvocationCommand();
+  const entryContent = renderEntrySkill(sourceContent, invocation);
 
-  const targets: AgentTarget[] = options.agents?.length
-    ? options.agents.map((agent) => {
-        const entry = AGENT_DIRECTORIES.find((candidate) => candidate.agent === agent);
-        if (!entry) {
-          throw new Error(`Agent "${agent}" has no installer path in Phase 0.`);
-        }
-        return {
-          agent,
-          skillsDir: path.join(homeDir, entry.skillsDir),
-          detected: fs.existsSync(path.join(homeDir, entry.configDir)),
-        };
-      })
-    : detectAgents(homeDir);
+  const targets: AgentTarget[] =
+    options.installSkills === false
+      ? []
+      : options.agents?.length
+        ? options.agents.map((agent) => {
+            const entry = AGENT_DIRECTORIES.find((candidate) => candidate.agent === agent);
+            if (!entry) {
+              throw new Error(`Agent "${agent}" has no installer path in Phase 0.`);
+            }
+            return {
+              agent,
+              skillsDir: path.join(homeDir, entry.skillsDir),
+              detected: fs.existsSync(path.join(homeDir, entry.configDir)),
+            };
+          })
+        : detectAgents(homeDir);
 
-  if (targets.length === 0) {
+  if (options.installSkills !== false && targets.length === 0) {
     warnings.push("No supported agent directories were detected; nothing was installed.");
   }
 
@@ -181,12 +201,28 @@ export function runInit(options: InitOptions = {}): InitResult {
     vaultStatus = existed ? "exists" : "created";
   }
 
+  let hook: HookChange | undefined;
+  if (options.hook === "claude") {
+    const settingsPath = claudeSettingsPath(homeDir);
+    try {
+      hook = options.hookRemove
+        ? removeClaudeHook(settingsPath)
+        : installClaudeHook(settingsPath, `${invocation} hook`);
+    } catch (err) {
+      if (!(err instanceof HookSettingsError)) throw err;
+      // Fail closed: the settings file is untouched and the skill install
+      // still succeeded, so report the problem instead of aborting.
+      warnings.push(`Hook not wired: ${err.message}`);
+    }
+  }
+
   return {
     ok: true,
-    mode: options.agents?.length ? "explicit" : "detected",
+    mode: options.installSkills === false || options.agents?.length ? "explicit" : "detected",
     installed,
     ...(vaultPath !== undefined ? { vaultPath } : {}),
     ...(vaultStatus !== undefined ? { vaultStatus } : {}),
+    ...(hook !== undefined ? { hook } : {}),
     warnings,
   };
 }

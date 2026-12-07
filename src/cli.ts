@@ -6,9 +6,11 @@ import { createInterface } from "node:readline/promises";
 import { fileURLToPath } from "node:url";
 import { Command, CommanderError } from "commander";
 import { ConfigError, loadConfig } from "./config.js";
+import { runHook } from "./hook.js";
 import { detectAgents, parseAgentList, runInit } from "./init.js";
 import { rankSkills } from "./ranker.js";
 import { scanSkills } from "./scanner.js";
+import { sanitizeDisplay } from "./text.js";
 import type { ErrorOutput, RankOutput, ScanIssue, ScanResult } from "./types.js";
 
 const MAX_TEXT_ISSUES = 20;
@@ -35,14 +37,6 @@ function readVersion(): string {
   } catch {
     return "0.0.0";
   }
-}
-
-/** Escape C0/C1 control characters (including ANSI and OSC 52) for human output. */
-export function sanitizeDisplay(value: string): string {
-  return value.replace(/\p{Cc}/gu, (character) => {
-    const code = character.charCodeAt(0).toString(16).padStart(2, "0");
-    return `\\x${code}`;
-  });
 }
 
 function formatJson(value: unknown, pretty: boolean): string {
@@ -183,6 +177,15 @@ function printInit(result: ReturnType<typeof runInit>): void {
   }
   if (result.vaultPath !== undefined) {
     writeText(`  vault ${result.vaultStatus}: ${sanitizeDisplay(result.vaultPath)}`);
+  }
+  if (result.hook !== undefined) {
+    const backup =
+      result.hook.backupPath !== undefined
+        ? ` (backup: ${sanitizeDisplay(result.hook.backupPath)})`
+        : "";
+    writeText(
+      `  hook ${result.hook.status.padEnd(9)} claude: ${sanitizeDisplay(result.hook.path)}${backup}`,
+    );
   }
   for (const warning of result.warnings) {
     writeText(`  note: ${sanitizeDisplay(warning)}`);
@@ -381,12 +384,21 @@ program
   );
 
 program
+  .command("hook")
+  .description("Claude Code UserPromptSubmit hook: print relevant skills (fails silent)")
+  .action(async () => {
+    await runHook();
+  });
+
+program
   .command("init")
   .description("Install the hey-hi-hello entry-point skill into detected agents")
   .option("-y, --yes", "Install to all detected agents", false)
   .option("--agents <list>", "Comma-separated agents: claude,codex,opencode,cursor")
   .option("--vault", "Create the optional skill vault directory", false)
-  .option("--no-hooks", "Skip agent hook wiring (hooks are Phase 1)")
+  .option("--hook <agent>", "Wire the automatic prompt hook (supported: claude)")
+  .option("--remove", "Remove the hook instead of installing it (requires --hook)", false)
+  .option("--no-hooks", "Refuse hook wiring (cannot be combined with --hook)")
   .option("--json", "Output machine-readable JSON", false)
   .option("--pretty", "Pretty-print JSON output", false)
   .action(
@@ -394,14 +406,27 @@ program
       yes: boolean;
       agents?: string;
       vault: boolean;
+      hook?: string;
+      remove: boolean;
       hooks: boolean;
       json: boolean;
       pretty: boolean;
     }) => {
-      const agents = resolveAgentOption(opts.agents);
+      if (opts.remove && opts.hook === undefined) {
+        throw usageError("--remove requires --hook <agent>.");
+      }
+      if (opts.hook !== undefined && !opts.hooks) {
+        throw usageError("--no-hooks cannot be combined with --hook.");
+      }
+      const hookAgent = opts.hook?.toLowerCase();
+      if (hookAgent !== undefined && hookAgent !== "claude") {
+        throw usageError(`Hooks are only supported for claude so far (got "${opts.hook}").`);
+      }
+
+      let agents = resolveAgentOption(opts.agents);
       const nonInteractive = !process.stdin.isTTY || Boolean(process.env.CI);
 
-      if (!opts.yes && agents === undefined) {
+      if (!opts.remove && !opts.yes && agents === undefined && hookAgent === undefined) {
         if (nonInteractive) {
           throw usageError(
             "Non-interactive shell detected. Pass --yes for detected agents or --agents <list> to specify targets.",
@@ -422,10 +447,17 @@ program
         }
       }
 
+      // An explicit hook target is also an explicit skill target for that agent.
+      if (!opts.remove && !opts.yes && agents === undefined && hookAgent !== undefined) {
+        agents = ["claude"];
+      }
+
       const result = runInit({
         ...(opts.yes ? { yes: true } : {}),
         ...(agents !== undefined ? { agents } : {}),
         ...(opts.vault ? { vault: true } : {}),
+        ...(hookAgent !== undefined ? { hook: hookAgent } : {}),
+        ...(opts.remove ? { hookRemove: true, installSkills: false } : {}),
       });
 
       if (opts.json) {

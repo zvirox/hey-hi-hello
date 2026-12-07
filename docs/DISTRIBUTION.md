@@ -52,7 +52,7 @@ npx hey-hi-hello init --yes
 4. Optionally creates the **Skill Vault** (`~/.hey-hi-hello/vault/`).
 5. Prints a machine-readable summary with `--json`.
 
-Hook wiring and `doctor` diagnostics are Phase 1 work; `--no-hooks` is accepted now as a no-op so CI scripts written against the Phase 1 interface keep working.
+Hook wiring is opt-in: `init --hook claude` merges a `UserPromptSubmit` hook into `~/.claude/settings.json` (backed up first, removable with `--remove`), and `--no-hooks` refuses it. Hooks for the other agents and `doctor` diagnostics remain Phase 1/2 work.
 
 ### Non-Interactive Contract (CI, Piped Shells, and Coding Agents)
 

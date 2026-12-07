@@ -74,8 +74,9 @@ Every phase must preserve these reconciled rules from the core specifications:
 - [ ] **Full Operational CLI:** Add `inventory`, `explain`, `config`, `status`, and `doctor` (checking paths, symlinks, permissions, and Windows copy-vs-symlink rules); `scan` already exists.
 - [ ] **Setup Wizard (`src/init.ts`) — partially complete:**
   - [x] Non-TTY / CI fail-closed guard (`!process.stdin.isTTY || process.env.CI` exits non-zero with the flag hint and zero mutations).
-  - [x] Accessible scriptable flags: `--yes` / `-y`, `--agents <list>`, `--vault`, `--no-hooks`.
-  - [ ] Replace the single confirmation question with the accessible `@clack/prompts` flow, and add hook wiring.
+  - [x] Accessible scriptable flags: `--yes` / `-y`, `--agents <list>`, `--vault`, `--hook <agent>` / `--remove`, `--no-hooks`.
+  - [x] Claude Code hook wiring: `hey-hi-hello hook` plus `init --hook claude [--remove]`, which merges into `~/.claude/settings.json` after backing it up.
+  - [ ] Replace the single confirmation question with the accessible `@clack/prompts` flow.
 - [ ] **Index Cache:** Add `~/.hey-hi-hello/index.json` with `mtime`/content-hash invalidation. This is the blocker for the `< 150 ms` cold-start target.
 
 ### Exit Criteria
@@ -91,15 +92,15 @@ Every phase must preserve these reconciled rules from the core specifications:
 
 ### Tasks
 - [ ] **Adapter Contract (`src/adapters/types.ts`):** Implement `AgentAdapter`, `AgentCapabilities`, and two-mode `ActivationResult` (`direct_api` | `prompt_injection` | `cli_directive`).
-- [ ] **Claude Code Adapter (`src/adapters/claude.ts`):**
-  - Validate installed Claude Code `UserPromptSubmit` hook contract.
-  - Implement `prompt_injection` output returning top ranked skills and Vault/native paths.
+- [x] **Claude Code Hook (`src/hook.ts`, `src/hook-settings.ts`):**
+  - [x] Validate installed Claude Code `UserPromptSubmit` hook contract.
+  - [x] Implement `prompt_injection` output returning top ranked skills (Vault/native paths follow once the vault exists).
 - [ ] **OpenCode Adapter (`src/adapters/opencode.ts`):**
   - Validate OpenCode plugin lifecycle API and native `skill` tool.
   - Implement `direct_api` activation with honest `loaded_verified` / `invocation_requested` reporting.
 - [ ] **Codex, Cursor & Antigravity Adapters:** Implement path discovery, capability detection, and explicit manual-fallback reporting.
-- [ ] **Recursion Prevention & Idempotency:** Add session-scoped routing state, unique routing event IDs, and bounded re-entry guards so injected prompts never loop.
-- [ ] **Failure Recovery:** Ensure hook or ranking errors report cleanly and allow the host agent to proceed with the user's original task.
+- [ ] **Recursion Prevention & Idempotency:** Add session-scoped routing state, unique routing event IDs, and bounded re-entry guards so injected prompts never loop. (The hook already refuses to rank its own injected block, and installs are idempotent; session state is still missing.)
+- [x] **Failure Recovery:** Ensure hook or ranking errors report cleanly and allow the host agent to proceed with the user's original task. (The hook is fail-silent: it prints nothing and exits `0` on any error.)
 
 ### Exit Criteria
 - Automatic routing fires before substantive coding in real Claude Code and OpenCode sessions without infinite recursion.

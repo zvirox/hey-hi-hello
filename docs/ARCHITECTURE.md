@@ -101,6 +101,9 @@ hey-hi-hello/
 ├── src/
 │   ├── cli.ts                # Commander entry point, flags, JSON error contract
 │   ├── init.ts               # Scriptable entry-point installer + confirm prompt
+│   ├── hook.ts               # Claude Code UserPromptSubmit hook (fail-silent context injection)
+│   ├── hook-settings.ts      # Merge/remove the hook in ~/.claude/settings.json, with backups
+│   ├── text.ts               # Control-character sanitizer shared by CLI and hook output
 │   ├── scanner.ts            # Root resolution, symlink safety, duplicate precedence
 │   ├── parser.ts             # YAML frontmatter parser, sanitizer, token estimator
 │   ├── ranker.ts             # Calibrated lexical scorer + decision bands
@@ -112,7 +115,8 @@ hey-hi-hello/
 │   ├── parser.test.ts        # Frontmatter, BOM, caps, sanitizer, slugifier
 │   ├── scanner.test.ts       # Symlink, hardlink, precedence, custom roots
 │   ├── ranker.test.ts        # Score calibration, bands, strict trust
-│   └── cli.test.ts           # JSON contract, exit codes, init fail-closed
+│   ├── hook-settings.test.ts # Settings merge/backup/remove safety
+│   └── cli.test.ts           # JSON contract, exit codes, init fail-closed, hook wiring
 └── README.md                 # Project overview & documentation links
 ```
 
@@ -125,10 +129,10 @@ The full dependency table and its rationale live in [DISTRIBUTION.md §4](DISTRI
 ## 4. Core Module Responsibilities
 
 ### 4.1 `cli.ts` & Non-Interactive Safety
-* Routes subcommands (`init`, `rank`, `scan`, `explain`, `inventory`, `vault`, `status`, `doctor`, `config`).
+* Routes subcommands (`init`, `rank`, `scan`, `hook`, `explain`, `inventory`, `vault`, `status`, `doctor`, `config`).
 * **Non-TTY / CI Guard:** Checks `if (!process.stdin.isTTY || process.env.CI)` before asking anything. With no `--yes` / `--agents` flag it fails closed: zero filesystem mutations, non-zero exit, and a one-line hint naming the required flag.
-* Operational commands (`rank`, `scan`, `explain`, `inventory`, `doctor`, `vault`) are **100% non-interactive** and support `--json` output, because coding agents execute them inside non-TTY subshells.
-* `init` provides scriptable flags (`--yes`, `--agents`, `--vault`, `--no-hooks`) so every wizard choice works without arrow-key prompts. These flags are also the accessible path for screen-reader users, since prompts are never the only way to complete setup.
+* Operational commands (`rank`, `scan`, `hook`, `explain`, `inventory`, `doctor`, `vault`) are **100% non-interactive** and support `--json` output, because coding agents execute them inside non-TTY subshells. (`hook` is the exception: it speaks Claude Code's stdin/stdout hook protocol, not JSON output.)
+* `init` provides scriptable flags (`--yes`, `--agents`, `--vault`, `--hook`, `--remove`, `--no-hooks`) so every wizard choice works without arrow-key prompts. These flags are also the accessible path for screen-reader users, since prompts are never the only way to complete setup.
 
 ### 4.2 `scanner.ts` & `parser.ts` (Read-Only Discovery)
 * Resolves paths across Linux, macOS, and Windows using `os.homedir()` and `path.join()`.
@@ -200,8 +204,8 @@ what stops a single weak description match from looking like a perfect one.
 * Manifest writes are atomic: the new document is written to `vault-manifest.json.tmp` and renamed into place, so an interrupted move leaves either the previous manifest or the complete new one — never a half-written file.
 * `hey-hi-hello vault restore --all` losslessly returns every skill to its exact `originalPath` and verifies `contentHash`.
 
-### 4.6 `adapters/` (Two-Mode Activation Contract)
-> **Status:** Phase 2. Phase 0 activation is manual and CLI-reported.
+### 4.6 Automatic Activation Hooks
+> **Status:** Phase 2. Claude Code prompt injection is implemented (`hey-hi-hello hook` + `init --hook claude`); direct API activation for other agents is not.
 Each coding agent adapter implements a shared contract:
 
 ```typescript
@@ -225,7 +229,8 @@ export interface ActivationResult {
 }
 ```
 
-* **Recursion Prevention (Automatic Hooks):** Hook adapters attach a session-scoped routing state and event ID guard so injected directives never re-trigger the router in an infinite loop.
+* **Claude Code implementation (`hook.ts` + `hook-settings.ts`):** `init --hook claude` merges a single `UserPromptSubmit` command into `~/.claude/settings.json` after backing the file up as `settings.json.bak-<timestamp>` (mode `0600`). The merge is idempotent, updates a stale command in place, and `--remove` deletes only our entry. The command reads Claude Code's event JSON from stdin, ranks the prompt against the cached inventory, and prints at most three `- <skill> — <absolute SKILL.md>` lines under a fixed marker line; plain stdout at exit `0` is added to Claude's context. It skips trivial prompts and empty results, and is fail-silent: every error path prints nothing and exits `0`, so it can never block a prompt.
+* **Recursion Prevention (Automatic Hooks):** Hook adapters attach a session-scoped routing state and event ID guard so injected directives never re-trigger the router in an infinite loop. (Implemented so far: the hook refuses to rank a prompt that already contains its marker line. Session-scoped state is still pending.)
 
 ---
 

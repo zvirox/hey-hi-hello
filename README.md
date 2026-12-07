@@ -92,8 +92,17 @@ Code, Codex, OpenCode, Cursor). After that, start a task with
 `/hey-hi-hello` and the agent routes it for you — you never have to remember a
 skill name.
 
-Hook mode, which loads the skills with no command typed at all, is the next
-piece in development (Claude Code first).
+On Claude Code you can go one step further and route every prompt with no
+command typed at all:
+
+```sh
+hey-hi-hello init --hook claude
+```
+
+The hook prints the matching skill files just before Claude answers. It fails
+silent on any error, so a broken install can never block your prompt. The
+command merges into `~/.claude/settings.json` after backing it up; remove it
+with `hey-hi-hello init --hook claude --remove`.
 
 ## Commands
 
@@ -102,9 +111,10 @@ piece in development (Claude Code first).
 | `hey-hi-hello rank "<task>"` | Picks the best few skills for what you asked, with the reasons. |
 | `hey-hi-hello scan` | Lists every skill it found, plus any problems. Read-only. |
 | `hey-hi-hello init --yes` | Installs the entry skill into your agents. |
+| `hey-hi-hello init --hook claude` | Wires automatic routing into Claude Code. |
 
-All three take `--json` for machine-readable output. Every flag and exit code
-is in [docs/CLI.md](docs/CLI.md).
+`scan`, `rank` and `init` take `--json` for machine-readable output. Every flag
+and exit code is in [docs/CLI.md](docs/CLI.md).
 
 ## Status
 
@@ -115,11 +125,14 @@ Working today, verified on Linux:
   first run when every skill is read once.
 - Installs the entry skill into all four agents, with a command inside it that
   actually runs on your machine.
-- 98 automated tests; `scan` and `rank` never write to your files.
+- Wires Claude Code's `UserPromptSubmit` hook on request (`init --hook
+  claude`), confirmed in a real headless Claude Code session.
+- 117 automated tests; `scan` and `rank` never write to your files.
 
 In development, in order:
 
-- Hook mode for automatic loading (Claude Code first).
+- Hook mode for the other agents (Codex, OpenCode, Cursor keep using the entry
+  skill until then).
 - The vault, and `status` to show the measured token saving.
 - `explain`, `inventory`, `doctor`, and the remaining config budgets.
 
