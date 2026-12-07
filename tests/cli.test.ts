@@ -1161,6 +1161,66 @@ describe("init hook wiring", () => {
   });
 });
 
+describe("lazy-loaded wizard", () => {
+  it("hook and rank run when @clack/prompts is not installed", () => {
+    writeSkill(
+      home,
+      ".agents/skills/frontend-ui",
+      "name: frontend-ui\ndescription: design accessible dashboards and settings screens",
+    );
+
+    // An isolated copy of the bundle whose node_modules links everything
+    // except @clack. If any non-interactive path statically imported the
+    // wizard, it would die with ERR_MODULE_NOT_FOUND here.
+    const isolated = path.join(root, "isolated");
+    fs.mkdirSync(isolated, { recursive: true });
+    for (const file of fs.readdirSync("dist")) {
+      if (file.endsWith(".js")) {
+        fs.copyFileSync(path.join("dist", file), path.join(isolated, file));
+      }
+    }
+    const isolatedModules = path.join(isolated, "node_modules");
+    fs.mkdirSync(isolatedModules);
+    for (const entry of fs.readdirSync("node_modules")) {
+      if (entry === "@clack") continue;
+      const target = path.resolve("node_modules", entry);
+      const type = fs.statSync(target).isDirectory() ? "junction" : "file";
+      fs.symlinkSync(target, path.join(isolatedModules, entry), type);
+    }
+
+    const cli = path.join(isolated, "cli.js");
+    const env = {
+      ...process.env,
+      HOME: home,
+      USERPROFILE: home,
+      CI: "",
+      NO_COLOR: "1",
+      VITEST: "",
+    };
+    const hook = spawnSync(process.execPath, [cli, "hook"], {
+      encoding: "utf8",
+      cwd: project,
+      input: JSON.stringify({
+        hook_event_name: "UserPromptSubmit",
+        prompt: "design an accessible settings dashboard",
+        cwd: project,
+      }),
+      env,
+      timeout: 30_000,
+    });
+    expect(hook.status, hook.stderr).toBe(0);
+    expect(hook.stdout).toContain("Relevant skills for this task (read before starting):");
+
+    const rank = spawnSync(
+      process.execPath,
+      [cli, "rank", "design an accessible settings dashboard", "--json", "--top", "1"],
+      { encoding: "utf8", cwd: project, env, timeout: 30_000 },
+    );
+    expect(rank.status, rank.stderr).toBe(0);
+    expect((JSON.parse(rank.stdout) as { selected: unknown[] }).selected).toHaveLength(1);
+  });
+});
+
 describe("configured vault path", () => {
   it("moves and discovers skills through vault.path from --config", () => {
     writeSkill(home, ".claude/skills/alpha", "name: alpha\ndescription: alpha skill");

@@ -4,6 +4,30 @@ All notable changes to this project are documented here, newest first. The forma
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- `init --hook claude` now exits 2 with a `CONFIG` error when
+  `~/.claude/settings.json` cannot be merged (invalid JSON, not an object,
+  unwritable), instead of printing a note and exiting 0. The entry skill
+  install from the same run is still reported, and the settings file is
+  never overwritten or "repaired".
+
+### Changed
+
+- The `init` wizard loads `@clack/prompts` lazily (dynamic `import()` inside
+  the interactive branch only), so `hook`, `rank`, `scan`, `status`,
+  `doctor`, and non-interactive `init` never load it. Measured on the
+  reference Linux machine (170-skill inventory): `hook` ~168 ms → ~154 ms
+  median wall clock, `rank` ~162 ms → ~149 ms.
+
+### Dependencies
+
+- Runtime dependencies are `commander`, `yaml`, `zod`, and `@clack/prompts`.
+  `@clack/prompts` is used only by the interactive `init` wizard and is
+  loaded on demand; everything else runs without it.
+
 ## [0.1.1] — 2026-12-07
 
 The first release published through trusted publishing, and the one that makes

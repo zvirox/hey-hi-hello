@@ -22,9 +22,12 @@ not argued about.
    enters a doc (including the README) without naming how and where it was
    measured. Token counts are always labeled as estimates — they are
    `(name + description) characters / 4`.
-5. **Dependencies stay minimal.** Four runtime dependencies today
-   (`@clack/prompts`, `commander`, `yaml`, `zod`). A new one needs a reason
-   that a few hundred lines do not cover.
+5. **Dependencies stay minimal.** Four runtime dependencies today:
+   `commander` (CLI parsing), `yaml` (frontmatter/config), `zod` (config
+   validation), and `@clack/prompts` (the interactive `init` wizard only —
+   loaded lazily via dynamic `import()`, so `hook`, `rank`, `scan`, `status`,
+   `doctor`, and non-interactive `init` never load it). A new one needs a
+   reason that a few hundred lines do not cover.
 6. **Never claim an unverified capability.** Adapters report
    `loaded_verified` / `invocation_requested` honestly; unknown support is
    reported as manual fallback rather than assumed.

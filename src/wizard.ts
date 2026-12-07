@@ -1,5 +1,4 @@
 import os from "node:os";
-import { cancel, confirm, intro, isCancel, multiselect, note, outro } from "@clack/prompts";
 import { agentSkillRoots, detectAgents } from "./init.js";
 import type { AgentType } from "./types.js";
 
@@ -46,7 +45,15 @@ export interface InitWizardResult {
   hook: "claude" | undefined;
 }
 
-export function createClackPrompter(): WizardPrompter {
+/**
+ * Load the real `@clack/prompts` prompter. Dynamic import on purpose: the
+ * wizard is the only interactive surface, and every other command (`hook`,
+ * `rank`, `scan`, non-interactive `init`) must not pay to load clack.
+ */
+export async function loadClackPrompter(): Promise<WizardPrompter> {
+  const { cancel, confirm, intro, isCancel, multiselect, note, outro } = await import(
+    "@clack/prompts"
+  );
   return {
     intro,
     outro,
@@ -74,7 +81,7 @@ export async function runInitWizard(
   options: InitWizardOptions = {},
 ): Promise<InitWizardResult | undefined> {
   const homeDir = options.homeDir ?? os.homedir();
-  const prompter = options.prompter ?? createClackPrompter();
+  const prompter = options.prompter ?? (await loadClackPrompter());
   const detected = new Set(detectAgents(homeDir).map((target) => target.agent));
 
   prompter.intro("hey-hi-hello");

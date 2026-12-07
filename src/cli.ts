@@ -21,7 +21,6 @@ import { type StatusReport, collectStatus, formatTokens } from "./status.js";
 import { sanitizeDisplay } from "./text.js";
 import type { DeferReason, ErrorOutput, RankOutput, ScanIssue, ScanResult } from "./types.js";
 import { VaultError, type VaultResult, vaultMove, vaultRestore } from "./vault.js";
-import { runInitWizard } from "./wizard.js";
 
 const MAX_TEXT_ISSUES = 20;
 
@@ -914,6 +913,10 @@ program
           );
         }
 
+        // Lazy: the wizard (and @clack/prompts behind it) loads only on this
+        // interactive path, never for hook/rank/scan/status/doctor or for
+        // non-interactive init.
+        const { runInitWizard } = await import("./wizard.js");
         const choices = await runInitWizard({
           ...(opts.vault ? { vault: true } : {}),
         });
