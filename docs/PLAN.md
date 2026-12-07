@@ -136,13 +136,13 @@ Every phase must preserve these reconciled rules from the core specifications:
 **Objective:** Ship a clean, cross-platform npm package and GitHub release at `https://github.com/zvirox/hey-hi-hello`.
 
 ### Tasks
-- [ ] **Tarball Hygiene:** Configure `package.json` `"files": ["dist", "SKILL.md", "README.md", "LICENSE"]` so `docs/` and `tests/` are excluded from npm downloads.
-- [ ] **Cross-Platform CI (GitHub Actions):** Run `biome check`, `tsc --noEmit`, and `vitest run` on `ubuntu-latest`, `macos-latest`, and `windows-latest`.
+- [x] **Tarball Hygiene:** `package.json` `"files": ["dist", "SKILL.md", "README.md", "LICENSE"]` keeps `docs/` and `tests/` out of npm downloads; `CONTRIBUTING.md`, `SECURITY.md`, and `CHANGELOG.md` stay GitHub-only, and the CI pack job fails if that changes.
+- [x] **Cross-Platform CI (GitHub Actions):** `.github/workflows/ci.yml` runs `biome check`, `tsc --noEmit`, and `vitest run` on `ubuntu-latest`, `macos-latest`, and `windows-latest` against Node 20.x and 22.x (green runs pending the first push).
 - [ ] **Dual Install Verification:**
   - Test `npx skills add zvirox/hey-hi-hello -g` end-to-end.
   - Test `npx hey-hi-hello init --yes` and `npm install -g hey-hi-hello` across Linux, macOS, and Windows.
-- [ ] **Public Documentation:** Finalize `README.md` (quick start, Vault guide, agent matrix), `CONTRIBUTING.md`, `SECURITY.md`, and `CHANGELOG.md`.
-- [ ] **Automated Release:** Configure tagged GitHub Releases (`v*.*.*`) with `npm publish --provenance`.
+- [x] **Public Documentation:** `README.md` (quick start, vault guide, agent matrix), `CONTRIBUTING.md`, `SECURITY.md`, and `CHANGELOG.md` all present and linked from the README.
+- [x] **Automated Release:** `.github/workflows/release.yml` publishes from a trusted publisher on a GitHub Release with `npm publish --provenance`; no npm token is stored in the repo. Blocked on the maintainer adding the trusted publisher at npmjs.com (GitHub Actions, `zvirox/hey-hi-hello`, workflow `release.yml`, environment `release`).
 
 ### Exit Criteria
 - Green CI across Linux, macOS, and Windows.
