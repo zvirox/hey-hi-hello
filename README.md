@@ -143,11 +143,15 @@ Working today, verified on Linux:
   claude`), confirmed in a real headless Claude Code session.
 - Moves skills into the vault and restores them losslessly
   (`vault move/restore`, dry run by default, hash-verified), and `status`
-  reports the estimated per-turn token saving.
+  reports the estimated per-turn token saving. Verified on a real 442-skill
+  inventory: after `move --all` only the entry skills remained, `status` went
+  from 28,567 to 156 estimated tokens (28,411 saved), routing still found
+  vaulted skills, and `restore --all` left all 5,395 entries and 4,339 file
+  hashes identical.
 - `inventory` lists every skill with its location and trust, `explain`
   shows why one skill did or did not match a prompt, and `doctor` checks the
   whole install.
-- 158 automated tests; `scan` and `rank` never write to your files.
+- 160 automated tests; `scan` and `rank` never write to your files.
 - Ranking quality is measured, not assumed: `npm run eval` scores 90% top-3
   on 50 synthetic prompts, above our 85% target.
 

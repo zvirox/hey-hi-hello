@@ -32,7 +32,7 @@ Every phase must preserve these reconciled rules from the core specifications:
 - [x] **Frontmatter Parser (`src/parser.ts`):** BOM-safe `yaml` frontmatter, scalar `tags` coercion, bounded unknown-field sanitization, slug IDs, and token estimation.
 - [x] **Ranker (`src/ranker.ts`):** calibrated coverage scorer with decision bands (`85–100`, `70–84`, `55–69`, `< 55`), explainable reasons, and `--min-score` default `55`.
 - [x] **Minimal CLI (`src/cli.ts`):** `rank`, `scan`, and a scriptable `init`, with strict flag validation, exit codes, and a JSON error contract.
-- [x] **Unit & CLI Tests:** 76 Vitest tests over temp `HOME` fixtures covering the P0/P1 defect classes, config parsing, and trust resolution.
+- [x] **Unit & CLI Tests:** 160 Vitest tests over temp `HOME` fixtures covering the P0/P1 defect classes, config parsing, trust resolution, and shared-target vault moves.
 
 ### Post-Audit Hardening (2026-12-06)
 - [x] Cross-root symlinks resolve correctly; 268 false `Symlink escapes configured root` issues are gone and the real inventory is 162 skills with 0 scan issues.
@@ -69,6 +69,7 @@ Every phase must preserve these reconciled rules from the core specifications:
 - [ ] **Dependency Resolution & Budgeting:** Resolve declared skill dependencies recursively (with cycle detection) and enforce skill-count (max 8) and token-budget (12,000 default) caps with `deferred_budget` status.
 - [x] **Reversible Skill Vault (`src/vault.ts`):**
   - [x] `hey-hi-hello vault move <skill> | --all [--keep ids]` and `hey-hi-hello vault restore [skill | --all]`, dry run by default with `--yes` to apply.
+  - [x] Shared-target layout: a vaulted symlink whose target is vaulted too stays accounted for by `status` and `doctor` (found and fixed on a real 442-skill inventory).
   - [x] Atomic manifest writes (`manifest.json.<pid>.tmp` -> rename) using `{ version: 1, entries: [...] }` with resolved absolute paths.
   - [x] Hash verification on restore, symlink-aware moves, and a copy-verify-delete fallback across filesystems.
 - [ ] **Full Operational CLI:** Add `config`; `scan`, `status`, `inventory`, `explain`, and `doctor` already exist.
@@ -77,10 +78,10 @@ Every phase must preserve these reconciled rules from the core specifications:
   - [x] Accessible scriptable flags: `--yes` / `-y`, `--agents <list>`, `--vault`, `--hook <agent>` / `--remove`, `--no-hooks`.
   - [x] Claude Code hook wiring: `hey-hi-hello hook` plus `init --hook claude [--remove]`, which merges into `~/.claude/settings.json` after backing it up.
   - [ ] Replace the single confirmation question with the accessible `@clack/prompts` flow.
-- [ ] **Index Cache:** Add `~/.hey-hi-hello/index.json` with `mtime`/content-hash invalidation. This is the blocker for the `< 150 ms` cold-start target.
+- [x] **Index Cache:** `~/.hey-hi-hello/index.json` with `mtime`/content-hash invalidation. Repeat runs measured ~124 ms on 163 skills; the first uncached run is still ~210 ms, above the `< 150 ms` cold-start target.
 
 ### Exit Criteria
-- `vault move` followed by `vault restore --all` is 100% lossless and verified by unit/integration tests.
+- `vault move --all` followed by `vault restore --all` is 100% lossless: unit/integration tests, plus a real 442-skill inventory where all 5,395 entries and 4,339 file hashes matched after restore.
 - `init` passes both interactive TTY and non-TTY/CI fail-closed tests.
 - Manual `/hey-hi-hello` workflow verified on Claude Code, OpenCode, Codex, Cursor, and Antigravity.
 
