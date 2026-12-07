@@ -1,7 +1,15 @@
 import fs from "node:fs";
 import path from "node:path";
 import { performance } from "node:perf_hooks";
-import type { DeferReason, DeferredSkill, RankBand, RankedSkill, SkillRecord } from "./types.js";
+import { resolveDependencies } from "./dependencies.js";
+import type {
+  DeferReason,
+  DeferredSkill,
+  DependencyIssue,
+  RankBand,
+  RankedSkill,
+  SkillRecord,
+} from "./types.js";
 
 const STOP_WORDS = new Set([
   "a",
@@ -335,6 +343,17 @@ interface ScoredCandidate {
   matchedTerms: string[];
   matchedFields: string[];
   reason: string;
+  /** Set when the skill was pulled in as a required dependency. */
+  requiredBy?: string;
+}
+
+interface SelectionContext {
+  budgets: NormalizedBudgets;
+  dependencyGraph: Readonly<Record<string, readonly string[]>>;
+  skillsById: ReadonlyMap<string, SkillRecord>;
+  scoredById: ReadonlyMap<string, ScoredCandidate>;
+  excludedIds: ReadonlySet<string>;
+  untrustedIds: ReadonlySet<string>;
 }
 
 interface NormalizedBudgets {
@@ -365,52 +384,114 @@ function normalizeBudgets(budgets: RankBudgets): NormalizedBudgets {
 
 /**
  * Apply the PRD selection policy in score order: primary bands first, then
- * supporting, with a hard count cap and a cumulative token cap. Selection
- * stops at the first skill that does not fit the token budget; a lower-scored
- * skill never displaces a higher-scored one just because it is smaller.
+ * supporting, with a hard count cap and a cumulative token cap. A selected
+ * skill's declared dependency closure must fit too; if it does not, the whole
+ * activation is deferred so a skill is never loaded without its requirements.
+ * Selection stops at the first skill that does not fit the token budget; a
+ * lower-scored skill never displaces a higher-scored one just because it is
+ * smaller.
  */
 function selectWithinBudgets(
   candidates: ScoredCandidate[],
-  budgets: NormalizedBudgets,
-): { selected: ScoredCandidate[]; deferred: DeferredSkill[] } {
+  context: SelectionContext,
+): { selected: ScoredCandidate[]; deferred: DeferredSkill[]; issues: DependencyIssue[] } {
+  const { budgets, dependencyGraph, skillsById, scoredById, excludedIds, untrustedIds } = context;
   const selected: ScoredCandidate[] = [];
+  const selectedIds = new Set<string>();
   const deferred: DeferredSkill[] = [];
+  const issues: DependencyIssue[] = [];
+  const issueDetails = new Set<string>();
   let primary = 0;
   let supporting = 0;
   let tokens = 0;
   let tokensExhausted = false;
 
   for (const item of candidates) {
+    // A dependency added by an earlier selection is already fully resolved.
+    if (selectedIds.has(item.skill.id)) continue;
+
     const band = scoreBand(item.score);
     if (band === "excluded") continue;
     const isPrimary = band === "strong" || band === "relevant";
 
-    let reason: DeferReason | undefined;
     if (selected.length >= budgets.maxActivated) {
-      reason = "max_activated";
-    } else if (tokensExhausted) {
-      reason = "token_budget";
-    } else if (isPrimary && primary >= budgets.primaryLimit) {
-      reason = "primary_limit";
-    } else if (!isPrimary && supporting >= budgets.supportingLimit) {
-      reason = "supporting_limit";
-    } else if (tokens + item.skill.estimatedTokens > budgets.maxContextTokens) {
-      reason = "token_budget";
-      tokensExhausted = true;
+      deferred.push({ skill: item.skill, score: item.score, band, reason: "max_activated" });
+      continue;
+    }
+    if (tokensExhausted) {
+      deferred.push({ skill: item.skill, score: item.score, band, reason: "token_budget" });
+      continue;
+    }
+    if (isPrimary && primary >= budgets.primaryLimit) {
+      deferred.push({ skill: item.skill, score: item.score, band, reason: "primary_limit" });
+      continue;
+    }
+    if (!isPrimary && supporting >= budgets.supportingLimit) {
+      deferred.push({ skill: item.skill, score: item.score, band, reason: "supporting_limit" });
+      continue;
     }
 
-    if (reason !== undefined) {
-      deferred.push({ skill: item.skill, score: item.score, band, reason });
+    const resolution = resolveDependencies(item.skill.id, dependencyGraph, skillsById, {
+      excludedIds,
+      untrustedIds,
+    });
+    if (resolution.issue !== undefined) {
+      if (!issueDetails.has(resolution.issue.detail)) {
+        issues.push(resolution.issue);
+        issueDetails.add(resolution.issue.detail);
+      }
+      deferred.push({
+        skill: item.skill,
+        score: item.score,
+        band,
+        reason: "dependency_unavailable",
+        dependencyIssue: resolution.issue,
+      });
+      continue;
+    }
+
+    const newDependencies = resolution.dependencies.filter(
+      (dependency) => !selectedIds.has(dependency.skillId),
+    );
+    if (selected.length + newDependencies.length + 1 > budgets.maxActivated) {
+      deferred.push({ skill: item.skill, score: item.score, band, reason: "max_activated" });
+      continue;
+    }
+
+    const dependencyTokens = newDependencies.reduce((sum, dependency) => {
+      return sum + (skillsById.get(dependency.skillId)?.estimatedTokens ?? 0);
+    }, 0);
+    const activationTokens = item.skill.estimatedTokens + dependencyTokens;
+    if (tokens + activationTokens > budgets.maxContextTokens) {
+      tokensExhausted = true;
+      deferred.push({ skill: item.skill, score: item.score, band, reason: "token_budget" });
       continue;
     }
 
     selected.push(item);
+    selectedIds.add(item.skill.id);
     tokens += item.skill.estimatedTokens;
     if (isPrimary) primary++;
     else supporting++;
+
+    for (const dependency of newDependencies) {
+      const dependencySkill = skillsById.get(dependency.skillId);
+      if (dependencySkill === undefined) continue;
+      const scoredDependency = scoredById.get(dependency.skillId);
+      selected.push({
+        skill: dependencySkill,
+        score: scoredDependency?.score ?? 0,
+        matchedTerms: scoredDependency?.matchedTerms ?? [],
+        matchedFields: scoredDependency?.matchedFields ?? [],
+        reason: `Required by ${dependency.requiredBy}.`,
+        requiredBy: dependency.requiredBy,
+      });
+      selectedIds.add(dependency.skillId);
+      tokens += dependencySkill.estimatedTokens;
+    }
   }
 
-  return { selected, deferred };
+  return { selected, deferred, issues };
 }
 
 function toRanked(item: ScoredCandidate): RankedSkill {
@@ -421,6 +502,7 @@ function toRanked(item: ScoredCandidate): RankedSkill {
     matchedFields: item.matchedFields,
     band: scoreBand(item.score),
     reason: item.reason,
+    ...(item.requiredBy !== undefined ? { requiredBy: item.requiredBy } : {}),
   };
 }
 
@@ -437,6 +519,11 @@ export interface RankOptions {
    * keep the legacy top-K behavior used by the hook and focused unit tests.
    */
   budgets?: RankBudgets;
+  /**
+   * Declared dependencies, keyed by skill id. Resolved only when budgets are
+   * enforced so the hook and eval keep their fixed top-K contract.
+   */
+  dependencies?: Readonly<Record<string, readonly string[]>>;
 }
 
 export interface RankBudgets {
@@ -473,8 +560,12 @@ export interface RankExplanation {
   matchedFields: string[];
   reason: string;
   selected: boolean;
+  /** Set when the skill was selected as a required dependency. */
+  requiredBy?: string;
   /** Set when the score was high enough but a budget kept the skill out. */
   deferredReason?: DeferReason;
+  /** Set when `deferredReason` is `dependency_unavailable`. */
+  dependencyIssue?: DependencyIssue;
   minScore: number;
 }
 
@@ -486,6 +577,7 @@ export function rankSkills(
   eligibleCount: number;
   selected: RankedSkill[];
   deferred: DeferredSkill[];
+  dependencyIssues: DependencyIssue[];
   explained?: RankExplanation;
   inProcessRankMs: number;
 } {
@@ -669,10 +761,25 @@ export function rankSkills(
 
   let selectedCandidates: ScoredCandidate[];
   let deferred: DeferredSkill[] = [];
+  let dependencyIssues: DependencyIssue[] = [];
   if (options.budgets !== undefined) {
-    const selection = selectWithinBudgets(candidates, normalizeBudgets(options.budgets));
+    const selection = selectWithinBudgets(candidates, {
+      budgets: normalizeBudgets(options.budgets),
+      dependencyGraph: options.dependencies ?? {},
+      skillsById: new Map(skills.map((skill) => [skill.id, skill])),
+      scoredById: new Map(scored.map((item) => [item.skill.id, item])),
+      excludedIds: new Set(
+        skills.filter((skill) => excludeSet.has(skill.id.toLowerCase())).map((skill) => skill.id),
+      ),
+      untrustedIds: new Set(
+        strictTrust
+          ? skills.filter((skill) => skill.trust !== "trusted").map((skill) => skill.id)
+          : [],
+      ),
+    });
     selectedCandidates = selection.selected;
     deferred = selection.deferred;
+    dependencyIssues = selection.issues;
   } else {
     selectedCandidates = candidates.slice(0, topK);
   }
@@ -686,6 +793,7 @@ export function rankSkills(
       const scoredItem = scored.find((item) => item.skill.id === skill.id);
       if (scoredItem !== undefined) {
         const deferredItem = deferred.find((item) => item.skill.id === skill.id);
+        const selectedItem = ranked.find((item) => item.skill.id === skill.id);
         explained = {
           skill,
           eligible: true,
@@ -694,8 +802,14 @@ export function rankSkills(
           matchedTerms: scoredItem.matchedTerms,
           matchedFields: scoredItem.matchedFields,
           reason: scoredItem.reason,
-          selected: ranked.some((item) => item.skill.id === skill.id),
+          selected: selectedItem !== undefined,
+          ...(selectedItem?.requiredBy !== undefined
+            ? { requiredBy: selectedItem.requiredBy }
+            : {}),
           ...(deferredItem !== undefined ? { deferredReason: deferredItem.reason } : {}),
+          ...(deferredItem?.dependencyIssue !== undefined
+            ? { dependencyIssue: deferredItem.dependencyIssue }
+            : {}),
           minScore,
         };
       } else {
@@ -725,6 +839,7 @@ export function rankSkills(
     eligibleCount: eligible.length,
     selected: ranked,
     deferred,
+    dependencyIssues,
     ...(explained !== undefined ? { explained } : {}),
     inProcessRankMs: Number((performance.now() - start).toFixed(2)),
   };

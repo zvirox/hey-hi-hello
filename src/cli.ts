@@ -172,6 +172,13 @@ function printRank(output: RankOutput): void {
       );
     }
   }
+
+  if (output.dependencyIssues.length > 0) {
+    writeText(`\nDependency problems: ${output.dependencyIssues.length}`);
+    for (const issue of output.dependencyIssues) {
+      writeText(`  - ${sanitizeDisplay(issue.detail)}`);
+    }
+  }
 }
 
 function scanSummary(result: ScanResult): RankOutput["scan"] {
@@ -260,6 +267,9 @@ function printConfig(report: ConfigReport): void {
       ` · ${formatTokens(ranking.max_context_tokens)} tokens`,
   );
   writeText(
+    `  deps        ${Object.keys(config.dependencies).length} skill(s) declare dependencies`,
+  );
+  writeText(
     `  visibility  ${visibility.level} · scores ${visibility.show_scores ? "on" : "off"}` +
       ` · reasons ${visibility.show_reasons ? "on" : "off"}` +
       ` · activation ${visibility.show_activation_status ? "on" : "off"}` +
@@ -334,9 +344,16 @@ function printExplanation(explanation: RankExplanation, prompt: string): void {
   );
 
   if (explanation.selected) {
-    writeText("  decision: selected");
+    writeText(
+      explanation.requiredBy !== undefined
+        ? `  decision: selected - required by ${sanitizeDisplay(explanation.requiredBy)}`
+        : "  decision: selected",
+    );
   } else if (explanation.deferredReason !== undefined) {
     writeText(`  decision: deferred - ${formatDeferReason(explanation.deferredReason)}`);
+    if (explanation.dependencyIssue !== undefined) {
+      writeText(`  dependency: ${sanitizeDisplay(explanation.dependencyIssue.detail)}`);
+    }
   } else if (explanation.matchedTerms.length === 0) {
     writeText("  decision: not selected - no query term matched this skill");
   } else {
@@ -589,6 +606,7 @@ program
         strictTrust,
         cwd,
         budgets: rankBudgets(loaded.config.ranking, topOverride),
+        dependencies: loaded.config.dependencies,
       });
 
       const output: RankOutput = {
@@ -598,6 +616,7 @@ program
         eligibleCount: ranked.eligibleCount,
         selected: ranked.selected,
         deferred: ranked.deferred,
+        dependencyIssues: ranked.dependencyIssues,
         scan: scanSummary(scan),
         timing: {
           scanMs: scan.scanMs,
@@ -736,6 +755,7 @@ program
         cwd,
         explainId: skill,
         budgets: rankBudgets(loaded.config.ranking),
+        dependencies: loaded.config.dependencies,
       });
 
       if (ranked.explained === undefined) {

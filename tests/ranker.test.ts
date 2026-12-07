@@ -460,6 +460,125 @@ describe("rankSkills budgets", () => {
     expect(result.explained?.selected).toBe(false);
     expect(result.explained?.deferredReason).toBe("primary_limit");
   });
+
+  it("adds a declared dependency even when it does not match the prompt", () => {
+    const dependency = skill({
+      id: "testing-strategy",
+      name: "testing-strategy",
+      description: "write unit and integration tests",
+    });
+    const result = rankSkills("security audit", [securitySkill("base"), dependency], {
+      minScore: 0,
+      budgets: { primaryLimit: 1, supportingLimit: 3, maxActivated: 8, maxContextTokens: 12_000 },
+      dependencies: { base: ["testing-strategy"] },
+    });
+
+    expect(result.selected.map((item) => item.skill.id)).toEqual(["base", "testing-strategy"]);
+    expect(result.selected[1]?.requiredBy).toBe("base");
+    expect(result.selected[1]?.reason).toBe("Required by base.");
+    expect(result.dependencyIssues).toEqual([]);
+  });
+
+  it("explains a dependency as selected for its parent", () => {
+    const dependency = skill({
+      id: "testing-strategy",
+      name: "testing-strategy",
+      description: "write unit and integration tests",
+    });
+    const result = rankSkills("security audit", [securitySkill("base"), dependency], {
+      minScore: 0,
+      explainId: "testing-strategy",
+      budgets: { primaryLimit: 5, supportingLimit: 3, maxActivated: 8, maxContextTokens: 12_000 },
+      dependencies: { base: ["testing-strategy"] },
+    });
+
+    expect(result.explained?.selected).toBe(true);
+    expect(result.explained?.requiredBy).toBe("base");
+  });
+
+  it("counts dependencies against max_activated", () => {
+    const dependency = skill({ id: "dependency", name: "dependency", description: "helper" });
+    const result = rankSkills(
+      "security audit",
+      [securitySkill("base"), securitySkill("other"), dependency],
+      {
+        minScore: 0,
+        budgets: {
+          primaryLimit: 5,
+          supportingLimit: 3,
+          maxActivated: 2,
+          maxContextTokens: 12_000,
+        },
+        dependencies: { base: ["dependency"] },
+      },
+    );
+
+    expect(result.selected.map((item) => item.skill.id)).toEqual(["base", "dependency"]);
+    expect(result.deferred.map((item) => [item.skill.id, item.reason])).toEqual([
+      ["other", "max_activated"],
+    ]);
+  });
+
+  it("counts dependencies against the token budget", () => {
+    const dependency = skill({
+      id: "dependency",
+      name: "dependency",
+      description: "helper",
+      estimatedTokens: 600,
+    });
+    const result = rankSkills("security audit", [securitySkill("base", 600), dependency], {
+      minScore: 0,
+      budgets: { primaryLimit: 5, supportingLimit: 3, maxActivated: 8, maxContextTokens: 1000 },
+      dependencies: { base: ["dependency"] },
+    });
+
+    expect(result.selected).toEqual([]);
+    expect(result.deferred.map((item) => [item.skill.id, item.reason])).toEqual([
+      ["base", "token_budget"],
+    ]);
+  });
+
+  it("defers a skill whose dependency is missing and reports the issue", () => {
+    const result = rankSkills(
+      "security audit",
+      [securitySkill("a-base"), securitySkill("b-good")],
+      {
+        minScore: 0,
+        budgets: { primaryLimit: 5, supportingLimit: 3, maxActivated: 8, maxContextTokens: 12_000 },
+        dependencies: { "a-base": ["nope"] },
+        explainId: "a-base",
+      },
+    );
+
+    expect(result.selected.map((item) => item.skill.id)).toEqual(["b-good"]);
+    expect(result.deferred.map((item) => [item.skill.id, item.reason])).toEqual([
+      ["a-base", "dependency_unavailable"],
+    ]);
+    expect(result.dependencyIssues).toHaveLength(1);
+    expect(result.dependencyIssues[0]?.kind).toBe("missing");
+    expect(result.explained?.deferredReason).toBe("dependency_unavailable");
+    expect(result.explained?.dependencyIssue?.skillId).toBe("nope");
+  });
+
+  it("defers a skill whose dependency chain cycles", () => {
+    const result = rankSkills(
+      "security audit",
+      [securitySkill("a-base"), securitySkill("b-other")],
+      {
+        minScore: 0,
+        budgets: { primaryLimit: 5, supportingLimit: 3, maxActivated: 8, maxContextTokens: 12_000 },
+        dependencies: { "a-base": ["b-other"], "b-other": ["a-base"] },
+      },
+    );
+
+    expect(result.selected).toEqual([]);
+    expect(result.deferred.map((item) => item.reason)).toEqual([
+      "dependency_unavailable",
+      "dependency_unavailable",
+    ]);
+    expect(result.dependencyIssues[0]?.kind).toBe("cycle");
+    expect(result.dependencyIssues[0]?.path).toEqual(["a-base", "b-other", "a-base"]);
+  });
 });
 
 describe("scoreBand", () => {

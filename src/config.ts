@@ -57,6 +57,45 @@ const PrivacySectionSchema = z.object({
   store_prompt_content: z.boolean().default(false),
 });
 
+const RESERVED_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
+function findReservedKey(value: unknown, path: string): string | undefined {
+  if (Array.isArray(value)) {
+    for (let index = 0; index < value.length; index++) {
+      const found = findReservedKey(value[index], `${path}[${index}]`);
+      if (found !== undefined) return found;
+    }
+    return undefined;
+  }
+  if (value === null || typeof value !== "object") return undefined;
+
+  for (const key of Object.keys(value)) {
+    if (RESERVED_KEYS.has(key)) return `${path}.${key}`;
+    const found = findReservedKey((value as Record<string, unknown>)[key], `${path}.${key}`);
+    if (found !== undefined) return found;
+  }
+  return undefined;
+}
+
+const SkillIdSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(200)
+  .refine((value) => !RESERVED_KEYS.has(value), "reserved JavaScript object key");
+
+const DependencyListSchema = z.array(SkillIdSchema).max(64);
+
+const DependenciesSectionSchema = z
+  .record(SkillIdSchema, DependencyListSchema)
+  .default({})
+  .refine(
+    (dependencies) => Object.keys(dependencies).length <= 500,
+    "at most 500 skills may declare dependencies",
+  );
+
+const DEPENDENCIES_DEFAULTS: Record<string, string[]> = {};
+
 const SAFETY_DEFAULTS = {
   execute_skill_scripts_automatically: false,
   modify_installed_skills: false,
@@ -100,6 +139,7 @@ export const ConfigSchema = z.object({
   ranking: RankingSectionSchema.default(RANKING_DEFAULTS),
   safety: SafetySectionSchema.default(SAFETY_DEFAULTS),
   privacy: PrivacySectionSchema.default(PRIVACY_DEFAULTS),
+  dependencies: DependenciesSectionSchema.default(DEPENDENCIES_DEFAULTS),
 });
 
 export type AppConfig = z.infer<typeof ConfigSchema>;
@@ -286,6 +326,11 @@ export function loadConfig(options: LoadConfigOptions = {}): LoadedConfig {
     throw new ConfigError(
       `Invalid YAML in ${filePath}: ${err instanceof Error ? err.message : String(err)}`,
     );
+  }
+
+  const reserved = findReservedKey(parsedYaml, "config");
+  if (reserved !== undefined) {
+    throw new ConfigError(`Invalid config in ${filePath}: reserved key at ${reserved}`);
   }
 
   const validated = ConfigSchema.safeParse(parsedYaml ?? {});

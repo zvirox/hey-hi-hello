@@ -66,7 +66,29 @@ export interface ScanResult {
 
 export type RankBand = "strong" | "relevant" | "supporting" | "excluded";
 
-export type DeferReason = "primary_limit" | "supporting_limit" | "max_activated" | "token_budget";
+export type DependencyIssueKind = "missing" | "disabled" | "untrusted" | "cycle";
+
+export interface DependencyIssue {
+  /** The skill at which resolution failed. */
+  skillId: string;
+  kind: DependencyIssueKind;
+  /** Resolution chain starting at the requested skill and ending at the failure. */
+  path: string[];
+  detail: string;
+}
+
+export interface ResolvedDependency {
+  skillId: string;
+  /** The selected skill that pulled this dependency in. */
+  requiredBy: string;
+}
+
+export type DeferReason =
+  | "primary_limit"
+  | "supporting_limit"
+  | "max_activated"
+  | "token_budget"
+  | "dependency_unavailable";
 
 export interface DeferredSkill {
   skill: SkillRecord;
@@ -74,6 +96,8 @@ export interface DeferredSkill {
   band: RankBand;
   /** Why the skill did not make the final selection. */
   reason: DeferReason;
+  /** Set when `reason` is `dependency_unavailable`. */
+  dependencyIssue?: DependencyIssue;
 }
 
 export interface RankedSkill {
@@ -83,6 +107,8 @@ export interface RankedSkill {
   matchedTerms: string[];
   matchedFields: string[];
   reason: string;
+  /** Set when the skill was pulled in as a required dependency. */
+  requiredBy?: string;
 }
 
 export interface ScanSummary {
@@ -101,6 +127,8 @@ export interface RankOutput {
   selected: RankedSkill[];
   /** Relevant skills skipped to stay inside the configured budgets. */
   deferred: DeferredSkill[];
+  /** Missing, disabled, or cyclic dependencies found while selecting. */
+  dependencyIssues: DependencyIssue[];
   scan: ScanSummary;
   timing: {
     scanMs: number;

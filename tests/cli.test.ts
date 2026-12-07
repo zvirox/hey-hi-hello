@@ -394,6 +394,63 @@ describe("config", () => {
     expect(output.deferred).toHaveLength(0);
   });
 
+  it("activates declared dependencies from config", () => {
+    writeSkill(home, ".agents/skills/base-skill", "name: base-skill\ndescription: security audit");
+    writeSkill(home, ".agents/skills/helper", "name: helper\ndescription: unrelated helper");
+    fs.writeFileSync(
+      path.join(root, "config.yaml"),
+      "dependencies:\n  base-skill:\n    - helper\n",
+    );
+
+    const result = run([
+      "rank",
+      "security audit",
+      "--json",
+      "--config",
+      path.join(root, "config.yaml"),
+      "--cwd",
+      project,
+      "--min-score",
+      "0",
+    ]);
+    const output = parseJson(result) as {
+      selected: Array<{ skill: { id: string }; requiredBy?: string }>;
+      dependencyIssues: unknown[];
+    };
+
+    expect(result.status).toBe(0);
+    expect(output.selected.map((item) => item.skill.id)).toEqual(["base-skill", "helper"]);
+    expect(output.selected[1]?.requiredBy).toBe("base-skill");
+    expect(output.dependencyIssues).toEqual([]);
+  });
+
+  it("reports a missing dependency and defers the skill", () => {
+    writeSkill(home, ".agents/skills/base-skill", "name: base-skill\ndescription: security audit");
+    fs.writeFileSync(path.join(root, "config.yaml"), "dependencies:\n  base-skill:\n    - ghost\n");
+
+    const result = run([
+      "rank",
+      "security audit",
+      "--json",
+      "--config",
+      path.join(root, "config.yaml"),
+      "--cwd",
+      project,
+    ]);
+    const output = parseJson(result) as {
+      selected: unknown[];
+      deferred: Array<{ reason: string }>;
+      dependencyIssues: Array<{ kind: string; skillId: string }>;
+    };
+
+    expect(result.status).toBe(0);
+    expect(output.selected).toEqual([]);
+    expect(output.deferred[0]?.reason).toBe("dependency_unavailable");
+    expect(output.dependencyIssues).toEqual([
+      expect.objectContaining({ kind: "missing", skillId: "ghost" }),
+    ]);
+  });
+
   it("applies safety.strict_trust from config", () => {
     writeSkill(home, ".agents/skills/tool-a", "name: tool-a\ndescription: a handy tool");
     writeSkill(home, ".agents/skills/tool-b", "name: tool-b\ndescription: another tool");

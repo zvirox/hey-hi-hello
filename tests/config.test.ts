@@ -43,6 +43,7 @@ describe("DEFAULT_CONFIG", () => {
     expect(DEFAULT_CONFIG.safety.strict_trust).toBe(false);
     expect(DEFAULT_CONFIG.vault.enabled).toBe(false);
     expect(DEFAULT_CONFIG.privacy.external_embedding_api).toBe(false);
+    expect(DEFAULT_CONFIG.dependencies).toEqual({});
   });
 
   it("accepts an empty document and fills every section", () => {
@@ -68,6 +69,25 @@ describe("loadConfig", () => {
     expect(loaded.config.ranking.minimum_score).toBe(70);
     expect(loaded.config.ranking.primary_limit).toBe(5);
     expect(loaded.config.safety.default_trust).toBe("unknown");
+  });
+
+  it("parses declared dependencies", () => {
+    const filePath = writeConfig(
+      "dependencies:\n  rust-development:\n    - testing-strategy\n    - error-handling\n",
+    );
+    const loaded = loadConfig({ path: filePath, homeDir: home });
+
+    expect(loaded.config.dependencies).toEqual({
+      "rust-development": ["testing-strategy", "error-handling"],
+    });
+  });
+
+  it("rejects a reserved dependency key", () => {
+    const filePath = writeConfig('dependencies:\n  "__proto__":\n    - prototype\n');
+    const loaded = () => loadConfig({ path: filePath, homeDir: home });
+
+    expect(loaded).toThrow(ConfigError);
+    expect(loaded).toThrow(/dependencies/);
   });
 
   it("coerces quoted numeric strings from YAML", () => {

@@ -66,13 +66,13 @@ Every phase must preserve these reconciled rules from the core specifications:
 - [x] **Configuration & Trust (`src/config.ts`) — core delivered:** Zod-validated config with a platform-correct config path (`XDG_CONFIG_HOME` / `~/Library/Application Support` / `%APPDATA%`), `~` expansion, and tri-state trust (`trusted` | `unknown` | `disabled`) resolved from `trusted_directories` / `disabled_directories` provenance. `scan` and `rank` accept `--config` and honor `HEY_HI_HELLO_CONFIG`; explicit flags beat config, config beats built-in defaults.
 - [ ] **Config remainder:** budgets (`max_activated`, `max_context_tokens`), `visibility.*`, vault settings, `privacy.*`, and the `config` command that reports the resolved state.
 - [x] **Five-Scope Precedence:** `Project > Agent-specific > Global > Shared > Vault` deduplication with canonical root classification is implemented in `scanner.ts`.
-- [ ] **Dependency Resolution & Budgeting:** Resolve declared skill dependencies recursively (with cycle detection) and enforce skill-count (max 8) and token-budget (12,000 default) caps with `deferred_budget` status.
+- [x] **Dependency Resolution & Budgeting:** Resolve declared skill dependencies recursively (with cycle detection) and enforce skill-count (max 8) and token-budget (12,000 default) caps with `deferred_budget` status.
 - [x] **Reversible Skill Vault (`src/vault.ts`):**
   - [x] `hey-hi-hello vault move <skill> | --all [--keep ids]` and `hey-hi-hello vault restore [skill | --all]`, dry run by default with `--yes` to apply.
   - [x] Shared-target layout: a vaulted symlink whose target is vaulted too stays accounted for by `status` and `doctor` (found and fixed on a real 442-skill inventory).
   - [x] Atomic manifest writes (`manifest.json.<pid>.tmp` -> rename) using `{ version: 1, entries: [...] }` with resolved absolute paths.
   - [x] Hash verification on restore, symlink-aware moves, and a copy-verify-delete fallback across filesystems.
-- [ ] **Full Operational CLI:** Add `config`; `scan`, `status`, `inventory`, `explain`, and `doctor` already exist.
+- [x] **Full Operational CLI:** Add `config`; `scan`, `status`, `inventory`, `explain`, and `doctor` already exist.
 - [ ] **Setup Wizard (`src/init.ts`) — partially complete:**
   - [x] Non-TTY / CI fail-closed guard (`!process.stdin.isTTY || process.env.CI` exits non-zero with the flag hint and zero mutations).
   - [x] Accessible scriptable flags: `--yes` / `-y`, `--agents <list>`, `--vault`, `--hook <agent>` / `--remove`, `--no-hooks`.

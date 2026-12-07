@@ -30,6 +30,10 @@ visibility:
 privacy:
   external_embedding_api: false
   store_prompt_content: false
+dependencies:
+  rust-development:           # skill id -> required skill ids
+    - testing-strategy
+    - error-handling
 safety:
   default_trust: unknown      # trusted | unknown | disabled
   strict_trust: false         # keep only trusted skills when ranking
@@ -56,6 +60,7 @@ ranking:
 | `ranking.supporting_limit` | `3` | Yes | Maximum `supporting` selections |
 | `ranking.max_activated` | `8` | Yes | Hard cap on selected skills, across both bands |
 | `ranking.max_context_tokens` | `12000` | Yes | Cumulative `estimatedTokens` cap for selected skills |
+| `dependencies` | `{}` | Yes | Skill id → required skill ids; activated together and counted against both budgets |
 | `ranking.strategy` | `bm25` | Parsed only | Reserved for Phase 3 hybrid retrieval |
 | `vault.enabled` / `vault.path` | `false` / `~/.hey-hi-hello/vault` | Parsed only | Reported by `config`; vault commands still use the default path |
 | `mode` | `manual` | Parsed only | Phase 2 automatic routing |
@@ -67,6 +72,14 @@ ranking:
 `primary_limit`, `supporting_limit`, `max_activated`, or `token_budget`. An
 explicit `--top` overrides the three count caps for that invocation; the token
 cap always comes from config.
+
+Dependency keys and values are skill ids (the frontmatter `name`, matched
+exactly). When a selected skill declares dependencies, the full closure is
+added to the selection even if those skills did not match the prompt, and it
+consumes both count and token budgets. A closure that cannot be resolved —
+missing target, disabled target, a target blocked by `strict_trust`, or a cycle
+— defers the requiring skill with `dependency_unavailable`; `rank` reports the
+chain in `dependencyIssues` and `explain` shows it for that skill.
 
 "Enforced? = Parsed only" means the key is accepted and validated but has no
 effect yet; the phase column says when it will.
