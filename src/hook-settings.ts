@@ -206,6 +206,16 @@ function omitHooks(settings: SettingsFile): SettingsFile {
   return result;
 }
 
+/** Every command of ours currently registered in the settings file. */
+export function listOurHookCommands(settingsPath: string): string[] {
+  const { settings } = readSettingsFile(settingsPath);
+  const groups = hookGroups(settings, settingsPath);
+  return groups
+    .flatMap((group) => group.hooks ?? [])
+    .filter(isOurHookEntry)
+    .map((hook) => hook.command ?? "");
+}
+
 /**
  * Add (or refresh) our UserPromptSubmit hook in Claude Code's user settings.
  * Merges into the existing file and backs it up first; never overwrites.

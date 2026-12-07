@@ -110,7 +110,7 @@ hey-hi-hello/
 │   ├── vault.ts              # Reversible vault move/restore + atomic manifest
 │   ├── status.ts             # Native vs vaulted skills and the estimated token saving
 │   ├── config.ts             # Zod schema & tri-state trust resolution
-│   └── doctor.ts             # Phase 1: diagnostics for paths, symlinks, hooks
+│   └── doctor.ts             # Read-only health check: config, entry skill, hook, vault, cache
 ├── tests/
 │   ├── helpers.ts            # Temp-home + SKILL.md fixtures
 │   ├── parser.test.ts        # Frontmatter, BOM, caps, sanitizer, slugifier

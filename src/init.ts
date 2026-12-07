@@ -112,7 +112,7 @@ function defaultSourceSkillFile(): string {
 
 const INVOCATION_PLACEHOLDER = "{{HEY_HI_HELLO_COMMAND}}";
 
-function executableOnPath(name: string, pathEnv: string): boolean {
+export function executableOnPath(name: string, pathEnv: string): boolean {
   for (const dir of pathEnv.split(path.delimiter)) {
     if (dir.length === 0) continue;
     try {

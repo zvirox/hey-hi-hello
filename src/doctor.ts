@@ -1,0 +1,245 @@
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { ConfigError, loadConfig } from "./config.js";
+import { claudeSettingsPath, listOurHookCommands } from "./hook-settings.js";
+import { HOOK_MARKER } from "./hook.js";
+import { INDEX_FILE_NAME, loadIndex, resolveStateDir } from "./index.js";
+import { agentSkillRoots, executableOnPath } from "./init.js";
+import type { AgentType } from "./types.js";
+import { hashPath, loadManifest, resolveManifestPath } from "./vault.js";
+
+export type DoctorStatus = "ok" | "warn" | "fail";
+
+export interface DoctorCheck {
+  name: string;
+  status: DoctorStatus;
+  detail: string;
+}
+
+export interface DoctorReport {
+  ok: boolean;
+  checks: DoctorCheck[];
+}
+
+export interface DoctorOptions {
+  homeDir?: string;
+  cwd?: string;
+  pathEnv?: string;
+}
+
+function errorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
+/** First line of the entry skill's bash block. */
+export function extractInvocation(entrySkillContent: string): string | undefined {
+  const block = entrySkillContent.match(/```bash\n([\s\S]*?)```/);
+  return block?.[1]?.trim().split("\n")[0]?.trim();
+}
+
+/** Whether the executable part of a recorded command can actually run. */
+export function checkRunnable(
+  command: string,
+  pathEnv: string = process.env.PATH ?? "",
+): { ok: boolean; detail: string } {
+  const executable = command.trim().split(/\s+/)[0] ?? "";
+  if (executable === "node") {
+    const match = command.match(/^node\s+(?:"([^"]+)"|'([^']+)'|(\S+))/);
+    const cliPath = match?.[1] ?? match?.[2] ?? match?.[3];
+    if (cliPath === undefined) return { ok: false, detail: "cannot parse the node script path" };
+    return fs.existsSync(cliPath)
+      ? { ok: true, detail: cliPath }
+      : { ok: false, detail: `missing ${cliPath}` };
+  }
+  if (executable.length === 0) return { ok: false, detail: "empty command" };
+  return executableOnPath(executable, pathEnv)
+    ? { ok: true, detail: executable }
+    : { ok: false, detail: `${executable} is not on PATH` };
+}
+
+function checkConfig(homeDir: string): DoctorCheck {
+  try {
+    const loaded = loadConfig({ homeDir });
+    return {
+      name: "config",
+      status: "ok",
+      detail: loaded.exists
+        ? `${loaded.path} (valid)`
+        : `${loaded.path} (not found; defaults are valid)`,
+    };
+  } catch (err) {
+    return {
+      name: "config",
+      status: "fail",
+      detail: err instanceof ConfigError ? err.message : errorMessage(err),
+    };
+  }
+}
+
+function checkEntrySkills(homeDir: string, pathEnv: string): DoctorCheck {
+  const roots = agentSkillRoots(homeDir).filter((root) => fs.existsSync(root.configDir));
+  if (roots.length === 0) {
+    return { name: "entry skill", status: "warn", detail: "no agent directories detected" };
+  }
+
+  const problems: string[] = [];
+  const installed: AgentType[] = [];
+  for (const root of roots) {
+    const file = path.join(root.skillsDir, "hey-hi-hello", "SKILL.md");
+    if (!fs.existsSync(file)) {
+      problems.push(`${root.agent}: not installed`);
+      continue;
+    }
+    installed.push(root.agent);
+    const content = fs.readFileSync(file, "utf8");
+    if (content.includes("{{HEY_HI_HELLO_COMMAND}}")) {
+      problems.push(`${root.agent}: unrendered command placeholder`);
+      continue;
+    }
+    const invocation = extractInvocation(content);
+    if (invocation === undefined) {
+      problems.push(`${root.agent}: no runnable command block`);
+      continue;
+    }
+    const runnable = checkRunnable(invocation, pathEnv);
+    if (!runnable.ok) problems.push(`${root.agent}: ${runnable.detail}`);
+  }
+
+  if (problems.length === 0) {
+    return {
+      name: "entry skill",
+      status: "ok",
+      detail: `${installed.join(", ")} (${roots.length} agent director${roots.length === 1 ? "y" : "ies"}, command runnable)`,
+    };
+  }
+  return {
+    name: "entry skill",
+    status: installed.length === 0 ? "warn" : "fail",
+    detail: `${problems.join("; ")} (run \`hey-hi-hello init --yes\`)`,
+  };
+}
+
+function checkHook(homeDir: string, cwd: string, pathEnv: string): DoctorCheck {
+  const settingsPath = claudeSettingsPath(homeDir);
+  let commands: string[];
+  try {
+    commands = listOurHookCommands(settingsPath);
+  } catch (err) {
+    return { name: "hook", status: "fail", detail: errorMessage(err) };
+  }
+
+  if (commands.length === 0) {
+    return {
+      name: "hook",
+      status: "warn",
+      detail: "not installed (optional; run `hey-hi-hello init --hook claude`)",
+    };
+  }
+
+  const command = commands[0] ?? "";
+  const runnable = checkRunnable(command, pathEnv);
+  if (!runnable.ok) {
+    return { name: "hook", status: "fail", detail: `${command}: ${runnable.detail}` };
+  }
+
+  // It is our own command, so running it with a synthetic event is safe and is
+  // the only way to prove the hook actually works end to end.
+  const executed = spawnSync(command, {
+    shell: true,
+    encoding: "utf8",
+    timeout: 15_000,
+    // Diagnose the home we were asked about, not the caller's real one.
+    env: { ...process.env, HOME: homeDir, USERPROFILE: homeDir },
+    input: JSON.stringify({
+      hook_event_name: "UserPromptSubmit",
+      session_id: "ses-doctor",
+      cwd,
+      prompt: "design an accessible settings dashboard",
+    }),
+  });
+  if (executed.status !== 0) {
+    return {
+      name: "hook",
+      status: "fail",
+      detail: `exit ${executed.status ?? "signal"}${executed.stderr ? `: ${executed.stderr.trim()}` : ""}`,
+    };
+  }
+  const produced = (executed.stdout ?? "").includes(HOOK_MARKER);
+  return {
+    name: "hook",
+    status: "ok",
+    detail: `${command} (exit 0${produced ? ", produced the hint block" : ", no matching skills"})`,
+  };
+}
+
+function checkVault(homeDir: string): DoctorCheck {
+  try {
+    const manifest = loadManifest(resolveManifestPath(homeDir));
+    const missing: string[] = [];
+    const changed: string[] = [];
+    const reappeared: string[] = [];
+
+    for (const entry of manifest.entries) {
+      if (!fs.existsSync(entry.vaultPath)) {
+        missing.push(entry.skillId);
+        continue;
+      }
+      if (hashPath(entry.vaultPath) !== entry.contentHash) changed.push(entry.skillId);
+      if (fs.existsSync(entry.originalPath)) reappeared.push(entry.skillId);
+    }
+
+    if (missing.length > 0 || changed.length > 0 || reappeared.length > 0) {
+      const parts: string[] = [];
+      if (missing.length > 0) parts.push(`missing from vault: ${missing.join(", ")}`);
+      if (changed.length > 0) parts.push(`content changed: ${changed.join(", ")}`);
+      if (reappeared.length > 0) parts.push(`original path exists again: ${reappeared.join(", ")}`);
+      return { name: "vault manifest", status: "warn", detail: parts.join("; ") };
+    }
+
+    return {
+      name: "vault manifest",
+      status: "ok",
+      detail: `${manifest.entries.length} entr${manifest.entries.length === 1 ? "y" : "ies"}, all present and matching`,
+    };
+  } catch (err) {
+    return { name: "vault manifest", status: "fail", detail: errorMessage(err) };
+  }
+}
+
+function checkCache(homeDir: string): DoctorCheck {
+  const indexPath = path.join(resolveStateDir(homeDir), INDEX_FILE_NAME);
+  if (!fs.existsSync(indexPath)) {
+    return { name: "index cache", status: "ok", detail: "not built yet (the next run creates it)" };
+  }
+  const index = loadIndex(indexPath);
+  if (index === null) {
+    return {
+      name: "index cache",
+      status: "warn",
+      detail: `${indexPath} is unreadable or stale; it will be rebuilt`,
+    };
+  }
+  return {
+    name: "index cache",
+    status: "ok",
+    detail: `${index.entries.length} entries, updated ${index.updatedAt || "unknown"}`,
+  };
+}
+
+/** Read-only health check of everything hey-hi-hello relies on. */
+export function runDoctor(options: DoctorOptions = {}): DoctorReport {
+  const homeDir = options.homeDir ?? os.homedir();
+  const cwd = options.cwd ?? process.cwd();
+  const pathEnv = options.pathEnv ?? process.env.PATH ?? "";
+
+  const checks = [
+    checkConfig(homeDir),
+    checkEntrySkills(homeDir, pathEnv),
+    checkHook(homeDir, cwd, pathEnv),
+    checkVault(homeDir),
+    checkCache(homeDir),
+  ];
+  return { ok: checks.every((check) => check.status !== "fail"), checks };
+}

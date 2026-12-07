@@ -1,8 +1,8 @@
 # CLI reference
 
-`hey-hi-hello` has eight commands today: `scan`, `rank`, `vault`, `status`,
-`inventory`, `explain`, `hook`, and `init`. The `config` and `doctor`
-commands are on the roadmap — see [PLAN.md](PLAN.md).
+`hey-hi-hello` has nine commands today: `scan`, `rank`, `vault`, `status`,
+`inventory`, `explain`, `doctor`, `hook`, and `init`. The `config` command is
+on the roadmap — see [PLAN.md](PLAN.md).
 
 All commands are read-only except `vault`, `init`, and (later) the vault
 commands. `vault` moves skills only with `--yes` and records every move in a
@@ -21,6 +21,7 @@ vault directory.
 | `status` | Per agent and in total: native vs vaulted skills and the estimated tokens injected per turn, before and after. Read-only. |
 | `inventory` | Every discovered skill with scope, trust, agent, and whether it lives natively or in the vault. Read-only. |
 | `explain <skill> "<prompt>"` | Why one skill was or was not selected for a prompt: score, band, matched terms and fields, or the reason it was excluded (disabled, strict trust, no match, below minimum). |
+| `doctor` | Health check: config validity, entry skill installed and its command runnable, hook installed and actually executed, vault manifest consistent with disk, index cache readable. Read-only. |
 | `hook` | Reads a Claude Code `UserPromptSubmit` event as JSON on stdin and prints the matching skill files. Wired automatically by `init --hook claude`; not meant to be run by hand. Always exits `0` and prints nothing on error. |
 | `init` | Installs the `hey-hi-hello` entry-point `SKILL.md` into the agents it detects (`claude`, `codex`, `opencode`, `cursor`), optionally wires the Claude Code hook, and optionally creates the vault directory. |
 
@@ -28,8 +29,8 @@ vault directory.
 
 | Flag | Applies to | Default | Notes |
 | :--- | :--- | :--- | :--- |
-| `--json` | `scan`, `rank`, `vault`, `status`, `inventory`, `explain`, `init` | off | One compact JSON document on stdout, `ok: true` on success |
-| `--pretty` | `scan`, `rank`, `vault`, `status`, `inventory`, `explain`, `init` | off | Indented JSON for humans |
+| `--json` | `scan`, `rank`, `vault`, `status`, `inventory`, `explain`, `doctor`, `init` | off | One compact JSON document on stdout, `ok: true` on success |
+| `--pretty` | `scan`, `rank`, `vault`, `status`, `inventory`, `explain`, `doctor`, `init` | off | Indented JSON for humans |
 | `--cwd <dir>` | `scan`, `rank` | working directory | Also the base for relative `--custom` paths |
 | `--custom <paths...>` | `scan`, `rank` | none | Extra global skill directories, resolved against `--cwd` |
 | `--config <file>` | `scan`, `rank` | platform config path | Overrides the config location for this run |

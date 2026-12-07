@@ -431,6 +431,13 @@ describe("vault command", () => {
     expect(fs.existsSync(path.join(home, ".claude/skills/alpha"))).toBe(false);
     expect(fs.existsSync(path.join(home, ".claude/skills/hey-hi-hello"))).toBe(true);
 
+    // The router still finds vaulted skills; the agent just does not inject them.
+    const ranked = run(["rank", "alpha skill", "--json"]);
+    const rankedOutput = parseJson(ranked) as {
+      selected: Array<{ skill: { id: string; scope: string } }>;
+    };
+    expect(rankedOutput.selected[0]?.skill).toMatchObject({ id: "alpha", scope: "vault" });
+
     const restored = run(["vault", "restore", "--all", "--yes", "--json"]);
     expect(restored.status).toBe(0);
     expect((parseJson(restored) as { changed: number }).changed).toBe(1);
@@ -557,6 +564,57 @@ describe("inventory and explain commands", () => {
     const missing = run(["explain", "no-such-skill", "design a dashboard", "--json"]);
     expect(missing.status).toBe(2);
     expect((parseJson(missing) as { error: { code: string } }).error.code).toBe("USAGE");
+  });
+});
+
+describe("doctor command", () => {
+  it("reports a healthy install", () => {
+    fs.mkdirSync(path.join(home, ".claude"), { recursive: true });
+    run(["init", "--yes", "--hook", "claude", "--json"]);
+
+    const result = run(["doctor", "--json"]);
+    expect(result.status).toBe(0);
+    const output = parseJson(result) as {
+      ok: boolean;
+      checks: Array<{ name: string; status: string; detail: string }>;
+    };
+
+    expect(output.ok).toBe(true);
+    expect(output.checks.find((check) => check.name === "config")?.status).toBe("ok");
+    expect(output.checks.find((check) => check.name === "entry skill")?.status).toBe("ok");
+    expect(output.checks.find((check) => check.name === "hook")?.status).toBe("ok");
+    expect(output.checks.find((check) => check.name === "vault manifest")?.status).toBe("ok");
+    expect(output.checks.find((check) => check.name === "index cache")?.status).toBe("ok");
+  });
+
+  it("reports a broken config and a tampered vault honestly", () => {
+    fs.writeFileSync(path.join(root, "bad.yaml"), "ranking: [\n");
+    writeSkill(home, ".claude/skills/alpha", "name: alpha\ndescription: alpha skill");
+    run(["vault", "move", "alpha", "--yes", "--json"]);
+    fs.rmSync(path.join(home, ".hey-hi-hello/vault/claude/alpha"), { recursive: true });
+
+    const result = run(["doctor", "--json"], {
+      env: { HEY_HI_HELLO_CONFIG: path.join(root, "bad.yaml") },
+    });
+    const output = parseJson(result) as {
+      ok: boolean;
+      checks: Array<{ name: string; status: string; detail: string }>;
+    };
+
+    expect(result.status).toBe(0);
+    expect(output.ok).toBe(false);
+    expect(output.checks.find((check) => check.name === "config")?.status).toBe("fail");
+    const vault = output.checks.find((check) => check.name === "vault manifest");
+    expect(vault?.status).toBe("warn");
+    expect(vault?.detail).toContain("missing from vault: alpha");
+  });
+
+  it("prints a readable report in text mode", () => {
+    const result = run(["doctor"]);
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("Hey-Hi-Hello — Doctor");
+    expect(result.stdout).toContain("config");
+    expect(result.stdout).toContain("index cache");
   });
 });
 

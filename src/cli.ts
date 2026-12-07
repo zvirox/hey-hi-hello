@@ -6,6 +6,7 @@ import { createInterface } from "node:readline/promises";
 import { fileURLToPath } from "node:url";
 import { Command, CommanderError } from "commander";
 import { ConfigError, loadConfig } from "./config.js";
+import { type DoctorReport, runDoctor } from "./doctor.js";
 import { runHook } from "./hook.js";
 import { detectAgents, parseAgentList, runInit } from "./init.js";
 import { type RankExplanation, rankSkills } from "./ranker.js";
@@ -192,6 +193,16 @@ function printInit(result: ReturnType<typeof runInit>): void {
   for (const warning of result.warnings) {
     writeText(`  note: ${sanitizeDisplay(warning)}`);
   }
+}
+
+function printDoctor(report: DoctorReport): void {
+  writeText("Hey-Hi-Hello — Doctor\n");
+  for (const check of report.checks) {
+    writeText(
+      `  ${check.status.padEnd(5)} ${check.name.padEnd(15)} ${sanitizeDisplay(check.detail)}`,
+    );
+  }
+  if (!report.ok) writeText("\nSome checks failed. Fix the entries marked fail.");
 }
 
 function usageError(message: string): CliError {
@@ -643,6 +654,20 @@ program
       printExplanation(ranked.explained, prompt);
     },
   );
+
+program
+  .command("doctor")
+  .description("Check config, entry skill, hook, vault manifest, and index cache")
+  .option("--json", "Output machine-readable JSON", false)
+  .option("--pretty", "Pretty-print JSON output", false)
+  .action((opts: { json: boolean; pretty: boolean }) => {
+    const report = runDoctor();
+    if (opts.json) {
+      writeJson(report, opts.pretty);
+      return;
+    }
+    printDoctor(report);
+  });
 
 program
   .command("hook")
