@@ -20,11 +20,13 @@ jobs:
       contents: read
       id-token: write # the only credential GitHub hands this job
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: 22
-          cache: npm
+          node-version: 24
+          registry-url: 'https://registry.npmjs.org'
+          # Elevated job: caching is not worth the risk and is not needed here.
+          package-manager-cache: false
       - run: npm ci
 
       - name: Fail if the release tag and package.json disagree

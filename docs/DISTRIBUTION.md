@@ -177,9 +177,67 @@ hey-hi-hello/
 
 ## 7. Release & Publishing Workflow
 
-1. **Versioning:** Semantic Versioning (`semver`) managed via GitHub Releases.
-2. **CI Pipeline (GitHub Actions) — planned in Phase 4:**
-   * Run `biome check`, `tsc --noEmit`, and `vitest run` on a matrix of `ubuntu-latest`, `macos-latest`, and `windows-latest`.
-   * Verify `npx` execution and `SKILL.md` frontmatter validity.
-   * Assert `npm pack --dry-run` includes `dist/cli.js`.
-3. **Publish:** Automated `npm publish --provenance` on tagged releases (`v*.*.*`). The local equivalents of these gates are `npm run check` and `npm pack --dry-run`.
+### Why there is no "create package" page
+
+npmjs.com has no UI to create a package: **the first `npm publish` creates it**,
+and a trusted publisher can only be attached to a package that already exists.
+So the bootstrap is exactly two manual steps, and everything after that is OIDC.
+
+### One-time setup (maintainer)
+
+1. Log in locally and publish the first version yourself:
+
+```sh
+npm login                       # or: npm config set //registry.npmjs.org/:_authToken npm_xxx
+npm run check
+npm publish --access public     # creates hey-hi-hello@0.1.0
+```
+
+2. Attach the trusted publisher on npmjs.com:
+   avatar menu → **Packages** → `hey-hi-hello` → **Settings** → **Trusted Publisher** →
+   **Add trusted publisher** → **GitHub Actions**, with these exact values
+   (all case-sensitive, `release.yml` is the *filename*, not the path):
+
+   | Field | Value |
+   | :--- | :--- |
+   | Organization or user | `zvirox` |
+   | Repository | `hey-hi-hello` |
+   | Workflow filename | `release.yml` |
+   | Environment name | `release` (leave empty if you later drop the environment from the job) |
+   | Allowed actions | **Allow `npm publish`** — created configs allow only `npm stage publish` by default, and `release.yml` uses `npm publish` |
+
+3. Recommended hardening on the same Settings page: **Publishing access** →
+   "Require two-factor authentication and disallow tokens", then revoke any
+   token you used for step 1. Trusted publishers keep working after that.
+
+### Recurring release
+
+```sh
+git tag v0.1.1 && git push origin v0.1.1      # package.json version must match
+# publish a GitHub Release for that tag; .github/workflows/release.yml does the rest
+```
+
+The workflow re-runs `npm run check`, prints the tarball, and runs
+`npm publish --provenance --access public` with only `id-token: write` as its
+credential. npm attaches provenance automatically for OIDC publishes from a
+public repository.
+
+### Gotchas that will bite
+
+- **A new trusted publisher must complete its first real publish within 2 days**,
+  or npm expires that configuration and you have to delete and recreate it. Do
+  step 1, then tag a patch release within the same day.
+- **`repository.url` in `package.json`** must exactly match the GitHub repo,
+  or provenance and trusted publishing both fail: currently
+  `https://github.com/zvirox/hey-hi-hello.git`.
+- **GitHub-hosted runners only.** Self-hosted runners are unsupported.
+- npm does not validate the publisher config when you save it; a wrong
+  workflow filename only shows up as `ENEEDAUTH` at publish time.
+
+### CI Pipeline (GitHub Actions)
+
+`.github/workflows/ci.yml` runs `biome check`, `tsc --noEmit`, and `vitest run`
+on `ubuntu-latest`, `macos-latest`, and `windows-latest` against Node 20.x and
+22.x, plus a job that asserts the tarball contains `dist/cli.js` and nothing
+from `docs/` or `tests/` and audits the runtime dependencies. The local
+equivalents of these gates are `npm run check` and `npm pack --dry-run`.
