@@ -88,6 +88,66 @@ describe("scan command", () => {
   });
 });
 
+describe("config command", () => {
+  it("reports defaults when the file is absent", () => {
+    const result = run(["config", "--json", "--config", path.join(root, "missing.yaml")]);
+
+    expect(result.status).toBe(0);
+    const output = parseJson(result) as {
+      ok: boolean;
+      path: string;
+      exists: boolean;
+      config: { ranking: { minimum_score: number }; vault: { enabled: boolean } };
+      derived: { vaultPath: string };
+    };
+    expect(output.ok).toBe(true);
+    expect(output.exists).toBe(false);
+    expect(output.config.ranking.minimum_score).toBe(55);
+    expect(output.config.vault.enabled).toBe(false);
+    expect(output.derived.vaultPath).toBe(path.join(home, ".hey-hi-hello/vault"));
+  });
+
+  it("reports values from the file and expands the vault path", () => {
+    const file = path.join(root, "config.yaml");
+    fs.writeFileSync(
+      file,
+      'vault:\n  enabled: true\n  path: "~/custom-vault"\nranking:\n  primary_limit: 2\n',
+    );
+
+    const result = run(["config", "--json", "--config", file]);
+    const output = parseJson(result) as {
+      exists: boolean;
+      config: { vault: { enabled: boolean }; ranking: { primary_limit: number } };
+      derived: { vaultPath: string };
+    };
+
+    expect(result.status).toBe(0);
+    expect(output.exists).toBe(true);
+    expect(output.config.vault.enabled).toBe(true);
+    expect(output.config.ranking.primary_limit).toBe(2);
+    expect(output.derived.vaultPath).toBe(path.join(home, "custom-vault"));
+  });
+
+  it("rejects an invalid file with a CONFIG error", () => {
+    const file = path.join(root, "config.yaml");
+    fs.writeFileSync(file, "ranking:\n  minimum_score: 150\n");
+
+    const result = run(["config", "--json", "--config", file]);
+
+    expect(result.status).toBe(2);
+    expect((parseJson(result) as { error: { code: string } }).error.code).toBe("CONFIG");
+  });
+
+  it("prints a readable summary", () => {
+    const result = run(["config", "--config", path.join(root, "missing.yaml")]);
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("Hey-Hi-Hello — Config");
+    expect(result.stdout).toContain("ranking");
+    expect(result.stdout).toContain("privacy");
+  });
+});
+
 describe("rank command", () => {
   it("validates --min-score and returns a structured usage error", () => {
     for (const value of ["abc", "55abc", "1e2", "-5", "0x10"]) {

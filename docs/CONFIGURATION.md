@@ -5,7 +5,7 @@ from `src/config.ts`.
 
 ## Where the config is read from
 
-`scan` and `rank` read, in order:
+`scan`, `rank`, and `config` read, in order:
 
 1. `--config <file>` (CLI flag)
 2. `HEY_HI_HELLO_CONFIG` (environment variable)

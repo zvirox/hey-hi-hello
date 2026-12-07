@@ -5,7 +5,7 @@ import { performance } from "node:perf_hooks";
 import { createInterface } from "node:readline/promises";
 import { fileURLToPath } from "node:url";
 import { Command, CommanderError } from "commander";
-import { ConfigError, loadConfig } from "./config.js";
+import { type AppConfig, ConfigError, loadConfig, resolveVaultPath } from "./config.js";
 import { type DoctorReport, runDoctor } from "./doctor.js";
 import { runHook } from "./hook.js";
 import { detectAgents, parseAgentList, runInit } from "./init.js";
@@ -203,6 +203,50 @@ function printDoctor(report: DoctorReport): void {
     );
   }
   if (!report.ok) writeText("\nSome checks failed. Fix the entries marked fail.");
+}
+
+interface ConfigReport {
+  path: string;
+  exists: boolean;
+  config: AppConfig;
+  derived: {
+    vaultPath: string;
+  };
+}
+
+function printConfig(report: ConfigReport): void {
+  const { config } = report;
+  const source = report.exists ? report.path : `${report.path} (not found; defaults in effect)`;
+  const visibility = config.visibility;
+  const ranking = config.ranking;
+  const safety = config.safety;
+  const privacy = config.privacy;
+
+  writeText("Hey-Hi-Hello — Config\n");
+  writeText(`  file        ${sanitizeDisplay(source)}`);
+  writeText(`  mode        ${config.mode}`);
+  writeText(
+    `  vault       ${config.vault.enabled ? "enabled" : "disabled"} · ${sanitizeDisplay(report.derived.vaultPath)}`,
+  );
+  writeText(
+    `  ranking     ${ranking.strategy} · min ${ranking.minimum_score} · primary ${ranking.primary_limit}` +
+      ` · supporting ${ranking.supporting_limit} · max ${ranking.max_activated}` +
+      ` · ${formatTokens(ranking.max_context_tokens)} tokens`,
+  );
+  writeText(
+    `  visibility  ${visibility.level} · scores ${visibility.show_scores ? "on" : "off"}` +
+      ` · reasons ${visibility.show_reasons ? "on" : "off"}` +
+      ` · activation ${visibility.show_activation_status ? "on" : "off"}` +
+      ` · trust ${visibility.show_trust ? "on" : "off"}`,
+  );
+  writeText(
+    `  safety      default ${safety.default_trust} · strict ${safety.strict_trust ? "on" : "off"}` +
+      ` · trusted ${safety.trusted_directories.length} · disabled ${safety.disabled_directories.length}`,
+  );
+  writeText(
+    `  privacy     external embeddings ${privacy.external_embedding_api ? "requested (not implemented; stays local)" : "off"}` +
+      ` · prompt storage ${privacy.store_prompt_content ? "requested (not implemented; nothing is stored)" : "off"}`,
+  );
 }
 
 function usageError(message: string): CliError {
@@ -436,6 +480,27 @@ program
       printScan(result);
     },
   );
+
+program
+  .command("config")
+  .description("Show the resolved configuration and where it was read from (read-only)")
+  .option("--config <file>", "Config file (defaults to the platform config path)")
+  .option("--json", "Output machine-readable JSON", false)
+  .option("--pretty", "Pretty-print JSON output", false)
+  .action((opts: { config?: string; json: boolean; pretty: boolean }) => {
+    const loaded = loadAppConfig(opts.config);
+    const report: ConfigReport = {
+      path: loaded.path,
+      exists: loaded.exists,
+      config: loaded.config,
+      derived: { vaultPath: resolveVaultPath(loaded.config) },
+    };
+    if (opts.json) {
+      writeJson({ ok: true, ...report }, opts.pretty);
+      return;
+    }
+    printConfig(report);
+  });
 
 program
   .command("rank")

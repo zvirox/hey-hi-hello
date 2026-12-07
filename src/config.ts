@@ -123,6 +123,12 @@ function expandHome(value: string, home: string): string {
   return value.replace(/^~(?=$|[\\/])/, home);
 }
 
+/** Absolute vault path from config, with `~` expanded and relative paths anchored at home. */
+export function resolveVaultPath(config: AppConfig, homeDir: string = os.homedir()): string {
+  const expanded = expandHome(config.vault.path, homeDir);
+  return path.isAbsolute(expanded) ? path.resolve(expanded) : path.resolve(homeDir, expanded);
+}
+
 /** Platform-correct default config location (Linux/macOS/Windows). */
 export function resolveConfigPath(homeDir: string = os.homedir()): string {
   const override = process.env.HEY_HI_HELLO_CONFIG;

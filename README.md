@@ -125,6 +125,7 @@ with `hey-hi-hello init --hook claude --remove`.
 | `hey-hi-hello status` | Shows the estimated tokens saved per turn. |
 | `hey-hi-hello inventory` | Lists every skill, where it lives, and its trust. |
 | `hey-hi-hello explain <skill> "<task>"` | Says why one skill matched or did not. |
+| `hey-hi-hello config` | Shows the resolved configuration and where it came from. |
 | `hey-hi-hello doctor` | Checks the install: config, entry skill, hook, vault, cache. |
 
 `scan`, `rank` and `init` take `--json` for machine-readable output. Every flag

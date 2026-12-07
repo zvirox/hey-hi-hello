@@ -15,6 +15,7 @@ vault directory.
 | Command | What it does |
 | :--- | :--- |
 | `scan` | Discovers and validates every `SKILL.md` across configured roots, then reports issues, duplicate collisions, and per-skill scope and trust. Read-only. |
+| `config` | Shows the resolved configuration (defaults plus your file), the path it was read from, and the expanded vault path. Read-only. |
 | `rank "<prompt>"` | Ranks the discovered inventory against a task prompt and returns scored, banded selections with match reasons and absolute file paths. |
 | `vault move <skill> \| --all` | Moves skill folders from the native agent directories into `~/.hey-hi-hello/vault/`, recording each move in `vault/manifest.json`. Dry run unless `--yes`. |
 | `vault restore <skill> \| --all` | Puts vaulted skills back exactly where they were after verifying their content hashes. Dry run unless `--yes`. |
