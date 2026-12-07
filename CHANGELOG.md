@@ -4,7 +4,12 @@ All notable changes to this project are documented here, newest first. The forma
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.2.0] — 2026-12-07
+
+Adds the update mechanism. **Existing users:** run
+`npm install -g hey-hi-hello@latest` once, then
+`hey-hi-hello init --refresh`. From the next release on,
+`hey-hi-hello update` does both.
 
 ### Fixed
 
