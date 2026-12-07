@@ -7,6 +7,7 @@ import {
   type IndexDocument,
   canReuseRoot,
   computeScanSignature,
+  directoryStamp,
   loadIndex,
   resolveIndexPath,
   resolveStateDir,
@@ -109,6 +110,14 @@ describe("index document", () => {
 
     fs.mkdirSync(path.join(dir, "late"), { recursive: true });
 
+    // Thrown rather than asserted: a bare toBe diff crashes vitest's formatter
+    // on Node 20 (`Map.groupBy` is missing), which hides the values we need.
+    if (canReuseRoot(cached)) {
+      const now = directoryStamp(dir);
+      throw new Error(
+        `cache still reusable after a child was added. cached=${JSON.stringify(cached.dirs)} now=${JSON.stringify(now)} platform=${process.platform}`,
+      );
+    }
     expect(canReuseRoot(cached)).toBe(false);
   });
 });
