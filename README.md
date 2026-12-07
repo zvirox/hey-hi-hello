@@ -1,6 +1,6 @@
 <p align="center">
   <a href="https://github.com/zvirox/hey-hi-hello">
-    <img src=".github/assets/logo.png" alt="hey-hi-hello logo: a white cat waving a sign that reads Hi!" width="250" />
+    <img src=".github/assets/logo.png" alt="hey-hi-hello logo: a white cat waving a sign that reads Hi!" width="500" />
   </a>
 </p>
 
