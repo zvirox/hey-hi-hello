@@ -278,10 +278,12 @@ Extract structured signals locally without requiring an external LLM call:
    term_quality = max over fields(
      field_quality × tf_saturation × idf_saturation
    )
-   coverage = Σ term_quality / query_term_count
+   coverage = Σ term_quality / Σ query_term_idf_quality
    score = round(100 × sqrt(coverage))
          + multi_field_bonus (0–5)
          + project_context_bonus (0–5)
+         + phrase_bonus (0–16)
+         + name_match_bonus (0–10)
 
    field_quality = name 1.00, tags 0.92, category 0.85,
                    description 0.78, project context 0.70
@@ -290,10 +292,17 @@ Extract structured signals locally without requiring an external LLM call:
    The strongest field wins per term, so a term buried in a long description
    never counts as much as the same term in the name. A single weak
    description match stays below 55; a name+description match can reach the
-   strong band. The earlier additive weights (0.30/0.25/0.20/0.15/0.10)
-   under-scored the real corpus, where most installed skills carry no tags or
-   category, and were replaced after the Phase 0 audit. Phase 3 may re-tune
-   field quality against the 50-prompt benchmark.
+   strong band. Coverage is normalized by the informativeness of each query
+   term, not a raw count, so a match on a rare word counts more than a match
+   on "write". Generic task verbs and function words are stop words, and
+   canonical synonyms (a11y/accessibility, auth/authentication,
+   analyze/analysis, plot/chart) are applied before stemming. The phrase
+   bonus rewards adjacent words ("crash looping" against "crash loops"); the
+   name bonus rewards a query term in the skill's own name. The earlier
+   additive weights (0.30/0.25/0.20/0.15/0.10) under-scored the real corpus,
+   where most installed skills carry no tags or category, and were replaced
+   after the Phase 0 audit. Phase 3 may re-tune field quality against the
+   50-prompt benchmark.
 5. **Decision Bands:**
    - `85–100`: Strong candidate (auto-select)
    - `70–84`: Relevant candidate (select within budget)

@@ -114,6 +114,7 @@ Every phase must preserve these reconciled rules from the core specifications:
 **Objective:** Measure ranking quality objectively and tune the engine before public release.
 
 ### Tasks
+- [x] **Fix-plan eval (`tests/eval/`):** 50 prompts over 28 synthetic skills; `npm run eval` reports top-1/top-3 and lists misses. Current: **90% top-3** (45/50), target 85% met.
 - [ ] **50-Prompt Benchmark Dataset (`tests/benchmarks/`):** Curate 50 human-reviewed prompts across Rust, TypeScript/APIs, Kotlin/Android, UI/UX, security auditing, debugging, performance, databases, Linux packaging, CI/CD, and architecture.
 - [ ] **Automated Evaluation Runner:** Compute `Precision@5`, `Recall@5`, false-activation rate, in-process latency, and cold-start latency.
 - [ ] **Scoring Weight Tuning:** Adjust BM25 and signal weights (`intent`, `description`, `tech`, `category`, `workspace`) based on benchmark error analysis.
