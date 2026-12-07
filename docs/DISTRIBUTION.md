@@ -10,7 +10,7 @@
 
 ## 1. Dual Installation Strategy
 
-Because **Hey-Hi-Hello** consists of two parts—the lightweight `SKILL.md` entry point and the local BM25 ranking CLI—the repository is structured so both standard ecosystem installation and full interactive setup work from the same repo.
+Because **Hey-Hi-Hello** consists of two parts—the lightweight `SKILL.md` entry point and the local keyword-ranking CLI—the repository is structured so both standard ecosystem installation and full interactive setup work from the same repo.
 
 ### Path A: Standard Ecosystem Install (Zero Friction)
 

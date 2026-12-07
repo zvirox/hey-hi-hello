@@ -66,7 +66,7 @@ you via `pretest`.
 | `src/cli.ts` | Every command, flag, output format, and the JSON error contract |
 | `src/scanner.ts` + `src/parser.ts` | Read-only discovery, validation, scope/collision handling, cache |
 | `src/config.ts` | Zod schema, config-path resolution, `~` expansion, trust resolution |
-| `src/ranker.ts` | BM25 scoring, banding, budget and dependency selection, deferral reasons |
+| `src/ranker.ts` | Coverage scoring (weighted keyword coverage, phrase/name signals), banding, budget and dependency selection, deferral reasons |
 | `src/dependencies.ts` | Dependency-closure resolution (missing / disabled / untrusted / cycles) |
 | `src/wizard.ts` | `@clack/prompts` install flow, injected prompter for tests |
 | `src/vault.ts` | Opt-in move/restore with atomic manifest and hash verification |

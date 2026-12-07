@@ -162,7 +162,7 @@ The vault manifest (§5.5) is an index of *locations*, not a source of truth. If
                        |
           Inventory Lookup (Native + Vault)
                        |
-       Candidate Retrieval (BM25 + Tags/Metadata)
+       Candidate Retrieval (keyword coverage + tags/metadata)
                        |
       Weighted Ranking & Optional Semantic Rerank
                        |
@@ -427,7 +427,7 @@ visibility:
   show_trust: true # render [unknown] next to non-trusted selected skills
 
 ranking:
-  strategy: bm25 # bm25 | hybrid
+  strategy: bm25 # bm25 (built-in keyword scorer; legacy key name) | hybrid (reserved)
   minimum_score: 55
   primary_limit: 5
   supporting_limit: 3

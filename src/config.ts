@@ -31,6 +31,9 @@ export const SafetySectionSchema = z.object({
 });
 
 const RankingSectionSchema = z.object({
+  // Key name kept for config compatibility: "bm25" selects the built-in
+  // coverage-based keyword scorer (it is not TF-IDF/BM25); "hybrid" is
+  // reserved and currently parsed only.
   strategy: z.enum(["bm25", "hybrid"]).default("bm25"),
   minimum_score: z.coerce.number().int().min(0).max(100).default(55),
   primary_limit: z.coerce.number().int().min(1).max(50).default(5),

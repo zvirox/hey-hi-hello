@@ -268,7 +268,7 @@ loading but not shell spawn overhead.
 
 ### Scaling Path (v2+)
 * **Storage:** Upgrade `index.json` to Node's built-in `node:sqlite` only if user inventories exceed ~1,000 skills (preserving the zero-native-dependency guarantee).
-* **Retrieval:** Add optional local semantic embeddings behind a feature flag if 50-prompt benchmark testing reveals BM25 recall gaps.
+* **Retrieval:** Add optional local semantic embeddings behind a feature flag if 50-prompt benchmark testing reveals keyword-recall gaps in the built-in scorer.
 * **UI:** Add an optional `hey-hi-hello ui` local web server (`localhost`) if users request a visual browser—avoiding OS-signed desktop binaries.
 
 ---

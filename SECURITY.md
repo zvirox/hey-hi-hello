@@ -2,9 +2,9 @@
 
 ## Supported versions
 
-`hey-hi-hello` is pre-release (`0.1.0`) and not yet published to npm, so every
-`0.1.x` snapshot is best-effort. Once `1.0.0` ships, the latest patch release of
-the current minor version receives fixes.
+`hey-hi-hello` is pre-1.0 (current release: `0.1.1`, published on npm), so
+every `0.1.x` release is best-effort. Once `1.0.0` ships, the latest patch
+release of the current minor version receives security fixes.
 
 ## Reporting a vulnerability
 
@@ -12,8 +12,9 @@ Please do **not** open a public issue for a security problem.
 
 - **Private report:** use GitHub private vulnerability reporting on
   <https://github.com/zvirox/hey-hi-hello/security/advisories/new>.
-- **Email:** [info@zvirox.in](mailto:info@zvirox.in) — fine for anything you
-  would rather not paste into a form.
+- **Confidential email:** [zvirox@proton.me](mailto:zvirox@proton.me) — for
+  sensitive reports you would rather not paste into a form.
+- **General contact:** [info@zvirox.in](mailto:info@zvirox.in).
 
 Include what you ran, the platform, the contents of any config file involved
 (with `vault.path` rewritten if it points somewhere private), and the expected
@@ -42,7 +43,8 @@ to somewhere off-machine. There is no server, no account, and no telemetry.
 - **Hooks fail silent.** `hey-hi-hello hook` exits `0` with no output on any
   error, so a bug cannot break or influence a coding session beyond printing
   nothing.
-- **No network calls.** Ranking is local BM25 over frontmatter. Prompt text is
+- **No network calls.** Ranking is a local coverage-based keyword scorer
+  over skill frontmatter — no embeddings, no network. Prompt text is
   never written to disk and never leaves the machine.
   `privacy.external_embedding_api` and `privacy.store_prompt_content` exist for
   forward compatibility and are **not implemented**: `doctor` reports them as
@@ -67,10 +69,10 @@ to `false`, and there is no path that executes a skill's code today.
 
 ## Known limitations, stated plainly
 
-- Windows and macOS code paths are implemented but not yet tested on those
-  platforms.
-- The package is not on npm yet, so there is no `npx` path; installs are from a
-  git checkout or a local tarball.
+- Windows and macOS run in CI on every push, but nobody has installed the
+  package on a real Mac or Windows machine yet.
+- The `npx skills add` install path is untested; `npm install -g
+  hey-hi-hello` is the verified path.
 - The Phase 2 adapters that would report per-agent activation status are not
   built; support is reported as manual fallback rather than assumed.
 - The Claude Code hook merges into `~/.claude/settings.json`. A backup is written

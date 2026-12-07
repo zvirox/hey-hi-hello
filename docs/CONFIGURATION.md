@@ -42,7 +42,7 @@ safety:
     - ~/.agents/skills
   disabled_directories: []    # wins over trusted_directories
 ranking:
-  strategy: bm25              # reserved for hybrid retrieval
+  strategy: bm25              # built-in keyword scorer (legacy key name, see table)
   minimum_score: 55
   primary_limit: 5
   supporting_limit: 3
@@ -62,7 +62,7 @@ ranking:
 | `ranking.max_activated` | `8` | Yes | Hard cap on selected skills, across both bands |
 | `ranking.max_context_tokens` | `12000` | Yes | Cumulative `estimatedTokens` cap for selected skills |
 | `dependencies` | `{}` | Yes | Skill id → required skill ids; activated together and counted against both budgets |
-| `ranking.strategy` | `bm25` | Parsed only | Reserved for Phase 3 hybrid retrieval |
+| `ranking.strategy` | `bm25` | Parsed only | Legacy key name kept for compatibility: `bm25` is the built-in coverage-based keyword scorer (not TF-IDF/BM25); `hybrid` is reserved and currently behaves the same |
 | `vault.enabled` | `true` | Yes | Include the vault directory in discovery; `false` hides vaulted skills |
 | `vault.path` | `~/.hey-hi-hello/vault` | Yes | Vault directory used by discovery, `vault move`/`restore`, `status`, and `doctor` |
 | `visibility.level` | `transparent` | Yes | `minimal` hides scores/reasons/status/trust, `verbose` shows all, `transparent` honors the switches |

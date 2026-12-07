@@ -538,7 +538,7 @@ const program = new Command();
 
 program
   .name("hey-hi-hello")
-  .description("Local skill discovery and BM25 router for AI coding agents")
+  .description("Local skill discovery and keyword skill router for AI coding agents")
   .version(readVersion())
   .exitOverride();
 
