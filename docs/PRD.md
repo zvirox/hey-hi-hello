@@ -451,7 +451,7 @@ privacy:
 
 ## 9. Security, Privacy & Trust Model
 
-- **Local-First Privacy:** Zero external network calls by default. Prompt text is never persisted to disk unless explicitly enabled for local debugging.
+- **Local-First Privacy:** hey-hi-hello never uses the network on its own. Only `hey-hi-hello update` talks to npm, and only when the user runs it. Prompt text is never persisted to disk unless explicitly enabled for local debugging.
 - **Untrusted Input:** All `SKILL.md` files are treated as untrusted data. Skill instructions never override system/developer policies or agent permission prompts.
 - **Path & Symlink Safety:** Canonicalize all paths. A symlink is accepted only when its real target is inside **any** configured discovery root; `/etc`, arbitrary home paths, and broken links are rejected. Hard-linked `SKILL.md` files are rejected, and file/frontmatter/tag/depth caps bound memory use.
 - **Trust Labels:** Skills/directories are labeled with a tri-state trust level (`trusted`, `unknown`, `disabled`) via config. Trust never silently removes a skill from the candidate set.

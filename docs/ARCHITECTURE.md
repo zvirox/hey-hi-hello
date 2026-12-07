@@ -8,7 +8,7 @@
 
 ## 1. Architectural Overview
 
-**Hey-Hi-Hello** is a local-first, zero-native-dependency skill router for AI coding agents. It bridges a user's natural-language task prompt and a large local library of `SKILL.md` files (100+ skills) without requiring cloud LLM calls or bloating the agent's system prompt.
+**Hey-Hi-Hello** is a local-first, zero-native-dependency skill router for AI coding agents. It bridges a user's natural-language task prompt and a large local library of `SKILL.md` files (100+ skills) without requiring cloud LLM calls or bloating the agent's system prompt. It never uses the network on its own; only the opt-in `update` command talks to npm, and only when the user runs it.
 
 The system is built around four core architectural pillars:
 

@@ -32,6 +32,27 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `nearMisses` in `rank --json` and `explain` output: the top two skills
   that matched but scored below the selection floor, with their scores.
   The hook and the human report never show or use them.
+- `hey-hi-hello update` — checks npm, upgrades an npm-global install to
+  the exact new version, verifies it with the new binary, refreshes
+  installed entry skills/hooks from it, and prints a rollback line.
+  `--check`, `--dry-run`, `--yes`, and `--tag` are supported; other
+  install methods (npx cache, git checkout, pnpm/yarn/bun) get correct
+  instructions instead of an unsafe auto-run. Existing users: run
+  `npm install -g hey-hi-hello@latest` once, then
+  `hey-hi-hello init --refresh`. From the next release on,
+  `hey-hi-hello update` does both.
+- `init --refresh` (offline) re-renders entry skills that are already
+  installed and updates already-wired hook commands; unstamped
+  (hand-edited or pre-stamp) copies are backed up first.
+- Entry skills now carry a version stamp
+  (`<!-- hey-hi-hello vX.Y.Z -->`); `doctor` warns when an installed copy
+  is stale or unstamped and names `init --refresh` as the fix.
+- Vault manifests migrate forward instead of being refused: older
+  manifests are backed up and migrated on the first applied vault
+  command; newer manifests are refused with an update hint.
+- The packaged root `SKILL.md` works when copied verbatim (it defaults to
+  `npx -y hey-hi-hello rank …`); `init` replaces the default with the
+  installed local command.
 
 ### Changed
 
@@ -62,6 +83,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   checkout path for both the entry skill and the hook command — the stale
   "package is not published yet" comment is corrected, and the README now
   points users at `hey-hi-hello doctor` if they move the folder.
+- Network wording, stated precisely everywhere (README, SECURITY,
+  ARCHITECTURE, CONFIGURATION, PRD): hey-hi-hello never uses the network
+  on its own. Only `hey-hi-hello update` talks to npm, and only when you
+  run it.
 
 ### Dependencies
 

@@ -109,7 +109,8 @@ being routed. `doctor` warns when a non-empty vault is hidden this way.
 `privacy.external_embedding_api` and `privacy.store_prompt_content` are
 accepted for forward compatibility. Neither is implemented: no prompt content
 is written to disk or sent anywhere, and enabling either switch only makes
-`doctor` report the request.
+`doctor` report the request. Beyond the opt-in `update` command (which
+spawns `npm` on request), hey-hi-hello never uses the network.
 
 ## How trust is decided
 

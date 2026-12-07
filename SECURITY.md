@@ -43,9 +43,11 @@ to somewhere off-machine. There is no server, no account, and no telemetry.
 - **Hooks fail silent.** `hey-hi-hello hook` exits `0` with no output on any
   error, so a bug cannot break or influence a coding session beyond printing
   nothing.
-- **No network calls.** Ranking is a local coverage-based keyword scorer
-  over skill frontmatter — no embeddings, no network. Prompt text is
-  never written to disk and never leaves the machine.
+- **No network on its own.** hey-hi-hello never uses the network on its
+  own. Only `hey-hi-hello update` talks to npm, and only when you run it.
+  Ranking is a local coverage-based keyword scorer over skill frontmatter
+  — no embeddings. Prompt text is never written to disk and never leaves
+  the machine through ranking.
   `privacy.external_embedding_api` and `privacy.store_prompt_content` exist for
   forward compatibility and are **not implemented**: `doctor` reports them as
   requests, and both are refused rather than silently ignored.

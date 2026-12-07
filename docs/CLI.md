@@ -22,7 +22,8 @@ into your agent skill directories, can merge a hook into
 | `explain <skill> "<prompt>"` | Why one skill was or was not selected for a prompt: score, band, matched terms and fields, or the reason it was excluded (disabled, strict trust, no match, below minimum). |
 | `doctor` | Health check: config validity, entry skill installed and its command runnable, hook installed and actually executed, vault manifest consistent with disk, privacy switches, index cache readable. Read-only. |
 | `hook` | Reads a prompt-submit event as JSON on stdin (Claude Code and Codex `UserPromptSubmit` shape; the OpenCode plugin drives it the same way) and prints the matching skill files. Wired automatically by `init --hook claude|codex|opencode`; not meant to be run by hand. Always exits `0` and prints nothing on error. |
-| `init` | Installs the `hey-hi-hello` entry-point `SKILL.md` into the agents you choose (`claude`, `codex`, `opencode`, `cursor`), optionally creates the vault directory, and optionally wires an automatic-routing hook (`claude`, `codex`, or `opencode`). |
+| `init` | Installs the `hey-hi-hello` entry-point `SKILL.md` into the agents you choose (`claude`, `codex`, `opencode`, `cursor`), optionally creates the vault directory, and optionally wires an automatic-routing hook (`claude`, `codex`, or `opencode`). With `--refresh`, re-renders already-installed entry skills and refreshes already-wired hooks instead (offline; installs nothing new). |
+| `update` | Checks npm for a newer hey-hi-hello and upgrades in place: exact-version install, verification with the new binary, then `init --refresh` from the new binary, plus a rollback line. npm-global installs auto-upgrade; the `npx` cache refreshes in place; git checkouts and pnpm/yarn/bun globals get their exact manual command instead. The only command that uses the network, and only when run. |
 
 ## Flags
 
@@ -46,6 +47,11 @@ into your agent skill directories, can merge a hook into
 | `--hook <agent>` | `init` | none | Wire the automatic prompt hook (`claude`, `codex`, or `opencode`). Implies `--agents <agent>` when neither `--yes` nor `--agents` is given. Codex additionally requires trusting the hook via `/hooks` in Codex |
 | `--remove` | `init` | off | Remove the hook instead of installing it; requires `--hook` and skips skill installation |
 | `--no-hooks` | `init` | hooks on | Refuse hook wiring; cannot be combined with `--hook` |
+| `--refresh` | `init` | off | Re-render entry skills that are already installed and refresh already-wired hook commands, from the packaged template. Offline; installs nothing new and never adds a hook. Cannot be combined with `--yes`, `--agents`, `--vault`, `--hook`, or `--no-hooks` |
+| `--check` | `update` | off | Report current vs latest version only; change nothing |
+| `-y, --yes` | `update` | off | Skip the confirmation prompt. Required for major upgrades and for non-interactive runs |
+| `--dry-run` | `update` | off | Show the exact commands that would run; run none of them (the version lookup still happens) |
+| `--tag <name>` | `update` | `latest` | npm dist-tag or version to resolve instead of `latest` |
 
 ## Machine-readable output
 
@@ -75,12 +81,20 @@ deferred entries regardless of the visibility level.
 | Code | Meaning |
 | :--- | :--- |
 | `0` | Success |
-| `2` | Usage or config error (bad flag, missing prompt, invalid config) |
+| `1` | Update failed (`update`: registry unreachable, install/verify/refresh failure) |
+| `2` | Usage or config error (bad flag, missing prompt, invalid config); also a refused `update` (major upgrade or non-interactive run without `--yes`) |
 | `3` | Internal error |
 
 In `--json` mode a failure prints
 `{"ok":false,"error":{"code":"USAGE|CONFIG|INTERNAL","message":"..."}}` instead
 of a stack trace, so an agent never has to scrape stderr.
+
+`update --check --json` returns
+`{"ok":true,"current":"…","latest":"…","updateAvailable":true,"installMethod":"npm-global"}`
+(`installMethod` is the detected install kind). A full `update --json`
+reports `{ok:true,action,current,latest,tag,installMethod,updateAvailable,refresh,rollbackCommands}`.
+`init --refresh --json` returns per-agent `updated|unchanged|skipped`
+results plus any already-wired hooks it refreshed.
 
 ## init examples
 
@@ -92,6 +106,9 @@ hey-hi-hello init --hook claude              # entry skill + automatic Claude Co
 hey-hi-hello init --hook codex --remove      # remove the Codex hook again
 hey-hi-hello init --hook opencode            # entry skill + local OpenCode plugin
 hey-hi-hello init --hook claude --remove     # remove the hook again
+hey-hi-hello init --refresh                  # refresh installed entry skills/hooks (offline)
+hey-hi-hello update --check                  # report current vs latest, change nothing
+hey-hi-hello update --yes                    # upgrade, refresh agents, print rollback line
 ```
 
 In a non-interactive shell without `--yes` or `--agents` — including `--json`

@@ -167,6 +167,20 @@ installed.
 Every command except `hook` takes `--json` for machine-readable output. Every flag
 and exit code is in [docs/CLI.md](docs/CLI.md).
 
+## Updating
+
+```sh
+hey-hi-hello update          # checks npm, upgrades, refreshes your agents
+hey-hi-hello update --check  # just look, change nothing
+hey-hi-hello init --refresh  # refresh the installed skill only (works offline)
+```
+
+Using `npx`? You always get the newest version. Installed from a clone?
+`git pull && npm ci && npm run build`, then `hey-hi-hello init --refresh`.
+
+hey-hi-hello never uses the network on its own. Only `hey-hi-hello update`
+talks to npm, and only when you run it.
+
 ## Status
 
 Working today, verified on Linux:
@@ -195,7 +209,7 @@ Working today, verified on Linux:
 - `inventory` lists every skill with its location and trust, `explain`
   shows why one skill did or did not match a prompt, and `doctor` checks the
   whole install.
-- 236 automated tests; `scan` and `rank` never write to your files.
+- 280 automated tests; `scan` and `rank` never write to your files.
 - Ranking quality is measured, not assumed — and reported in two numbers:
   `npm run eval` scores **96% top-3** on its 50-prompt tuning set, but only
   **33%** on a separate 30-prompt held-out set written blind (below our 85%
