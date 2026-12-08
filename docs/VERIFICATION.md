@@ -166,8 +166,10 @@ no contract was assumed from memory.
   merges a `PreInvocation` command handler with the usual backup/remove
   discipline, and `hook --agent antigravity` speaks that contract.
   Verified end to end at CLI level (install → execute → dedupe on the
-  second identical invocation, which returns `{}`); a live Antigravity
-  session has not been run yet. Follow-up the same day: Antigravity
+  second identical invocation, which returns `{}`), and **live-verified
+  in a real Antigravity session on 2026-12-08**: after an app restart
+  the `PreInvocation` hook injected the hint block (vault paths) into
+  the session and recorded it in hook-state. Follow-up the same day: Antigravity
   became a first-class agent (entry install, discovery root, vault)
   after vaulting Codex's shared store dangled its 216 farm symlinks —
   `vault move --all --agent antigravity --yes` then vaulted the farm

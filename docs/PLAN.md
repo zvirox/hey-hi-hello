@@ -3,7 +3,7 @@
 **Repository:** `https://github.com/zvirox/hey-hi-hello`  
 **Package:** `hey-hi-hello` (TypeScript / Node.js 20+ LTS)  
 **Aligned With:** `docs/PRD.md`, `docs/DISTRIBUTION.md`, `docs/ARCHITECTURE.md`  
-**Status:** Phase 0 and Phase 1 complete; Phase 4 shipped as 0.2.0 (2026-12-07, including the fix3 update mechanism). Phase 2 is partial (Claude Code, Codex, and Antigravity hooks built against documented contracts — Antigravity live session pending; OpenCode plugin implemented against the documented API but not yet exercised live; adapter contract and session recursion guards built) and Phase 3 is partial (fix-plan eval done, human-reviewed benchmark pending). Still open: the `< 150 ms` cold-start (cache-miss) target (measured ~245–265 ms cold vs ~116–159 ms warm on 275 skills), per-agent manual verification evidence beyond Claude Code, and real macOS/Windows hardware installs.
+**Status:** Phase 0 and Phase 1 complete; Phase 4 shipped as 0.2.0 (2026-12-07, including the fix3 update mechanism). Phase 2 is partial (Claude Code, Codex, and Antigravity hooks built against documented contracts — Antigravity live-verified 2026-12-08; OpenCode plugin implemented against the documented API but not yet exercised live; adapter contract and session recursion guards built) and Phase 3 is partial (fix-plan eval done, human-reviewed benchmark pending). Still open: the `< 150 ms` cold-start (cache-miss) target (measured ~245–265 ms cold vs ~116–159 ms warm on 275 skills), per-agent manual verification evidence beyond Claude Code, and real macOS/Windows hardware installs.
 
 ---
 
@@ -83,7 +83,7 @@ Every phase must preserve these reconciled rules from the core specifications:
 ### Exit Criteria
 - `vault move --all` followed by `vault restore --all` is 100% lossless: unit/integration tests, plus a real 442-skill inventory where all 5,395 entries and 4,339 file hashes matched after restore. ✅
 - `init` passes both interactive TTY and non-TTY/CI fail-closed tests. ✅
-- Manual `/hey-hi-hello` workflow verified on Claude Code, OpenCode, Codex, Cursor, and Antigravity. ⚠️ Claude Code is verified in-repo (hook wiring and the wizard's real-TTY check) and the Codex/OpenCode hook adapters are built (OpenCode not yet exercised live, see Phase 2); per-agent manual-workflow evidence for the other four is still open.
+- Manual `/hey-hi-hello` workflow verified on Claude Code, OpenCode, Codex, Cursor, and Antigravity. ⚠️ Claude Code is verified in-repo (hook wiring and the wizard's real-TTY check), Antigravity routing is live-verified (2026-12-08, see Phase 2), and the Codex/OpenCode hook adapters are built (OpenCode not yet exercised live); per-agent manual-workflow evidence for the others is still open.
 
 ---
 
@@ -100,12 +100,12 @@ Every phase must preserve these reconciled rules from the core specifications:
 - [x] **OpenCode Adapter (`src/opencode-hook.ts`):** `init --hook opencode` installs a local plugin package (`~/.config/opencode/plugins/hey-hi-hello/`) registering the documented prompt-admission hook (`ctx.session.hook("prompt", …)`, official OpenCode plugin docs fetched 2026-12-07), which runs the same fail-silent `hook` command and appends its hint block. ⚠️ Not yet exercised in a live OpenCode session (smoke test blocked by a managed-service port conflict on the maintainer machine); `direct_api` skill-tool activation and `loaded_verified` reporting are not implemented — the plugin never claims a skill loaded.
 - [x] **Cursor & Antigravity Adapters:**
   - [x] Cursor: investigated 2026-12-07 — its `beforeSubmitPrompt` hook output is `{continue, user_message}` only, with no way to inject context, so automatic routing cannot work through it; Cursor stays on the manual entry skill (documented, not an oversight).
-  - [x] Antigravity: `PreInvocation` adapter built 2026-12-08 against the official hooks contract (`~/.gemini/config/hooks.json`, JSON `injectSteps`); verified end-to-end at CLI level (install, execute, dedupe), live Antigravity session not yet run. Since then a first-class agent: entry-skill install/discovery/`doctor` include it, and the vault covers its symlink farm including links dangling after the shared store was vaulted (verified on the maintainer machine 2026-12-08: 216 links vaulted, entry kept). The installed hook currently points at the dev `dist/cli.js` until the next release's binary is installed; `init --refresh` repoints it.
+  - [x] Antigravity: `PreInvocation` adapter built 2026-12-08 against the official hooks contract (`~/.gemini/config/hooks.json`, JSON `injectSteps`); verified end-to-end at CLI level (install, execute, dedupe) and live in a real Antigravity session the same day after an app restart (injected hint block pointing at vault paths; hook-state record written). Since then a first-class agent: entry-skill install/discovery/`doctor` include it, and the vault covers its symlink farm including links dangling after the shared store was vaulted (verified on the maintainer machine 2026-12-08: 216 links vaulted, entry kept). The installed hook currently points at the dev `dist/cli.js` until the next release's binary is installed; `init --refresh` repoints it.
 - [x] **Recursion Prevention & Idempotency:** Add session-scoped routing state, unique routing event IDs, and bounded re-entry guards so injected prompts never loop. (Built 2026-12-08: marker refusal plus per-session prompt-hash dedupe, 50-injection cap, unique routing event ids, and 7-day state pruning in `~/.hey-hi-hello/hook-state/`; installs were already idempotent. See `docs/VERIFICATION.md`.)
 - [x] **Failure Recovery:** Ensure hook or ranking errors report cleanly and allow the host agent to proceed with the user's original task. (The hook is fail-silent: it prints nothing and exits `0` on any error.)
 
 ### Exit Criteria
-- Automatic routing fires before substantive coding in real Claude Code and OpenCode sessions without infinite recursion. (Claude Code ✅ verified in a headless session; Codex ⚠️ contract-verified and doctor-executed, live session not yet run; OpenCode ⚠️ implemented against the documented API, live-session verification pending; Antigravity ⚠️ implemented against the official `PreInvocation` contract and CLI-verified, live session pending; marker refusal + session dedupe/cap now in place.)
+- Automatic routing fires before substantive coding in real Claude Code and OpenCode sessions without infinite recursion. (Claude Code ✅ verified in a headless session; Codex ⚠️ contract-verified and doctor-executed, live session not yet run; OpenCode ⚠️ implemented against the documented API, live-session verification pending; Antigravity ✅ live-verified 2026-12-08 after an app restart — injected hint block from vault paths with a hook-state record; marker refusal + session dedupe/cap now in place.)
 - `hey-hi-hello status` accurately reports verified capabilities per installed agent. (⚠️ `doctor` now reports per-adapter hook checks — `hook`, `hook (codex)`, `hook (opencode)`, `hook (antigravity)` — but `status` does not yet surface adapter capabilities.)
 - Zero false `"loaded_verified"` claims across all adapters. ✅ (No adapter implements `direct_api`, and none claims verified loading.)
 
@@ -126,7 +126,7 @@ Every phase must preserve these reconciled rules from the core specifications:
 - [x] **Additional Automatic Hooks:** Expand automatic routing to Codex, Cursor, and Antigravity if their official APIs support reliable prompt interception.
   - [x] Codex: done (see the Phase 2 Codex Hook task).
   - [x] Cursor: investigated 2026-12-07 — its prompt hook cannot inject context, so no adapter is possible through it; documented no-go, manual fallback remains.
-  - [x] Antigravity: adapter built 2026-12-08 against the official `PreInvocation` contract (see Phase 2); live-session verification pending.
+  - [x] Antigravity: adapter built 2026-12-08 against the official `PreInvocation` contract (see Phase 2); live-verified 2026-12-08 after an app restart.
 
 ### Exit Criteria
 - **Precision@5:** $\ge 85\%$ on the 50-prompt benchmark. (⚠️ Unmeasurable until the benchmark dataset above exists; the tuning-set proxy is 96% top-3.)
