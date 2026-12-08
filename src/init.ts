@@ -22,7 +22,7 @@ export interface AgentTarget {
 }
 
 const AGENT_DIRECTORIES: Array<{
-  agent: Exclude<AgentType, "antigravity">;
+  agent: AgentType;
   configDir: string;
   skillsDir: string;
 }> = [
@@ -30,6 +30,7 @@ const AGENT_DIRECTORIES: Array<{
   { agent: "codex", configDir: ".agents", skillsDir: ".agents/skills" },
   { agent: "opencode", configDir: ".config/opencode", skillsDir: ".config/opencode/skills" },
   { agent: "cursor", configDir: ".cursor", skillsDir: ".cursor/skills" },
+  { agent: "antigravity", configDir: ".gemini/config", skillsDir: ".gemini/config/skills" },
 ];
 
 export interface AgentSkillRoot {
@@ -58,21 +59,16 @@ export function detectAgents(homeDir: string = os.homedir()): AgentTarget[] {
 }
 
 export function parseAgentList(value: string): AgentType[] {
-  const supported = new Set<string>(["claude", "codex", "opencode", "cursor"]);
+  const supported = new Set<string>(["claude", "codex", "opencode", "cursor", "antigravity"]);
   const agents = value
     .split(",")
     .map((item) => item.trim().toLowerCase())
     .filter(Boolean);
 
   for (const agent of agents) {
-    if (agent === "antigravity") {
-      throw new Error(
-        "Antigravity install paths are not validated yet; use `npx skills add` or a supported --agents value.",
-      );
-    }
     if (!supported.has(agent)) {
       throw new Error(
-        `Unknown agent "${agent}". Supported agents: claude, codex, opencode, cursor.`,
+        `Unknown agent "${agent}". Supported agents: claude, codex, opencode, cursor, antigravity.`,
       );
     }
   }

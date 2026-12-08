@@ -109,6 +109,11 @@ export function getDefaultDiscoveryRoots(
       agent: "opencode",
     },
     { path: path.resolve(resolvedHome, ".cursor/skills"), scope: "agent", agent: "cursor" },
+    {
+      path: path.resolve(resolvedHome, ".gemini/config/skills"),
+      scope: "agent",
+      agent: "antigravity",
+    },
 
     // User-configured custom global directories (relative paths follow --cwd)
     ...customGlobalPaths.map((entry) => {

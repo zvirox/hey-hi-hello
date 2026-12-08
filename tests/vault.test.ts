@@ -245,6 +245,69 @@ describe("movePath", () => {
   });
 });
 
+describe("antigravity symlink farm", () => {
+  function setupFarm(): void {
+    writeSkill(home, ".agents/skills/alpha", "name: alpha\ndescription: alpha skill");
+    writeSkill(home, ".agents/skills/beta", "name: beta\ndescription: beta skill");
+    writeSkill(
+      home,
+      ".gemini/config/skills/hey-hi-hello",
+      "name: hey-hi-hello\ndescription: entry",
+    );
+    fs.mkdirSync(path.join(home, ".gemini/config/skills"), { recursive: true });
+    for (const id of ["alpha", "beta"]) {
+      fs.symlinkSync(
+        path.join(home, ".agents/skills", id),
+        path.join(home, ".gemini/config/skills", id),
+        "junction",
+      );
+    }
+  }
+
+  it("vaults antigravity links and shared targets together; restore recreates resolving links", () => {
+    setupFarm();
+
+    vaultMove({ homeDir: home, all: true, yes: true });
+
+    expect(fs.readdirSync(path.join(home, ".gemini/config/skills"))).toEqual(["hey-hi-hello"]);
+    expect(exists(path.join(home, ".agents/skills/alpha"))).toBe(false);
+
+    vaultRestore({ homeDir: home, all: true, yes: true });
+
+    expect(fs.lstatSync(path.join(home, ".gemini/config/skills/alpha")).isSymbolicLink()).toBe(
+      true,
+    );
+    expect(
+      fs.readFileSync(path.join(home, ".gemini/config/skills/alpha/SKILL.md"), "utf8"),
+    ).toBeDefined();
+  });
+
+  it("vaults dangling antigravity links after the shared targets are already vaulted", () => {
+    setupFarm();
+    vaultMove({ homeDir: home, all: true, yes: true, agents: ["codex"] });
+    expect(fs.existsSync(path.join(home, ".gemini/config/skills/alpha/SKILL.md"))).toBe(false);
+
+    const moved = vaultMove({ homeDir: home, all: true, yes: true, agents: ["antigravity"] });
+    expect(
+      moved.items.some(
+        (item) =>
+          item.agent === "antigravity" && item.skillId === "alpha" && item.status === "moved",
+      ),
+    ).toBe(true);
+    expect(fs.readdirSync(path.join(home, ".gemini/config/skills"))).toEqual(["hey-hi-hello"]);
+
+    vaultRestore({ homeDir: home, all: true, yes: true, agents: ["antigravity"] });
+    expect(fs.lstatSync(path.join(home, ".gemini/config/skills/alpha")).isSymbolicLink()).toBe(
+      true,
+    );
+
+    vaultRestore({ homeDir: home, all: true, yes: true, agents: ["codex"] });
+    expect(
+      fs.readFileSync(path.join(home, ".gemini/config/skills/alpha/SKILL.md"), "utf8"),
+    ).toContain("name: alpha");
+  });
+});
+
 describe("manifest migration", () => {
   const manifestPath = (): string => resolveManifestPath(home, resolveVaultDir(home));
 

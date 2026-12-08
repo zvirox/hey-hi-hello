@@ -104,6 +104,7 @@ describe("runInitWizard", () => {
       { value: "codex", label: "Codex", hint: "detected" },
       { value: "opencode", label: "Opencode", hint: "not detected" },
       { value: "cursor", label: "Cursor", hint: "not detected" },
+      { value: "antigravity", label: "Antigravity", hint: "not detected" },
     ]);
     expect(prompter.confirms.map((confirm) => confirm.message)).toEqual([
       "Create the optional skill vault directory?",

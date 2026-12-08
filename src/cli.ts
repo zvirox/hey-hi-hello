@@ -1045,12 +1045,9 @@ program
         hookAgents = choices.hooks;
       }
 
-      // An explicit hook target is also an explicit skill target for that
-      // agent — except Antigravity, which has no validated entry-skill
-      // install path yet (hook-only wiring; see docs/VERIFICATION.md).
-      const impliedAgents = hookAgents.filter((agent) => agent !== "antigravity");
-      if (!opts.remove && !opts.yes && agents === undefined && impliedAgents.length > 0) {
-        agents = [...impliedAgents];
+      // An explicit hook target is also an explicit skill target for that agent.
+      if (!opts.remove && !opts.yes && agents === undefined && hookAgents.length > 0) {
+        agents = [...hookAgents];
       }
 
       const result = runInit({
@@ -1061,9 +1058,6 @@ program
           : {}),
         ...(hookAgents.length > 0 ? { hooks: hookAgents } : {}),
         ...(opts.remove ? { hookRemove: true, installSkills: false } : {}),
-        ...(hookAgents.includes("antigravity") && agents === undefined && !opts.yes
-          ? { installSkills: false }
-          : {}),
       });
 
       if (opts.json) {

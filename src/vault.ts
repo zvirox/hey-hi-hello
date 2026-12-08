@@ -143,9 +143,19 @@ export function discoverNativeSkills(homeDir: string = os.homedir()): NativeSkil
 
     for (const entry of entries.sort()) {
       const candidate = path.join(root.skillsDir, entry);
-      if (!isSkillDir(candidate)) continue;
-      const stat = fs.lstatSync(candidate);
+      let stat: fs.Stats;
+      try {
+        stat = fs.lstatSync(candidate);
+      } catch {
+        continue;
+      }
       const kind = stat.isSymbolicLink() ? "symlink" : "directory";
+      // Antigravity's skills dir is a symlink farm into the shared store;
+      // once the shared targets are vaulted the links dangle but are still
+      // vault entries (restoring recreates them after the targets). Other
+      // agents keep requiring a readable SKILL.md through the link.
+      const danglingAntigravityLink = root.agent === "antigravity" && kind === "symlink";
+      if (!isSkillDir(candidate) && !danglingAntigravityLink) continue;
       skills.push({
         skillId: entry,
         agent: root.agent,

@@ -1205,8 +1205,11 @@ describe("init hook wiring", () => {
     expect(firstOutput.hooks).toEqual([
       expect.objectContaining({ status: "installed", agent: "antigravity" }),
     ]);
-    // Hook-only: no entry skill is installed for antigravity (paths unverified).
-    expect(firstOutput.installed).toEqual([]);
+    // Entry-skill install is supported for antigravity like every agent.
+    expect(firstOutput.installed).toEqual([expect.objectContaining({ agent: "antigravity" })]);
+    expect(fs.existsSync(path.join(home, ".gemini/config/skills/hey-hi-hello/SKILL.md"))).toBe(
+      true,
+    );
 
     const hooksPath = path.join(home, ".gemini/config/hooks.json");
     const parsed = JSON.parse(fs.readFileSync(hooksPath, "utf8")) as {
@@ -1444,7 +1447,7 @@ describe("init --refresh", () => {
     expectOk(result);
     const output = parseJson(result) as RefreshOutput;
 
-    expect(output.agents).toHaveLength(4);
+    expect(output.agents).toHaveLength(5);
     expect(output.agents.every((entry) => entry.status === "skipped")).toBe(true);
     expect(fs.existsSync(path.join(home, ".cursor"))).toBe(false);
     expect(fs.existsSync(path.join(home, ".claude"))).toBe(false);
