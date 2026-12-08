@@ -3,7 +3,7 @@
 **Repository:** `https://github.com/zvirox/hey-hi-hello`  
 **Package:** `hey-hi-hello` (TypeScript / Node.js 20+ LTS)  
 **Aligned With:** `docs/PRD.md`, `docs/DISTRIBUTION.md`, `docs/ARCHITECTURE.md`  
-**Status:** Phase 0 and Phase 1 complete; Phase 4 shipped as 0.1.1 (2026-12-07). Phase 2 is partial (Claude Code and Codex hooks done; OpenCode plugin implemented against the documented API but not yet exercised in a live session; no shared `src/adapters/` contract) and Phase 3 is partial (fix-plan eval done, human-reviewed benchmark pending). Still open: the `< 150 ms` cold-start target (measured ~216 ms cold), the 10-real-tasks validation, per-agent manual verification evidence, and real macOS/Windows hardware installs.
+**Status:** Phase 0 and Phase 1 complete; Phase 4 shipped as 0.2.0 (2026-12-07, including the fix3 update mechanism). Phase 2 is partial (Claude Code and Codex hooks done; OpenCode plugin implemented against the documented API but not yet exercised in a live session; no shared `src/adapters/` contract) and Phase 3 is partial (fix-plan eval done, human-reviewed benchmark pending). Still open: the `< 150 ms` cold-start target (measured ~216 ms cold), the 10-real-tasks validation, per-agent manual verification evidence, and real macOS/Windows hardware installs.
 
 ---
 
@@ -27,7 +27,7 @@ Every phase must preserve these reconciled rules from the core specifications:
 
 ### Tasks
 - [x] **Repo Scaffold:** single-package TypeScript project (`package.json`, `tsconfig.json`, `biome.json`, `vitest.config.ts`, `tsup.config.ts`) with `bin: { "hey-hi-hello": "./dist/cli.js" }`.
-- [x] **Root Entry-Point Skill:** root `SKILL.md` (`hey-hi-hello`) instructing agents to call `hey-hi-hello rank "<prompt>" --json`; `init` fills in the runnable command (the `hey-hi-hello` binary on PATH, or `node <absolute path to dist/cli.js>`) instead of an `npx` fallback, which stays unpublished until Phase 4.
+- [x] **Root Entry-Point Skill:** root `SKILL.md` (`hey-hi-hello`) instructing agents to call `hey-hi-hello rank "<prompt>" --json`, version-stamped (`<!-- hey-hi-hello v… -->`); the template defaults to `npx -y hey-hi-hello` so a verbatim copy works, and `init`/`init --refresh` replace it with the runnable local command (the `hey-hi-hello` binary on PATH, or `node <absolute path to dist/cli.js>`).
 - [x] **Read-Only Scanner (`src/scanner.ts`):** canonicalizes every root, accepts symlinks into any configured root, rejects out-of-root targets, hard links, and oversized files, then applies `Project > Agent > Global > Shared > Vault` precedence.
 - [x] **Frontmatter Parser (`src/parser.ts`):** BOM-safe `yaml` frontmatter, scalar `tags` coercion, bounded unknown-field sanitization, slug IDs, and token estimation.
 - [x] **Ranker (`src/ranker.ts`):** calibrated coverage scorer with decision bands (`85–100`, `70–84`, `55–69`, `< 55`), explainable reasons, and `--min-score` default `55`.
@@ -39,7 +39,7 @@ Every phase must preserve these reconciled rules from the core specifications:
 - [x] Scalar `tags:` no longer drops real skills; UTF-8 BOM is stripped; whitespace-only names fail validation.
 - [x] Recursive YAML aliases, oversized tags, and 256 KB skill files are rejected instead of crashing or exhausting memory.
 - [x] `zod` upgraded to `4.6.7` (dev toolchain upgraded too); `npm audit` reports 0 vulnerabilities.
-- [x] `--json` errors are structured (`ok:false`), exit codes are `0/2/3`, and `rank` surfaces scan issue/collision samples.
+- [x] `--json` errors are structured (`ok:false`), exit codes are `0/1/2/3` (`1` = update failures, added with `update`), and `rank` surfaces scan issue/collision samples.
 - [x] `lint`, `test`, `typecheck`, and `pack` gates are green; `prepack` guarantees `dist/cli.js` in the tarball.
 
 ### Phase 1 Config & Trust (2026-12-06, slice 1+2)
@@ -83,7 +83,7 @@ Every phase must preserve these reconciled rules from the core specifications:
 ### Exit Criteria
 - `vault move --all` followed by `vault restore --all` is 100% lossless: unit/integration tests, plus a real 442-skill inventory where all 5,395 entries and 4,339 file hashes matched after restore. ✅
 - `init` passes both interactive TTY and non-TTY/CI fail-closed tests. ✅
-- Manual `/hey-hi-hello` workflow verified on Claude Code, OpenCode, Codex, Cursor, and Antigravity. ⚠️ Claude Code is verified in-repo (hook wiring and the wizard's real-TTY check); per-agent evidence for the other four is still open.
+- Manual `/hey-hi-hello` workflow verified on Claude Code, OpenCode, Codex, Cursor, and Antigravity. ⚠️ Claude Code is verified in-repo (hook wiring and the wizard's real-TTY check) and the Codex/OpenCode hook adapters are built (OpenCode not yet exercised live, see Phase 2); per-agent manual-workflow evidence for the other four is still open.
 
 ---
 
@@ -117,16 +117,19 @@ Every phase must preserve these reconciled rules from the core specifications:
 - [x] **Fix-plan eval (`tests/eval/`):** 50 prompts over 28 synthetic skills; `npm run eval` reports top-1/top-3 and lists misses. Current: **96% top-1/top-3** (48/50) on the tuning set, target 85% met; **33%** (10/30) on the held-out set (`tests/eval/heldout/`, written blind and never tuned against), below target — mostly empty results where messy phrasing scores under the floor. `rank --json`/`explain` expose `nearMisses` so those empties are diagnosable.
 - [ ] **50-Prompt Benchmark Dataset (`tests/benchmarks/`):** Curate 50 human-reviewed prompts across Rust, TypeScript/APIs, Kotlin/Android, UI/UX, security auditing, debugging, performance, databases, Linux packaging, CI/CD, and architecture.
 - [ ] **Automated Evaluation Runner:** Compute `Precision@5`, `Recall@5`, false-activation rate, in-process latency, and cold-start latency.
-- [ ] **Scoring Weight Tuning:** Adjust the scorer's signal weights (`intent`, `description`, `tech`, `category`, `workspace`) based on benchmark error analysis.
+- [ ] **Scoring Weight Tuning:** Adjust the scorer's signal weights (`intent`, `description`, `tech`, `category`, `workspace`) based on benchmark error analysis. (Weights were tuned against the fix-plan tuning set — 96% top-3 — not yet against the benchmark, which does not exist yet.)
 - [ ] **Conditional Scaling Upgrades (Only if Benchmark Requires):**
   - Evaluate local semantic embeddings behind a feature flag if keyword recall lags on ambiguous prompts.
   - Evaluate Node's built-in `node:sqlite` only if inventories exceed 1,000+ skills.
 - [ ] **Additional Automatic Hooks:** Expand automatic routing to Codex, Cursor, and Antigravity if their official APIs support reliable prompt interception.
+  - [x] Codex: done (see the Phase 2 Codex Hook task).
+  - [x] Cursor: investigated 2026-12-07 — its prompt hook cannot inject context, so no adapter is possible through it; documented no-go, manual fallback remains.
+  - [ ] Antigravity: manual only, paths unverified.
 
 ### Exit Criteria
-- **Precision@5:** $\ge 85\%$ on the 50-prompt benchmark.
-- **Discovery Coverage:** 100% of valid fixture and configured paths.
-- **Zero regressions** in privacy (zero external network calls) and read-only scanning guarantees.
+- **Precision@5:** $\ge 85\%$ on the 50-prompt benchmark. (⚠️ Unmeasurable until the benchmark dataset above exists; the tuning-set proxy is 96% top-3.)
+- **Discovery Coverage:** 100% of valid fixture and configured paths. (⚠️ Covered by scanner fixture tests, not by a standalone coverage metric.)
+- **Zero regressions** in privacy (zero external network calls) and read-only scanning guarantees. ✅ (Precise claim, enforced by a src-wide no-fetch/http guard test: hey-hi-hello never uses the network on its own; only the opt-in `update` command spawns npm, and only when run. `scan`/`rank` remain read-only.)
 
 ---
 
@@ -137,14 +140,19 @@ Every phase must preserve these reconciled rules from the core specifications:
 ### Tasks
 - [x] **Tarball Hygiene:** `package.json` `"files": ["dist", "SKILL.md", "README.md", "LICENSE"]` keeps `docs/` and `tests/` out of npm downloads; `CONTRIBUTING.md`, `SECURITY.md`, and `CHANGELOG.md` stay GitHub-only, and the CI pack job fails if that changes.
 - [x] **Cross-Platform CI (GitHub Actions):** `.github/workflows/ci.yml` runs `biome check`, `tsc --noEmit`, and `vitest run` on Ubuntu and Windows against Node 20.x and 22.x, and on macOS (Intel image `macos-15-intel`) against 22.x; every job green since the matrix first ran.
-- [x] **Dual Install Verification:** `npm install hey-hi-hello` on Linux verified from the published registry: 0.1.0 installs with its four dependencies, `--version` prints, `init --yes` writes the entry skill into a scratch `HOME`, and `status` / `rank` run. Still open: `npx skills add zvirox/hey-hi-hello -g`, and a real install on macOS and Windows hardware.
+- [x] **Dual Install Verification:** `npm install hey-hi-hello` on Linux verified from the published registry: 0.2.0 installs into an isolated global prefix, `--version` prints, `update --check` detects the npm-global install, `init --yes` writes the (version-stamped) entry skill into a scratch `HOME`, and `doctor` passes its entry-skill checks. Still open: `npx skills add zvirox/hey-hi-hello -g`, and a real install on macOS and Windows hardware.
 - [x] **Public Documentation:** `README.md` (quick start, vault guide, agent matrix), `CONTRIBUTING.md`, `SECURITY.md`, and `CHANGELOG.md` all present and linked from the README.
-- [x] **Automated Release:** `.github/workflows/release.yml` publishes from a trusted publisher on a GitHub Release with `npm publish --provenance`; no npm token is stored in the repo. The trusted publisher is attached at npmjs.com (GitHub Actions, `zvirox/hey-hi-hello`, `release.yml`, environment `release`) and was validated by the `v0.1.1` publish on 2026-12-07, so `latest` is now served through OIDC.
+- [x] **Automated Release:** `.github/workflows/release.yml` publishes from a trusted publisher on a GitHub Release with `npm publish --provenance`; no npm token is stored in the repo. The trusted publisher is attached at npmjs.com (GitHub Actions, `zvirox/hey-hi-hello`, `release.yml`, environment `release`) and was validated by the `v0.1.1` publish on 2026-12-07; `v0.2.0` shipped the same way the same day, so `latest` is served through OIDC.
+- [x] **Update Mechanism (`src/update.ts`, fix3):**
+  - [x] Entry-skill version stamp + `doctor` `entry skill version` freshness check (warns with the `init --refresh` fix).
+  - [x] `init --refresh`: offline re-render of already-installed entry skills and already-wired hook commands; unstamped copies backed up first; never installs into a new agent.
+  - [x] Vault manifest migration chain: older manifests migrate (backed up, atomic), newer ones refused with an update hint.
+  - [x] `hey-hi-hello update` (`--check`/`--dry-run`/`--yes`/`--tag`): install-method detection, exact-version upgrade for npm-global installs, verification with the new binary, refresh from the new binary, rollback line; other methods get manual instructions. Lazy-loaded; no other command touches the network.
 
 ### Exit Criteria
 - Green CI across Linux, macOS, and Windows. ✅
 - Both `npx` installation paths work out of the box on a clean machine. ⚠️ `npm install` and `npx hey-hi-hello` verified on Linux from the registry (the latter from a clean directory, prints the version); the `npx skills add` path and real macOS/Windows hardware installs are still open.
-- `v1.0.0` published to npm and GitHub Releases. ❌ Currently at 0.1.1, published ahead of schedule; 1.0.0 waits on the Phase 2/3 exit criteria.
+- `v1.0.0` published to npm and GitHub Releases. ❌ Currently at 0.2.0, published ahead of schedule; 1.0.0 waits on the Phase 2/3 exit criteria.
 
 ---
 
