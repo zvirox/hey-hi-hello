@@ -6,7 +6,9 @@ import {
   MAX_SESSION_EVENTS,
   buildActivation,
   buildHookContext,
+  formatAntigravityOutput,
   hookStatePath,
+  parseAntigravityHookEvent,
   parseHookEvent,
 } from "../src/hook.js";
 import { cleanup, makeTempDir, withoutConfigEnv, writeSkill } from "./helpers.js";
@@ -135,5 +137,40 @@ describe("session-scoped routing state", () => {
       expect(result.skillIds).toContain("frontend-ui");
       expect(result.text).toContain("frontend-ui");
     });
+  });
+});
+
+describe("antigravity hook contract", () => {
+  it("parses a PreInvocation event (lastUserInput + conversationId)", () => {
+    const event = parseAntigravityHookEvent(
+      JSON.stringify({
+        hookEventName: "PreInvocation",
+        invocationNum: 0,
+        lastUserInput: PROMPT,
+        cwd: home,
+        conversationId: "conv-1",
+      }),
+    );
+    expect(event?.prompt).toBe(PROMPT);
+    expect(event?.sessionId).toBe("conv-1");
+  });
+
+  it("ignores other events and falls back to a prompt field", () => {
+    expect(
+      parseAntigravityHookEvent(
+        JSON.stringify({ hookEventName: "Stop", lastUserInput: PROMPT, cwd: home }),
+      ),
+    ).toBeNull();
+    const event = parseAntigravityHookEvent(JSON.stringify({ prompt: PROMPT, cwd: home }));
+    expect(event?.prompt).toBe(PROMPT);
+  });
+
+  it("formats hint text as injectSteps JSON and empty as {}", () => {
+    const parsed = JSON.parse(formatAntigravityOutput("hint line\n")) as {
+      injectSteps: Array<{ systemMessage: { systemMessage: string } }>;
+    };
+    expect(parsed.injectSteps[0]?.systemMessage.systemMessage).toBe("hint line");
+    expect(formatAntigravityOutput("")).toBe("{}\n");
+    expect(formatAntigravityOutput("   \n")).toBe("{}\n");
   });
 });

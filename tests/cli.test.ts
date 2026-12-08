@@ -884,6 +884,7 @@ describe("doctor command", () => {
     // The other adapters are optional; absent means warn, never fail.
     expect(output.checks.find((check) => check.name === "hook (codex)")?.status).toBe("warn");
     expect(output.checks.find((check) => check.name === "hook (opencode)")?.status).toBe("warn");
+    expect(output.checks.find((check) => check.name === "hook (antigravity)")?.status).toBe("warn");
     expect(output.checks.find((check) => check.name === "vault manifest")?.status).toBe("ok");
     expect(output.checks.find((check) => check.name === "index cache")?.status).toBe("ok");
   });
@@ -1170,6 +1171,96 @@ describe("init hook wiring", () => {
     expect(fs.readdirSync(pluginsDir).some((file) => file.startsWith("hey-hi-hello.bak-"))).toBe(
       true,
     );
+  });
+
+  it("installs the Antigravity PreInvocation hook, executes it, and removes it", () => {
+    writeSkill(
+      home,
+      ".agents/skills/frontend-ui",
+      "name: frontend-ui\ndescription: design accessible dashboards and settings screens",
+    );
+
+    // A PATH shim to the freshly built CLI: a globally installed older
+    // hey-hi-hello on this machine's PATH would shadow it and reject
+    // --agent (CI machines have no global binary, so this is a no-op there).
+    const shimDir = path.join(root, "bin");
+    fs.mkdirSync(shimDir, { recursive: true });
+    const shim = path.join(shimDir, "hey-hi-hello");
+    fs.writeFileSync(
+      shim,
+      `#!/bin/sh\nexec node ${JSON.stringify(path.resolve("dist/cli.js"))} "$@"\n`,
+    );
+    fs.chmodSync(shim, 0o755);
+    const shimPath = `${shimDir}${path.delimiter}${process.env.PATH ?? ""}`;
+
+    const first = run(["init", "--hook", "antigravity", "--json"], { env: { PATH: shimPath } });
+    expectOk(first);
+    const firstOutput = parseJson(first) as {
+      hooks: Array<{ status: string; agent: string }>;
+      installed: unknown[];
+    };
+    expect(firstOutput.hooks).toEqual([
+      expect.objectContaining({ status: "installed", agent: "antigravity" }),
+    ]);
+    // Hook-only: no entry skill is installed for antigravity (paths unverified).
+    expect(firstOutput.installed).toEqual([]);
+
+    const hooksPath = path.join(home, ".gemini/config/hooks.json");
+    const parsed = JSON.parse(fs.readFileSync(hooksPath, "utf8")) as {
+      "hey-hi-hello"?: {
+        PreInvocation?: Array<{ type?: string; command?: string; timeout?: number }>;
+      };
+    };
+    const handlers = parsed["hey-hi-hello"]?.PreInvocation ?? [];
+    expect(handlers).toHaveLength(1);
+    expect(handlers[0]?.command).toMatch(/ hook --agent antigravity$/);
+
+    // The wired command speaks the Antigravity JSON contract end to end.
+    const executed = spawnSync(handlers[0]?.command ?? "", {
+      encoding: "utf8",
+      shell: true,
+      input: JSON.stringify({
+        hookEventName: "PreInvocation",
+        invocationNum: 0,
+        conversationId: "conv-test",
+        cwd: project,
+        lastUserInput: "design an accessible settings dashboard",
+      }),
+      env: {
+        ...process.env,
+        PATH: shimPath,
+        HOME: home,
+        USERPROFILE: home,
+        VITEST: "",
+      },
+      timeout: 30_000,
+    });
+    expect(executed.status, executed.stderr).toBe(0);
+    const output = JSON.parse(executed.stdout) as {
+      injectSteps?: Array<{ systemMessage: { systemMessage: string } }>;
+    };
+    expect(output.injectSteps?.[0]?.systemMessage.systemMessage).toContain(
+      "Relevant skills for this task (read before starting):",
+    );
+    expect(output.injectSteps?.[0]?.systemMessage.systemMessage).toContain("frontend-ui");
+
+    const doctor = run(["doctor", "--json"], { env: { PATH: shimPath } });
+    const doctorOutput = parseJson(doctor) as {
+      checks: Array<{ name: string; status: string }>;
+    };
+    expect(doctorOutput.checks.find((check) => check.name === "hook (antigravity)")?.status).toBe(
+      "ok",
+    );
+
+    const removed = run(["init", "--hook", "antigravity", "--remove", "--json"], {
+      env: { PATH: shimPath },
+    });
+    expectOk(removed);
+    expect((parseJson(removed) as { hooks: Array<{ status: string }> }).hooks[0]?.status).toBe(
+      "removed",
+    );
+    const after = JSON.parse(fs.readFileSync(hooksPath, "utf8")) as Record<string, unknown>;
+    expect(after["hey-hi-hello"]).toBeUndefined();
   });
 
   it("merges into existing settings and backs the file up first", () => {

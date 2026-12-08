@@ -158,6 +158,68 @@ export function parseHookEvent(raw: string): HookEvent | null {
 }
 
 /**
+ * Parse an Antigravity PreInvocation event (official docs 2026-12-08):
+ * JSON on stdin with `hookEventName`, `lastUserInput`, `cwd`, and
+ * `conversationId`. Lenient about a missing event name so synthetic
+ * doctor probes still route; a present non-PreInvocation name is ignored.
+ */
+export function parseAntigravityHookEvent(raw: string): HookEvent | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return null;
+
+  const event = parsed as {
+    hookEventName?: unknown;
+    lastUserInput?: unknown;
+    prompt?: unknown;
+    cwd?: unknown;
+    conversationId?: unknown;
+    session_id?: unknown;
+  };
+  if (event.hookEventName !== undefined && event.hookEventName !== "PreInvocation") {
+    return null;
+  }
+
+  const promptText =
+    typeof event.lastUserInput === "string"
+      ? event.lastUserInput
+      : typeof event.prompt === "string"
+        ? event.prompt
+        : "";
+  const prompt = promptText.trim();
+  if (prompt.length === 0) return null;
+
+  const cwd =
+    typeof event.cwd === "string" && isDirectory(event.cwd)
+      ? path.resolve(event.cwd)
+      : process.cwd();
+
+  const rawSession =
+    typeof event.conversationId === "string"
+      ? event.conversationId
+      : typeof event.session_id === "string"
+        ? event.session_id
+        : "";
+  const sessionId =
+    rawSession.trim().length > 0 && rawSession.trim().length <= MAX_SESSION_ID_LENGTH
+      ? rawSession.trim()
+      : undefined;
+  return { prompt, cwd, ...(sessionId !== undefined ? { sessionId } : {}) };
+}
+
+/** Antigravity stdout contract: JSON steps, or `{}` when there is nothing to inject. */
+export function formatAntigravityOutput(text: string): string {
+  const trimmed = text.trim();
+  if (trimmed.length === 0) return "{}\n";
+  return `${JSON.stringify({
+    injectSteps: [{ systemMessage: { systemMessage: trimmed } }],
+  })}\n`;
+}
+/**
  * Prompts not worth a routing pass: greetings, bare words, shell/slash modes
  * that have their own handling, and our own injected block.
  */
@@ -257,17 +319,35 @@ async function readStdin(limit: number = MAX_HOOK_INPUT_BYTES): Promise<string |
  * Fails silent by contract: on any error it prints nothing and exits 0, so a
  * broken install can never block or corrupt the user's prompt.
  */
-export async function runHook(): Promise<void> {
+export async function runHook(agent?: string): Promise<void> {
+  const antigravity = agent === "antigravity";
   try {
     const raw = await readStdin();
-    if (raw === null) return;
+    if (raw === null) {
+      if (antigravity) process.stdout.write("{}\n");
+      return;
+    }
 
-    const event = parseHookEvent(raw);
-    if (event === null) return;
+    const event = antigravity ? parseAntigravityHookEvent(raw) : parseHookEvent(raw);
+    if (event === null) {
+      if (antigravity) process.stdout.write("{}\n");
+      return;
+    }
 
     const context = buildHookContext(event.prompt, event.cwd, event.sessionId);
-    if (context.length > 0) process.stdout.write(context);
+    if (antigravity) {
+      process.stdout.write(formatAntigravityOutput(context));
+    } else if (context.length > 0) {
+      process.stdout.write(context);
+    }
   } catch {
+    if (antigravity) {
+      try {
+        process.stdout.write("{}\n");
+      } catch {
+        // Deliberately silent.
+      }
+    }
     // Deliberately silent.
   }
 }

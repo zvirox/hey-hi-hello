@@ -1,7 +1,7 @@
 import type { HookChange } from "../hook-settings.js";
 
 /** Agents with an automatic prompt-hook adapter. Cursor has none (see below). */
-export type HookAgent = "claude" | "codex" | "opencode";
+export type HookAgent = "claude" | "codex" | "opencode" | "antigravity";
 
 /**
  * How a selected skill reaches the model:
@@ -19,7 +19,7 @@ export interface AgentCapabilities {
    * host's prompt hook cannot inject context (Cursor's
    * `beforeSubmitPrompt` can only block — hence no adapter for it).
    */
-  automatic: "command-stdout" | "plugin-text-append" | null;
+  automatic: "command-stdout" | "command-json" | "plugin-text-append" | null;
   /** Manual entry-skill routing, supported by every agent. */
   manualFallback: "cli_directive";
   /** The user must trust/approve the hook in the host UI before it runs. */

@@ -458,8 +458,9 @@ export function runInitRefresh(options: InitRefreshOptions = {}): InitRefreshRes
       hookErrors.push(message);
     }
   };
-  refreshCommandHook(getAgentAdapter("claude"));
-  refreshCommandHook(getAgentAdapter("codex"));
+  for (const agentId of ["claude", "codex", "antigravity"] as const) {
+    refreshCommandHook(getAgentAdapter(agentId));
+  }
 
   const opencodeAdapter = getAgentAdapter("opencode");
   const pluginDir = opencodeAdapter.hookPath(homeDir, pathOptions);

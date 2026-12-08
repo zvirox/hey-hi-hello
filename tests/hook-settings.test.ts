@@ -58,6 +58,7 @@ describe("isOurHookCommand", () => {
   it("recognizes both invocation forms and nothing else", () => {
     expect(isOurHookCommand("hey-hi-hello hook")).toBe(true);
     expect(isOurHookCommand('node "/opt/hey-hi-hello/dist/cli.js" hook')).toBe(true);
+    expect(isOurHookCommand("hey-hi-hello hook --agent antigravity")).toBe(true);
     expect(isOurHookCommand('hey-hi-hello rank "design"')).toBe(false);
     expect(isOurHookCommand("other-tool hook")).toBe(false);
   });

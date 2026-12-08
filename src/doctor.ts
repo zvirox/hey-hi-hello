@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { type AgentAdapter, getAgentAdapter } from "./adapters/index.js";
+import { type AgentAdapter, HOOK_ADAPTER_LIST, getAgentAdapter } from "./adapters/index.js";
 import { type AppConfig, ConfigError, loadConfig, resolveVaultPath } from "./config.js";
 import { HOOK_MARKER } from "./hook.js";
 import { INDEX_FILE_NAME, loadIndex, resolveStateDir } from "./index.js";
@@ -363,8 +363,9 @@ export function runDoctor(options: DoctorOptions = {}): DoctorReport {
     checkConfig(homeDir, options.configPath),
     checkEntrySkills(homeDir, pathEnv),
     checkEntryVersion(homeDir),
-    checkCommandHook(getAgentAdapter("claude"), homeDir, cwd, pathEnv),
-    checkCommandHook(getAgentAdapter("codex"), homeDir, cwd, pathEnv),
+    ...HOOK_ADAPTER_LIST.filter((adapter) => adapter.id !== "opencode").map((adapter) =>
+      checkCommandHook(adapter, homeDir, cwd, pathEnv),
+    ),
     checkOpenCodeHook(homeDir),
     checkVault(homeDir, loaded?.config),
     checkPrivacy(loaded?.config),

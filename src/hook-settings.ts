@@ -17,7 +17,7 @@ export class HookSettingsError extends Error {
 export interface HookChange {
   status: "installed" | "updated" | "unchanged" | "removed" | "absent";
   /** Which agent this change belongs to, when known. */
-  agent?: "claude" | "codex" | "opencode";
+  agent?: "claude" | "codex" | "opencode" | "antigravity";
   /** The settings file (or plugin directory) that was (or would have been) edited. */
   path: string;
   /** Copy of the previous content, written before any edit. */
@@ -64,7 +64,7 @@ export function codexHooksPath(homeDir: string, codexHome?: string): string {
  * moved checkouts.
  */
 export function isOurHookCommand(command: string): boolean {
-  return /\bhook\s*$/.test(command) && command.includes("hey-hi-hello");
+  return /\bhook(?:\s+--agent\s+\S+)?\s*$/.test(command) && command.includes("hey-hi-hello");
 }
 
 function isOurHookEntry(hook: CommandHook): boolean {
@@ -166,7 +166,7 @@ function detectIndent(raw: string | null): string | number {
 }
 
 /** Timestamped so repeated edits never destroy the original file. */
-function backupSettings(settingsPath: string, raw: string): string {
+export function backupSettings(settingsPath: string, raw: string): string {
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
   let backupPath = `${settingsPath}.bak-${stamp}`;
   let counter = 1;
@@ -218,7 +218,7 @@ function writeSettings(
  * Write the updated settings, deleting the backup again if the write fails:
  * a backup must never outlive a file we did not actually change.
  */
-function writeSettingsOrRestore(
+export function writeSettingsOrRestore(
   settingsPath: string,
   settings: SettingsFile,
   previousRaw: string | null,

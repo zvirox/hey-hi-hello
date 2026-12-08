@@ -943,8 +943,12 @@ program
   .description(
     "Prompt-submit hook (Claude Code/Codex event JSON on stdin): print relevant skills (fails silent)",
   )
-  .action(async () => {
-    await runHook();
+  .option(
+    "--agent <agent>",
+    "Contract to speak: antigravity (PreInvocation JSON in/out); default is the Claude Code/Codex shape",
+  )
+  .action(async (opts: { agent?: string }) => {
+    await runHook(opts.agent);
   });
 
 program
@@ -1041,9 +1045,12 @@ program
         hookAgents = choices.hooks;
       }
 
-      // An explicit hook target is also an explicit skill target for that agent.
-      if (!opts.remove && !opts.yes && agents === undefined && hookAgents.length > 0) {
-        agents = [...hookAgents];
+      // An explicit hook target is also an explicit skill target for that
+      // agent — except Antigravity, which has no validated entry-skill
+      // install path yet (hook-only wiring; see docs/VERIFICATION.md).
+      const impliedAgents = hookAgents.filter((agent) => agent !== "antigravity");
+      if (!opts.remove && !opts.yes && agents === undefined && impliedAgents.length > 0) {
+        agents = [...impliedAgents];
       }
 
       const result = runInit({
@@ -1054,6 +1061,9 @@ program
           : {}),
         ...(hookAgents.length > 0 ? { hooks: hookAgents } : {}),
         ...(opts.remove ? { hookRemove: true, installSkills: false } : {}),
+        ...(hookAgents.includes("antigravity") && agents === undefined && !opts.yes
+          ? { installSkills: false }
+          : {}),
       });
 
       if (opts.json) {

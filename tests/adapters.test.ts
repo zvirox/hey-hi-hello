@@ -15,9 +15,19 @@ afterEach(() => {
 });
 
 describe("agent adapter registry", () => {
-  it("registers exactly the three hook-capable agents, in display order", () => {
-    expect(HOOK_ADAPTER_LIST.map((adapter) => adapter.id)).toEqual(["claude", "codex", "opencode"]);
-    expect(Object.keys(AGENT_ADAPTERS).sort()).toEqual(["claude", "codex", "opencode"]);
+  it("registers exactly the four hook-capable agents, in display order", () => {
+    expect(HOOK_ADAPTER_LIST.map((adapter) => adapter.id)).toEqual([
+      "claude",
+      "codex",
+      "opencode",
+      "antigravity",
+    ]);
+    expect(Object.keys(AGENT_ADAPTERS).sort()).toEqual([
+      "antigravity",
+      "claude",
+      "codex",
+      "opencode",
+    ]);
     for (const adapter of HOOK_ADAPTER_LIST) {
       expect(getAgentAdapter(adapter.id)).toBe(adapter);
     }
@@ -36,6 +46,11 @@ describe("agent adapter registry", () => {
     });
     expect(getAgentAdapter("opencode").capabilities).toMatchObject({
       automatic: "plugin-text-append",
+      manualFallback: "cli_directive",
+      requiresTrustStep: false,
+    });
+    expect(getAgentAdapter("antigravity").capabilities).toMatchObject({
+      automatic: "command-json",
       manualFallback: "cli_directive",
       requiresTrustStep: false,
     });
@@ -86,6 +101,53 @@ describe("agent adapter registry", () => {
 
     const removed = adapter.remove(home);
     expect(removed.status).toBe("removed");
+    expect(adapter.isInstalled(home)).toBe(false);
+  });
+
+  it("antigravity adapter installs into ~/.gemini/config/hooks.json preserving foreign hooks", () => {
+    const adapter = getAgentAdapter("antigravity");
+    expect(adapter.hookPath(home)).toBe(path.join(home, ".gemini/config/hooks.json"));
+    expect(adapter.isInstalled(home)).toBe(false);
+
+    const hooksPath = adapter.hookPath(home);
+    fs.mkdirSync(path.dirname(hooksPath), { recursive: true });
+    fs.writeFileSync(
+      hooksPath,
+      JSON.stringify(
+        {
+          "my-linter": {
+            PostToolUse: [{ type: "command", command: "./lint.sh" }],
+          },
+          "hey-hi-hello": {
+            SessionStart: [{ type: "command", command: "./session.sh" }],
+          },
+        },
+        null,
+        2,
+      ),
+    );
+
+    const change = adapter.install(home, "hey-hi-hello", ["hey-hi-hello"]);
+    expect(change).toMatchObject({ status: "installed", agent: "antigravity" });
+    expect(adapter.listCommands(home)).toEqual(["hey-hi-hello hook --agent antigravity"]);
+
+    const parsed = JSON.parse(fs.readFileSync(hooksPath, "utf8")) as Record<
+      string,
+      Record<string, unknown>
+    >;
+    expect(parsed["my-linter"]).toBeDefined();
+    expect(parsed["hey-hi-hello"]?.SessionStart).toBeDefined();
+    expect(parsed["hey-hi-hello"]?.PreInvocation).toEqual([
+      { type: "command", command: "hey-hi-hello hook --agent antigravity", timeout: 10 },
+    ]);
+
+    // Idempotent, then removal keeps the foreign entries.
+    expect(adapter.install(home, "hey-hi-hello", ["hey-hi-hello"]).status).toBe("unchanged");
+    expect(adapter.remove(home).status).toBe("removed");
+    const after = JSON.parse(fs.readFileSync(hooksPath, "utf8")) as Record<string, unknown>;
+    expect(after["my-linter"]).toBeDefined();
+    expect((after["hey-hi-hello"] as Record<string, unknown>).PreInvocation).toBeUndefined();
+    expect((after["hey-hi-hello"] as Record<string, unknown>).SessionStart).toBeDefined();
     expect(adapter.isInstalled(home)).toBe(false);
   });
 });
