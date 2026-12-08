@@ -240,25 +240,23 @@ export interface AgentAdapter {
 
 * **Claude Code implementation (`hook.ts` + `hook-settings.ts`):** `init --hook claude` merges a single `UserPromptSubmit` command into `~/.claude/settings.json` after backing the file up as `settings.json.bak-<timestamp>` (mode `0600`). The merge is idempotent, updates a stale command in place, and `--remove` deletes only our entry. The command reads the event JSON from stdin, ranks the prompt against the cached inventory, and prints at most three `- <skill> — <absolute SKILL.md>` lines under a fixed marker line; plain stdout at exit `0` is added to Claude's context. It skips trivial prompts and empty results, and is fail-silent: every error path prints nothing and exits `0`, so it can never block a prompt.
 * **Codex:** the identical command contract against `~/.codex/hooks.json`, plus Codex's mandatory `/hooks` trust step (declared in capabilities).
-* **OpenCode:** a local server plugin (`ctx.session.hook("prompt", …)`) appends the same hint block to the admitted prompt text; the plugin shells out to the same fail-silent `hook` command.
+* **OpenCode:** a local server plugin (`ctx.session.hook("prompt", …)`) runs the fail-silent `hook` command with the session's workspace and ID, then appends the hint block to the admitted prompt text.
 * **Antigravity:** a `PreInvocation` command hook in `~/.gemini/config/hooks.json` (`hey-hi-hello hook --agent antigravity`) speaking JSON in/out: `lastUserInput`/`conversationId` in, `injectSteps` system message out — capabilities declare `command-json`. Cursor has no adapter: its `beforeSubmitPrompt` hook cannot inject context.
 * **Recursion Prevention (Automatic Hooks):** the hook refuses to rank a prompt that already contains its marker line, and — when the event carries a session id (Claude Code/Codex `session_id`, Antigravity `conversationId`, OpenCode plugin-forwarded `sessionID`) — a session-scoped state file (`~/.hey-hi-hello/hook-state/<hash>.json`, prompt hashes only, never prompt text) suppresses identical re-admissions, caps injections at 50 per session, records a unique routing event id per injection, and prunes state older than 7 days. State failures degrade to stateless; the fail-silent contract is unaffected. Installs are idempotent (unchanged detection on settings merges and plugin files).
 
 ---
 
-The cache stores one stamp per visited directory: `mtimeMs`, `size`, the entry
-count, and a digest of the sorted entry names. `mtime` alone is not enough —
-on Windows, creating a child *directory* does not change the parent's `mtime`,
-so a warm run would keep serving a file list that no longer exists. The entry
-count and name digest catch additions, removals, and renames on every platform
-at the cost of one `readdir` per directory instead of reading every skill file.
-Bumping `INDEX_VERSION` invalidates older caches wholesale.
+Every scan walks the configured roots again so additions, removals, and
+renames are visible on every platform. The parser reuses metadata only when
+the canonical file path, size, timestamps, device, and inode still match.
+Older entries without the full signature are reparsed on first use. The index
+envelope stays at version 2 for compatibility with older installed hooks.
 
 ## 5. Storage & Performance Architecture
 
 ### Local State Files (`~/.hey-hi-hello/`)
 > **Status:** Phase 1. Phase 0 keeps no durable state beyond the optional `vault/` directory.
-* `index.json` — Cached parsed metadata, content hashes, and token estimates. Invalidated by file `mtime`/hash comparison.
+* `index.json` — Parsed metadata, content hashes, token estimates, and file signatures.
 * `vault-manifest.json` — Atomic record of all Vault moves for lossless restoration.
 * `vault/` — Optional directory holding offloaded skill folders.
 
@@ -267,9 +265,7 @@ Because Node.js CLI cold start takes ~35–40 ms before application code runs, l
 * **In-Process Ranking Latency:** `< 50 ms` (from cached index to ranked JSON output for 157+ skills).
 * **CLI Wall-Clock Latency (Cold Start):** `< 150 ms` via global Node.js install.
 
-**Phase 0 measurement:** in-process ranking is ~5–7ms over 162 skills. A full cold
-`rank` is ~180–210ms because every invocation performs a live scan of all
-157+ files; the `< 150 ms` target is not met until `index.json` lands in Phase 1.
+See the [measured cold and warm runs](VERIFICATION.md#latency-figures-quoted-in-the-docs).
 The CLI reports `totalWallClockMs` from Node process start, so it includes module
 loading but not shell spawn overhead.
 

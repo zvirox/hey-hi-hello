@@ -4,30 +4,21 @@ import path from "node:path";
 import { performance } from "node:perf_hooks";
 import { type AppConfig, DEFAULT_CONFIG, createTrustResolver, resolveVaultPath } from "./config.js";
 import {
-  type CachedDirectory,
   type CachedEntry,
-  type CachedRoot,
-  INDEX_FILE_NAME,
   INDEX_VERSION,
-  canReuseRoot,
   computeScanSignature,
-  directoryStamp,
-  findCachedEntry,
-  findCachedRoot,
   loadIndex,
-  resolveStateDir,
+  resolveIndexPath,
   saveIndex,
 } from "./index.js";
 import { MAX_SKILL_BYTES, parseSkillContent } from "./parser.js";
 import {
-  type AgentType,
   type DiscoveryRoot,
   SCOPE_PRECEDENCE,
   type ScanCollision,
   type ScanIssue,
   type ScanResult,
   type SkillRecord,
-  type SkillScope,
   type TrustState,
 } from "./types.js";
 
@@ -67,7 +58,7 @@ function expandHome(value: string, home: string): string {
 
 function samePath(left: string, right: string): boolean {
   try {
-    return fs.realpathSync(left) === fs.realpathSync(right);
+    return fs.realpathSync.native(left) === fs.realpathSync.native(right);
   } catch {
     return path.resolve(left) === path.resolve(right);
   }
@@ -160,7 +151,7 @@ function resolveRoots(roots: DiscoveryRoot[]): ResolvedRoot[] {
   for (const root of roots) {
     let realPath: string;
     try {
-      realPath = fs.realpathSync(root.path);
+      realPath = fs.realpathSync.native(root.path);
     } catch {
       continue;
     }
@@ -221,125 +212,139 @@ export function isPathInsideAnyRoot(allowedRoots: string[], candidateRealPath: s
 
 function collectSkillFiles(
   allowedRoots: string[],
-  currentDir: string,
-  depth: number,
-  results: SkillHit[],
+  entry: ResolvedRoot,
+  results: Map<string, SkillHit>,
   issues: ScanIssue[],
-  visitedDirs: Set<string>,
-  viaSymlink: boolean,
-  root: DiscoveryRoot,
-  dirs: CachedDirectory[],
-  dirAlreadyReal: boolean,
 ): void {
-  if (depth > MAX_SCAN_DEPTH) return;
+  const directDepths = new Map<string, number>();
+  const linkedDepths = new Map<string, number>();
 
-  // Callers pass canonical paths (resolved root, realpath'd symlink target,
-  // or a direct child of an already-canonical directory), so re-resolving
-  // here would be pure overhead on the cold path.
-  let realDir: string;
-  if (dirAlreadyReal) {
-    realDir = currentDir;
-  } else {
+  function addHit(filePath: string, viaSymlink: boolean): void {
+    const hit = { filePath, root: entry.root, viaSymlink };
+    const existing = results.get(filePath);
+    if (!existing || preferHit(hit, existing)) results.set(filePath, hit);
+  }
+
+  function walk(directory: string, depth: number, viaSymlink: boolean): void {
+    if (depth > MAX_SCAN_DEPTH) return;
+    // A second route may reach this directory at a shallower depth or
+    // directly, yielding more descendants or better provenance.
+    if ((directDepths.get(directory) ?? Number.POSITIVE_INFINITY) <= depth) return;
+    const depths = viaSymlink ? linkedDepths : directDepths;
+    if ((depths.get(directory) ?? Number.POSITIVE_INFINITY) <= depth) return;
+    depths.set(directory, depth);
+
+    let entries: fs.Dirent[];
     try {
-      realDir = fs.realpathSync(currentDir);
-    } catch {
-      issues.push({ path: currentDir, reason: "Unreadable directory (realpath failed)" });
+      entries = fs.readdirSync(directory, { withFileTypes: true });
+    } catch (err) {
+      issues.push({ path: directory, reason: `Unreadable directory: ${errorMessage(err)}` });
       return;
     }
-  }
-  if (visitedDirs.has(realDir)) return;
-  visitedDirs.add(realDir);
 
-  let entries: fs.Dirent[];
-  try {
-    entries = fs.readdirSync(realDir, { withFileTypes: true });
-  } catch (err) {
-    issues.push({
-      path: realDir,
-      reason: `Unreadable directory: ${err instanceof Error ? err.message : String(err)}`,
-    });
-    return;
+    for (const child of entries) {
+      if (IGNORED_DIRS.has(child.name)) continue;
+      const isSkillFile = child.name.toLowerCase() === "skill.md";
+
+      if (child.isDirectory()) {
+        if (depth < MAX_SCAN_DEPTH) {
+          walk(path.join(directory, child.name), depth + 1, viaSymlink);
+        }
+      } else if (child.isSymbolicLink()) {
+        const link = path.join(directory, child.name);
+        try {
+          // Probe without throwing for dangling paths. Relocated inventories
+          // can contain hundreds of dangling links.
+          const stat = fs.statSync(link, { throwIfNoEntry: false });
+          if (!stat) {
+            issues.push({ path: link, reason: "Broken symlink: target does not exist" });
+            continue;
+          }
+          const target = fs.realpathSync.native(link);
+          if (!isPathInsideAnyRoot(allowedRoots, target)) {
+            issues.push({ path: link, reason: `Symlink escapes configured roots (${target})` });
+          } else if (stat.isDirectory()) {
+            walk(target, depth + 1, true);
+          } else if (stat.isFile() && isSkillFile) {
+            addHit(target, true);
+          }
+        } catch (err) {
+          issues.push({ path: link, reason: `Broken symlink: ${errorMessage(err)}` });
+        }
+      } else if (isSkillFile && child.isFile()) {
+        addHit(path.join(directory, child.name), viaSymlink);
+      }
+    }
   }
 
-  // Pass the names we already read: the stamp needs them, and a second readdir
-  // per directory is pure overhead on the cold path.
-  const stamp = directoryStamp(
-    realDir,
-    entries.map((entry) => entry.name),
+  walk(entry.realPath, 0, entry.isSymlink);
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function fileRejection(stat: fs.Stats): string | undefined {
+  if (!stat.isFile()) return "Skill file is not a regular file";
+  if (stat.nlink !== 1) return `Hard-linked skill file rejected (nlink=${stat.nlink})`;
+  if (stat.size > MAX_SKILL_BYTES) {
+    return `Skill file exceeds ${MAX_SKILL_BYTES} bytes (${stat.size})`;
+  }
+}
+
+function fileMatches(
+  stat: fs.Stats,
+  stamp: Pick<CachedEntry, "dev" | "ino" | "size" | "mtimeMs" | "ctimeMs">,
+): boolean {
+  return (
+    stat.dev === stamp.dev &&
+    stat.ino === stamp.ino &&
+    stat.size === stamp.size &&
+    stat.mtimeMs === stamp.mtimeMs &&
+    stat.ctimeMs === stamp.ctimeMs
   );
-  if (stamp) dirs.push(stamp);
+}
 
-  for (const entry of entries) {
-    if (IGNORED_DIRS.has(entry.name)) continue;
+const READ_FLAGS = fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK;
 
-    const fullPath = path.join(realDir, entry.name);
+function checkCanonicalFile(file: string, allowedRoots: string[]): void {
+  const realFile = fs.realpathSync.native(file);
+  if (!isPathInsideAnyRoot(allowedRoots, realFile)) {
+    throw new Error(`Skill file escapes configured roots (${realFile})`);
+  }
+  if (realFile !== file) throw new Error("Skill file changed during discovery");
+}
 
-    if (entry.isSymbolicLink()) {
-      let realTarget: string;
-      try {
-        realTarget = fs.realpathSync(fullPath);
-      } catch (err) {
-        issues.push({
-          path: fullPath,
-          reason: `Broken symlink: ${err instanceof Error ? err.message : String(err)}`,
-        });
-        continue;
-      }
-
-      if (!isPathInsideAnyRoot(allowedRoots, realTarget)) {
-        issues.push({
-          path: fullPath,
-          reason: `Symlink escapes configured roots (${realTarget})`,
-        });
-        continue;
-      }
-
-      let targetStat: fs.Stats;
-      try {
-        targetStat = fs.statSync(realTarget);
-      } catch (err) {
-        issues.push({
-          path: fullPath,
-          reason: `Broken symlink target: ${err instanceof Error ? err.message : String(err)}`,
-        });
-        continue;
-      }
-
-      if (targetStat.isDirectory()) {
-        collectSkillFiles(
-          allowedRoots,
-          realTarget,
-          depth + 1,
-          results,
-          issues,
-          visitedDirs,
-          true,
-          root,
-          dirs,
-          true,
-        );
-      } else if (targetStat.isFile() && entry.name.toLowerCase() === "skill.md") {
-        results.push({ filePath: realTarget, root, viaSymlink: true });
-      }
-      continue;
+function readSkillFile(
+  file: string,
+  stat: fs.Stats,
+  allowedRoots: string[],
+  buffer: Buffer,
+): string {
+  const fd = fs.openSync(file, READ_FLAGS);
+  try {
+    const opened = fs.fstatSync(fd);
+    const rejection = fileRejection(opened);
+    if (rejection) throw new Error(rejection);
+    if (!fileMatches(opened, stat)) {
+      throw new Error("Skill file changed during discovery");
     }
+    // Check the path after opening and before reading. The final component
+    // may not be a symlink, and a changed ancestor must not redirect a read.
+    checkCanonicalFile(file, allowedRoots);
 
-    if (entry.isDirectory()) {
-      collectSkillFiles(
-        allowedRoots,
-        fullPath,
-        depth + 1,
-        results,
-        issues,
-        visitedDirs,
-        viaSymlink,
-        root,
-        dirs,
-        true,
-      );
-    } else if (entry.isFile() && entry.name.toLowerCase() === "skill.md") {
-      results.push({ filePath: fullPath, root, viaSymlink });
+    let length = 0;
+    while (length < opened.size) {
+      const read = fs.readSync(fd, buffer, length, opened.size - length, null);
+      if (read === 0) break;
+      length += read;
     }
+    if (length !== opened.size || !fileMatches(fs.fstatSync(fd), opened)) {
+      throw new Error("Skill file changed while reading");
+    }
+    return buffer.toString("utf8", 0, length);
+  } finally {
+    fs.closeSync(fd);
   }
 }
 
@@ -349,145 +354,67 @@ function parseSkillFile(
   issues: ScanIssue[],
   resolveTrust: (target: { sourcePath?: string; skillFile?: string }) => TrustState,
   cached: CachedEntry | undefined,
-  freshEntries: Map<string, CachedEntry>,
+  freshEntries: CachedEntry[] | undefined,
+  readBuffer: Buffer,
 ): SkillRecord | null {
-  const filePath = hit.filePath;
-
-  // Discovery already canonicalized the containing directory (and, for
-  // symlinked hits, the file itself), so a direct child needs no second
-  // realpath here; symlinked hits keep the re-resolve before reading.
-  let realFilePath: string;
-  if (hit.viaSymlink) {
-    try {
-      realFilePath = fs.realpathSync(filePath);
-    } catch (err) {
-      issues.push({
-        path: filePath,
-        reason: `Failed to resolve file: ${err instanceof Error ? err.message : String(err)}`,
-      });
-      return null;
-    }
-  } else {
-    realFilePath = filePath;
-  }
-
-  // Re-check immediately before reading; the discovery pass is not a trust boundary.
-  if (!isPathInsideAnyRoot(allowedRoots, realFilePath)) {
-    issues.push({
-      path: filePath,
-      reason: `Skill file escapes configured roots (${realFilePath})`,
-    });
-    return null;
-  }
-
-  let stat: fs.Stats;
+  const file = hit.filePath;
+  const sourcePath = path.dirname(file);
   try {
-    stat = fs.statSync(realFilePath);
-  } catch (err) {
-    issues.push({
-      path: filePath,
-      reason: `Failed to stat file: ${err instanceof Error ? err.message : String(err)}`,
-    });
-    return null;
-  }
+    const stat = fs.lstatSync(file);
+    const rejection = fileRejection(stat);
+    if (rejection) throw new Error(rejection);
 
-  if (stat.size > MAX_SKILL_BYTES) {
-    issues.push({
-      path: filePath,
-      reason: `Skill file exceeds ${MAX_SKILL_BYTES} bytes (${stat.size})`,
-    });
-    return null;
-  }
+    let metadata: CachedEntry;
+    if (cached && fileMatches(stat, cached)) {
+      checkCanonicalFile(file, allowedRoots);
+      metadata = cached;
+    } else {
+      const parsed = parseSkillContent(readSkillFile(file, stat, allowedRoots, readBuffer));
+      if (!parsed.ok) throw new Error(parsed.reason);
+      const { size, mtimeMs, ctimeMs, dev, ino } = stat;
+      metadata = {
+        file,
+        sourcePath,
+        rootPath: hit.root.path,
+        size,
+        mtimeMs,
+        ctimeMs,
+        dev,
+        ino,
+        ...parsed.value,
+      };
+    }
+    freshEntries?.push(metadata);
 
-  if (stat.nlink > 1) {
-    issues.push({
-      path: filePath,
-      reason: `Hard-linked skill file rejected (nlink=${stat.nlink})`,
-    });
-    return null;
-  }
-
-  // A cached entry is usable only when mtime and size still match. The content
-  // hash is recomputed on a miss, so a same-size edit still invalidates.
-  const sourcePath = cached?.sourcePath ?? path.dirname(realFilePath);
-  const trust = resolveTrust({ sourcePath, skillFile: realFilePath });
-
-  if (
-    cached !== undefined &&
-    cached.mtimeMs === stat.mtimeMs &&
-    cached.size === stat.size &&
-    cached.sourcePath === sourcePath
-  ) {
-    const record: SkillRecord = {
-      id: cached.id,
-      name: cached.name,
-      description: cached.description,
-      tags: cached.tags,
+    const {
+      id,
+      name,
+      description,
+      category,
+      tags,
+      contentHash,
+      estimatedTokens,
+      extraFrontmatter,
+    } = metadata;
+    return {
+      id,
+      name,
+      description,
+      tags,
       sourcePath,
-      skillFile: realFilePath,
+      skillFile: file,
       scope: hit.root.scope,
-      trust,
-      contentHash: cached.contentHash,
-      estimatedTokens: cached.estimatedTokens,
-      extraFrontmatter: cached.extraFrontmatter,
-      ...(cached.category !== undefined ? { category: cached.category } : {}),
+      trust: resolveTrust({ sourcePath, skillFile: file }),
+      contentHash,
+      estimatedTokens,
+      extraFrontmatter,
+      ...(category !== undefined ? { category } : {}),
       ...(hit.root.agent !== undefined ? { agent: hit.root.agent } : {}),
     };
-    freshEntries.set(realFilePath, cached);
-    return record;
-  }
-
-  let content: string;
-  try {
-    content = fs.readFileSync(realFilePath, "utf8");
   } catch (err) {
-    issues.push({
-      path: filePath,
-      reason: `Failed to read file: ${err instanceof Error ? err.message : String(err)}`,
-    });
+    issues.push({ path: file, reason: errorMessage(err) });
     return null;
   }
-
-  const parsed = parseSkillContent(content);
-  if (!parsed.ok) {
-    issues.push({ path: filePath, reason: parsed.reason });
-    return null;
-  }
-
-  freshEntries.set(realFilePath, {
-    file: realFilePath,
-    sourcePath,
-    rootPath: hit.root.path,
-    mtimeMs: stat.mtimeMs,
-    size: stat.size,
-    contentHash: parsed.value.contentHash,
-    id: parsed.value.id,
-    name: parsed.value.name,
-    description: parsed.value.description,
-    ...(parsed.value.category !== undefined ? { category: parsed.value.category } : {}),
-    tags: parsed.value.tags,
-    estimatedTokens: parsed.value.estimatedTokens,
-    extraFrontmatter: parsed.value.extraFrontmatter,
-  });
-
-  const { value } = parsed;
-  const record: SkillRecord = {
-    id: value.id,
-    name: value.name,
-    description: value.description,
-    tags: value.tags,
-    sourcePath,
-    skillFile: realFilePath,
-    scope: hit.root.scope,
-    trust,
-    contentHash: value.contentHash,
-    estimatedTokens: value.estimatedTokens,
-    extraFrontmatter: value.extraFrontmatter,
-    ...(value.category !== undefined ? { category: value.category } : {}),
-    ...(hit.root.agent !== undefined ? { agent: hit.root.agent } : {}),
-  };
-
-  return record;
 }
 
 function compareRecords(left: SkillRecord, right: SkillRecord): number {
@@ -541,84 +468,21 @@ export function scanSkills(
   const allowedRoots = resolvedRoots.map((entry) => entry.realPath);
 
   const useCache = options.useCache ?? true;
-  const indexPath = options.indexPath ?? path.join(resolveStateDir(homeDir), INDEX_FILE_NAME);
-  const scanSignature = computeScanSignature(resolvedRoots.map((entry) => entry.root));
+  const indexPath = options.indexPath ?? resolveIndexPath(homeDir);
+  const scanSignature = useCache
+    ? computeScanSignature(resolvedRoots.map((entry) => entry.root))
+    : "";
   const existing = useCache ? loadIndex(indexPath) : null;
   const reusable = existing !== null && existing.scanSignature === scanSignature ? existing : null;
 
   const byPhysicalFile = new Map<string, SkillHit>();
-  const cachedRoots: CachedRoot[] = [];
-  const freshEntries = new Map<string, CachedEntry>();
-
   for (const entry of resolvedRoots) {
-    const cachedRoot = reusable ? findCachedRoot(reusable, entry.realPath) : undefined;
-    // Discovery is reused only when every recorded directory still has the same
-    // mtime and size. Any change to the subtree invalidates the whole root.
-    if (cachedRoot !== undefined && canReuseRoot(cachedRoot)) {
-      // Reconstruct each hit exactly as it was recorded: the same root object, and
-      // the same viaSymlink flag the walk observed. Overwriting blindly would
-      // let a later root steal a file the earlier one won on precedence.
-      for (const cachedHit of cachedRoot.hits) {
-        if (!isPathInsideAnyRoot(allowedRoots, cachedHit.filePath)) continue;
-        const hit: SkillHit = {
-          filePath: cachedHit.filePath,
-          root: entry.root,
-          viaSymlink: cachedHit.viaSymlink,
-        };
-        const existingHit = byPhysicalFile.get(hit.filePath);
-        if (!existingHit || preferHit(hit, existingHit)) {
-          byPhysicalFile.set(hit.filePath, hit);
-        }
-      }
-      cachedRoots.push(cachedRoot);
-      continue;
-    }
-
-    const hits: SkillHit[] = [];
-    const dirs: CachedDirectory[] = [];
-    collectSkillFiles(
-      allowedRoots,
-      entry.realPath,
-      0,
-      hits,
-      issues,
-      new Set<string>(),
-      entry.isSymlink,
-      entry.root,
-      dirs,
-      true,
-    );
-
-    // collectSkillFiles already returns canonical paths, so the dedupe key
-    // needs no second realpath pass.
-    for (const hit of hits) {
-      const existingHit = byPhysicalFile.get(hit.filePath);
-      if (!existingHit || preferHit(hit, existingHit)) {
-        byPhysicalFile.set(hit.filePath, hit);
-      }
-    }
-
-    // Record the hits this root actually produced, in discovery order, so a
-    // warm run can rebuild the identical hit set without walking the tree.
-    const uniqueHits: SkillHit[] = [];
-    const seenHits = new Set<string>();
-    for (const hit of hits) {
-      if (seenHits.has(hit.filePath)) continue;
-      seenHits.add(hit.filePath);
-      uniqueHits.push(hit);
-    }
-    cachedRoots.push({
-      rootPath: entry.realPath,
-      scope: entry.root.scope,
-      ...(entry.root.agent !== undefined ? { agent: entry.root.agent } : {}),
-      dirs,
-      hits: uniqueHits.map((hit) => ({
-        filePath: hit.filePath,
-        viaSymlink: hit.viaSymlink,
-        rootPath: entry.realPath,
-      })),
-    });
+    collectSkillFiles(allowedRoots, entry, byPhysicalFile, issues);
   }
+
+  const cachedEntries = new Map(reusable?.entries.map((entry) => [entry.file, entry]));
+  const freshEntries = useCache ? ([] as CachedEntry[]) : undefined;
+  const readBuffer = Buffer.allocUnsafe(MAX_SKILL_BYTES);
 
   const chosenHits = Array.from(byPhysicalFile.values()).sort(
     (left, right) =>
@@ -628,7 +492,11 @@ export function scanSkills(
 
   const byId = new Map<string, SkillRecord>();
   const collisions: ScanCollision[] = [];
-  const resolveTrust = createTrustResolver(config, { homeDir });
+  const { disabled_directories, trusted_directories, default_trust } = config.safety;
+  const resolveTrust =
+    disabled_directories.length === 0 && trusted_directories.length === 0
+      ? () => default_trust
+      : createTrustResolver(config, { homeDir });
 
   for (const hit of chosenHits) {
     const record = parseSkillFile(
@@ -636,8 +504,9 @@ export function scanSkills(
       allowedRoots,
       issues,
       resolveTrust,
-      reusable ? findCachedEntry(reusable, hit.filePath) : undefined,
+      cachedEntries.get(hit.filePath),
       freshEntries,
+      readBuffer,
     );
     if (!record) continue;
 
@@ -667,14 +536,19 @@ export function scanSkills(
     }
   }
 
-  if (useCache) {
+  if (
+    freshEntries &&
+    (reusable === null ||
+      freshEntries.length !== cachedEntries.size ||
+      freshEntries.some((entry) => cachedEntries.get(entry.file) !== entry))
+  ) {
     try {
       saveIndex(indexPath, {
         version: INDEX_VERSION,
         updatedAt: new Date().toISOString(),
         scanSignature,
-        roots: cachedRoots,
-        entries: Array.from(freshEntries.values()),
+        roots: [],
+        entries: freshEntries,
       });
     } catch {
       // A cache that cannot be written is a performance problem, never a

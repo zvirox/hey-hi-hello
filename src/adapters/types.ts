@@ -64,7 +64,7 @@ export interface AgentAdapter {
    * returns []). May throw HookSettingsError on a malformed file.
    */
   listCommands(homeDir: string, options?: AdapterPathOptions): string[];
-  /** Whether our hook is currently registered (any sane state). */
+  /** Whether our hook is registered. May throw when its configuration is unreadable or invalid. */
   isInstalled(homeDir: string, options?: AdapterPathOptions): boolean;
   /** Whether an existing install is recognizably ours (refresh gate). */
   hasExistingHook(homeDir: string, options?: AdapterPathOptions): boolean;

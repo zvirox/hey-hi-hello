@@ -24,6 +24,43 @@ describe("parseSkillContent", () => {
     if (result.ok) expect(result.value.tags).toEqual(["rust", "cli", "security"]);
   });
 
+  it("uses strict YAML with quoted values, block scalars, and flow collections", () => {
+    const result = parseSkillContent(
+      [
+        "---",
+        'name: "test: yaml"',
+        "description: >-",
+        "  a long description",
+        "  on two lines",
+        "tags: [one, 'two, three', 4, true]",
+        "metadata: {enabled: true, levels: [1, 2]}",
+        "---",
+      ].join("\n"),
+    );
+    expect(result).toMatchObject({
+      ok: true,
+      value: {
+        id: "test-yaml",
+        description: "a long description on two lines",
+        tags: ["one", "two, three", "4", "true"],
+        extraFrontmatter: { metadata: { enabled: true, levels: [1, 2] } },
+      },
+    });
+    expect(
+      parseSkillContent("---\nname: first\nname: second\ndescription: duplicate\n---\n"),
+    ).toMatchObject({ ok: false, reason: expect.stringContaining("Invalid YAML") });
+    expect(
+      parseSkillContent("---\nname: first\ndescription: multiple\n...\nname: second\n---\n"),
+    ).toMatchObject({ ok: false, reason: expect.stringContaining("Invalid YAML") });
+  });
+
+  it("rejects structured tag values without invoking YAML-controlled coercion", () => {
+    const result = parseSkillContent(
+      "---\nname: tags\ndescription: tags\ntags: [{toString: false}]\n---\n",
+    );
+    expect(result).toMatchObject({ ok: false, reason: expect.stringContaining("tags") });
+  });
+
   it("rejects a whitespace-only name", () => {
     const result = parseSkillContent("---\nname: '   '\ndescription: blank\n---\n");
     expect(result.ok).toBe(false);
@@ -49,6 +86,19 @@ describe("parseSkillContent", () => {
     if (result.ok) {
       expect(JSON.stringify(result.value.extraFrontmatter)).toContain("[circular]");
       expect(() => JSON.stringify(result.value)).not.toThrow();
+    }
+  });
+
+  it("bounds the serialized expansion of aliases in unknown fields", () => {
+    const repeated = Array.from({ length: 24 }, () => "*large").join(", ");
+    const result = parseSkillContent(
+      `---\nname: aliases\ndescription: bounded\nlarge: &large ${"x".repeat(16_000)}\nrepeated: [${repeated}]\n---\n`,
+    );
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      const json = JSON.stringify(result.value.extraFrontmatter);
+      expect(json).toContain("[truncated]");
+      expect(json.length).toBeLessThan(MAX_FRONTMATTER_BYTES * 2);
     }
   });
 
@@ -85,6 +135,14 @@ describe("parseSkillContent", () => {
     );
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.reason).toContain("File exceeds");
+  });
+
+  it("bounds the full UTF-8 byte length even when the body uses multibyte characters", () => {
+    const body = "界".repeat(MAX_SKILL_BYTES / 2);
+    expect(parseSkillContent(`---\nname: huge\ndescription: huge\n---\n${body}`)).toMatchObject({
+      ok: false,
+      reason: expect.stringContaining("File exceeds"),
+    });
   });
 
   it("emits a full sha256 content hash", () => {

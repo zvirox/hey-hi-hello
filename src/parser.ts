@@ -1,22 +1,18 @@
-import { createHash } from "node:crypto";
+import { hash } from "node:crypto";
 import { createRequire } from "node:module";
 
-/**
- * `yaml` and `zod` load lazily on first parse: a warm-cache scan never
- * parses frontmatter, and the hook path should not pay to load either.
- */
+// Load the full YAML parser only when an index entry must be rebuilt.
 const require = createRequire(import.meta.url);
+let cachedYamlParse: typeof import("yaml").parse | undefined;
 
-let cachedYamlParse: ((text: string) => unknown) | undefined;
 function parseYaml(text: string): unknown {
   cachedYamlParse ??= (require("yaml") as typeof import("yaml")).parse;
-  return cachedYamlParse(text);
-}
-
-let cachedZod: typeof import("zod") | undefined;
-function zod(): typeof import("zod") {
-  cachedZod ??= require("zod") as typeof import("zod");
-  return cachedZod;
+  return cachedYamlParse(text, {
+    strict: true,
+    uniqueKeys: true,
+    maxAliasCount: 100,
+    prettyErrors: false,
+  });
 }
 
 /** Hard cap on a single SKILL.md file. Larger files are rejected before reading. */
@@ -37,43 +33,29 @@ export const MAX_EXTRA_DEPTH = 6;
 /** Maximum number of entries kept per array/object in unknown frontmatter. */
 export const MAX_EXTRA_ENTRIES = 64;
 
-function buildFrontmatterSchema() {
-  const { z } = zod();
-  const TagsSchema = z.preprocess((value) => {
-    if (value === undefined || value === null) return undefined;
+function parseTags(input: unknown): string[] | null {
+  if (input === undefined || input === null) return [];
+  if (typeof input === "string") {
+    const tags = input
+      .split(",", MAX_TAGS + 1)
+      .map((tag) => tag.trim())
+      .filter(Boolean);
+    return tags.length <= MAX_TAGS && tags.every((tag) => tag.length <= MAX_TAG_LENGTH)
+      ? tags
+      : null;
+  }
+  if (!Array.isArray(input) || input.length > MAX_TAGS) return null;
 
-    if (Array.isArray(value)) {
-      // Slice before mapping so a hostile array cannot force a large allocation.
-      const capped = value.length > MAX_TAGS ? value.slice(0, MAX_TAGS + 1) : value;
-      return capped.map((item) => (typeof item === "string" ? item.trim() : String(item)));
+  const tags: string[] = [];
+  for (const item of input) {
+    if (item !== null && !["string", "number", "boolean", "bigint"].includes(typeof item)) {
+      return null;
     }
-
-    if (typeof value === "string") {
-      const parts = value.split(",");
-      return (parts.length > MAX_TAGS ? parts.slice(0, MAX_TAGS + 1) : parts)
-        .map((item) => item.trim())
-        .filter(Boolean);
-    }
-
-    return value;
-  }, z.array(z.string().max(MAX_TAG_LENGTH)).max(MAX_TAGS).optional());
-
-  return z
-    .object({
-      name: z.string().trim().min(1).max(256),
-      description: z.string().trim().min(1).max(4096),
-      category: z.string().trim().max(64).optional(),
-      tags: TagsSchema,
-    })
-    .passthrough();
-}
-
-let cachedFrontmatterSchema: ReturnType<typeof buildFrontmatterSchema> | undefined;
-
-/** The frontmatter schema, built (and zod loaded) on first parse. */
-export function getFrontmatterSchema(): ReturnType<typeof buildFrontmatterSchema> {
-  cachedFrontmatterSchema ??= buildFrontmatterSchema();
-  return cachedFrontmatterSchema;
+    const tag = typeof item === "string" ? item.trim() : String(item);
+    if (tag.length > MAX_TAG_LENGTH) return null;
+    tags.push(tag);
+  }
+  return tags;
 }
 
 export interface ParsedSkill {
@@ -102,64 +84,58 @@ export function extractFrontmatter(content: string): {
 }
 
 const UNSAFE_FRONTMATTER_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+const MAX_EXTRA_VALUES = 4096;
+const MAX_EXTRA_CHARACTERS = MAX_FRONTMATTER_BYTES * 2;
 
-/**
- * Convert arbitrary YAML values into a bounded, JSON-safe structure.
- * Recursive aliases are replaced with "[circular]" instead of crashing JSON.stringify.
- */
-export function sanitizeExtraFrontmatter(
-  value: unknown,
-  depth = 0,
-  seen: WeakSet<object> = new WeakSet(),
-): unknown {
-  if (value === null || typeof value === "string" || typeof value === "boolean") {
-    return value;
-  }
+/** Convert unknown fields into bounded, JSON-safe data, including YAML aliases. */
+export function sanitizeExtraFrontmatter(input: unknown): unknown {
+  const seen = new WeakSet<object>();
+  let remainingValues = MAX_EXTRA_VALUES;
+  let remainingCharacters = MAX_EXTRA_CHARACTERS;
 
-  if (typeof value === "number") {
-    return Number.isFinite(value) ? value : String(value);
-  }
+  function sanitize(value: unknown, depth: number): unknown {
+    if (remainingValues-- <= 0) return "[truncated]";
 
-  if (typeof value === "bigint") {
-    return value.toString();
-  }
+    if (typeof value === "string") {
+      remainingCharacters -= value.length;
+      return remainingCharacters >= 0 ? value : "[truncated]";
+    }
+    if (value === null || typeof value === "boolean") return value;
+    if (typeof value === "number") return Number.isFinite(value) ? value : String(value);
+    if (typeof value === "bigint") return value.toString();
+    if (typeof value !== "object") return undefined;
+    if (seen.has(value)) return "[circular]";
+    if (depth >= MAX_EXTRA_DEPTH) return "[truncated]";
+    if (value instanceof Date)
+      return Number.isNaN(value.getTime()) ? String(value) : value.toISOString();
 
-  if (typeof value === "function" || typeof value === "symbol" || value === undefined) {
-    return undefined;
-  }
-
-  if (typeof value !== "object") {
-    return String(value);
-  }
-
-  if (seen.has(value)) return "[circular]";
-  if (depth >= MAX_EXTRA_DEPTH) return "[truncated]";
-
-  seen.add(value);
-
-  if (Array.isArray(value)) {
-    const items = value
-      .slice(0, MAX_EXTRA_ENTRIES)
-      .map((item) => sanitizeExtraFrontmatter(item, depth + 1, seen))
-      .filter((item) => item !== undefined);
+    seen.add(value);
+    let output: unknown;
+    if (Array.isArray(value)) {
+      const items: unknown[] = [];
+      for (const item of value.slice(0, MAX_EXTRA_ENTRIES)) {
+        const sanitized = sanitize(item, depth + 1);
+        if (sanitized !== undefined) items.push(sanitized);
+        if (remainingValues <= 0 || remainingCharacters <= 0) break;
+      }
+      output = items;
+    } else {
+      const entries: Record<string, unknown> = {};
+      for (const key of Object.keys(value).slice(0, MAX_EXTRA_ENTRIES)) {
+        if (UNSAFE_FRONTMATTER_KEYS.has(key)) continue;
+        remainingCharacters -= key.length;
+        if (remainingCharacters < 0) break;
+        const sanitized = sanitize((value as Record<string, unknown>)[key], depth + 1);
+        if (sanitized !== undefined) entries[key] = sanitized;
+        if (remainingValues <= 0 || remainingCharacters <= 0) break;
+      }
+      output = entries;
+    }
     seen.delete(value);
-    return items;
+    return output;
   }
 
-  if (value instanceof Date) {
-    seen.delete(value);
-    return value.toISOString();
-  }
-
-  const output: Record<string, unknown> = {};
-  const entries = Object.entries(value as Record<string, unknown>);
-  for (const [key, item] of entries.slice(0, MAX_EXTRA_ENTRIES)) {
-    if (UNSAFE_FRONTMATTER_KEYS.has(key)) continue;
-    const sanitized = sanitizeExtraFrontmatter(item, depth + 1, seen);
-    if (sanitized !== undefined) output[key] = sanitized;
-  }
-  seen.delete(value);
-  return output;
+  return sanitize(input, 0);
 }
 
 export function slugifySkillId(name: string): string | null {
@@ -177,7 +153,7 @@ export function slugifySkillId(name: string): string | null {
 }
 
 export function hashContent(content: string): string {
-  return `sha256:${createHash("sha256").update(content).digest("hex")}`;
+  return `sha256:${hash("sha256", content, "hex")}`;
 }
 
 const CJK_PATTERN = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\uf900-\ufaff]/gu;
@@ -189,7 +165,7 @@ export function estimateTokens(content: string): number {
 }
 
 export function parseSkillContent(content: string): ParseResult {
-  if (content.length > MAX_SKILL_BYTES) {
+  if (Buffer.byteLength(content) > MAX_SKILL_BYTES) {
     return { ok: false, reason: `File exceeds ${MAX_SKILL_BYTES} bytes` };
   }
 
@@ -212,34 +188,45 @@ export function parseSkillContent(content: string): ParseResult {
     };
   }
 
-  const validated = getFrontmatterSchema().safeParse(parsedYaml);
-  if (!validated.success) {
-    return {
-      ok: false,
-      reason: `Frontmatter validation failed: ${validated.error.issues
-        .map((issue) => issue.path.join("."))
-        .join(", ")}`,
-    };
+  if (typeof parsedYaml !== "object" || parsedYaml === null || Array.isArray(parsedYaml)) {
+    return { ok: false, reason: "Frontmatter validation failed: expected a mapping" };
+  }
+  const {
+    name,
+    description,
+    category,
+    tags: rawTags,
+    ...extra
+  } = parsedYaml as Record<string, unknown>;
+  const cleanName = typeof name === "string" ? name.trim() : "";
+  const cleanDescription = typeof description === "string" ? description.trim() : "";
+  const cleanCategory = typeof category === "string" ? category.trim() : undefined;
+  const tags = parseTags(rawTags);
+
+  const invalid: string[] = [];
+  if (cleanName.length === 0 || cleanName.length > 256) invalid.push("name");
+  if (cleanDescription.length === 0 || cleanDescription.length > 4096) invalid.push("description");
+  if (category !== undefined && (cleanCategory === undefined || cleanCategory.length > 64)) {
+    invalid.push("category");
+  }
+  if (tags === null) invalid.push("tags");
+  if (invalid.length > 0 || tags === null) {
+    return { ok: false, reason: `Frontmatter validation failed: ${invalid.join(", ")}` };
   }
 
-  const { name, description, category, tags, ...extraFrontmatter } = validated.data;
   const contentHash = hashContent(content);
-  const fallbackId = `skill-${contentHash.slice("sha256:".length, "sha256:".length + 12)}`;
-  const id = slugifySkillId(name) ?? fallbackId;
-
-  const value: ParsedSkill = {
-    id,
-    name: name.trim(),
-    description: description.trim(),
-    tags: tags ?? [],
-    contentHash,
-    estimatedTokens: estimateTokens(content),
-    extraFrontmatter: sanitizeExtraFrontmatter(extraFrontmatter) as Record<string, unknown>,
+  const id = slugifySkillId(cleanName) ?? `skill-${contentHash.slice(7, 19)}`;
+  return {
+    ok: true,
+    value: {
+      id,
+      name: cleanName,
+      description: cleanDescription,
+      ...(cleanCategory ? { category: cleanCategory } : {}),
+      tags,
+      contentHash,
+      estimatedTokens: estimateTokens(content),
+      extraFrontmatter: sanitizeExtraFrontmatter(extra) as Record<string, unknown>,
+    },
   };
-
-  if (category !== undefined && category.length > 0) {
-    value.category = category;
-  }
-
-  return { ok: true, value };
 }

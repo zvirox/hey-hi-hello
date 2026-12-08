@@ -154,6 +154,11 @@ const MAX_NAME_BONUS = 10;
 // unrelated skills to the inventory does not silently change existing scores.
 const REFERENCE_CORPUS_SIZE = 200;
 
+const MAX_ANCHOR_DOCUMENTS = 4;
+const ANCHOR_WINDOW = 4;
+const MIN_CALIBRATION_LEAD = 3;
+const UNINDEXED_WEIGHT_LIMIT = 0.2;
+
 type FieldName = "name" | "tags" | "category" | "description";
 
 interface SkillDoc {
@@ -272,8 +277,8 @@ export function tokenizeWords(text: string): AnalyzedToken[] {
   return Array.from(byStem.values());
 }
 
-/** Ordered tokens, duplicates and stop words handled, used for phrase matching. */
-function tokenizeSequence(text: string): AnalyzedToken[] {
+/** Ordered tokens, with duplicates retained and stop words dropped by default. */
+function tokenizeSequence(text: string, keepStopWords = false): AnalyzedToken[] {
   const rawTokens = text
     .toLowerCase()
     .normalize("NFKC")
@@ -283,7 +288,7 @@ function tokenizeSequence(text: string): AnalyzedToken[] {
   const tokens: AnalyzedToken[] = [];
   for (const raw of rawTokens) {
     const cleaned = raw.replace(/^[+#]+|[+#]+$/g, "");
-    if (cleaned.length === 0 || STOP_WORDS.has(cleaned)) continue;
+    if (cleaned.length === 0 || (!keepStopWords && STOP_WORDS.has(cleaned))) continue;
     const canonical = SYNONYMS[cleaned] ?? cleaned;
     tokens.push({ word: cleaned, stem: stem(canonical) });
   }
@@ -307,6 +312,46 @@ function hasAdjacentPair(sequence: string[], first: string, second: string): boo
     if (sequence[index] === first && sequence[index + 1] === second) return true;
   }
   return false;
+}
+
+function hasCorroboratedTerms(
+  doc: SkillDoc,
+  distinctiveTerms: ReadonlySet<string>,
+  query: string,
+): boolean {
+  const anchors = [...distinctiveTerms].filter((term) => doc.allTerms.has(term));
+  if (anchors.length < 2) return false;
+  if (anchors.some((term) => doc.fields.name.has(term) || doc.fields.tags.has(term))) return true;
+
+  const descriptionAnchors = new Set(anchors.filter((term) => doc.fields.description.has(term)));
+  if (descriptionAnchors.size < 2) return false;
+  if (descriptionAnchors.size === 2) {
+    // Require actual adjacency and the end of a description fragment.
+    // A prefix like "reduce image" in "reduce image sizes" is too ambiguous.
+    const queryStems = tokenizeSequence(query, true).map(({ stem }) => stem);
+    return doc.skill.description.split(/[,.;:!?()]|\b(?:and|or)\b/iu).some((fragment) => {
+      const [first, second] = tokenizeSequence(fragment, true).slice(-2);
+      return (
+        first !== undefined &&
+        second !== undefined &&
+        first.stem !== second.stem &&
+        descriptionAnchors.has(first.stem) &&
+        descriptionAnchors.has(second.stem) &&
+        hasAdjacentPair(queryStems, first.stem, second.stem)
+      );
+    });
+  }
+
+  // Three distinct description terms provide more evidence, but still need
+  // a nearby pair to avoid combining scattered mentions from separate topics.
+  const description = doc.sequences.description;
+  return description.some(
+    (term, index) =>
+      descriptionAnchors.has(term) &&
+      description
+        .slice(index + 1, index + 1 + ANCHOR_WINDOW)
+        .some((neighbor) => term !== neighbor && descriptionAnchors.has(neighbor)),
+  );
 }
 
 function readContextTokens(cwd: string): Set<string> {
@@ -662,18 +707,20 @@ export function rankSkills(
 
   // Term informativeness over this inventory. A match on a rare word says far
   // more than a match on "write" or "about", so coverage is normalized by the
-  // information each query term carries - including terms no skill contains,
-  // which stay maximally informative and therefore fully penalize a miss.
+  // information each query term carries. The initial score gives unmatched
+  // terms their full weight, even when they are absent from the inventory.
   const idfQualityByStem = new Map<string, number>();
+  let totalWeight = 0;
+  let indexedWeight = 0;
   for (const term of queryTerms) {
     const docFreq = df.get(term.stem) ?? 0;
     const idf = Math.log(1 + REFERENCE_CORPUS_SIZE / (1 + docFreq));
-    idfQualityByStem.set(term.stem, 0.4 + 0.6 * (idf / (1 + idf)));
+    const weight = 0.4 + 0.6 * (idf / (1 + idf));
+    idfQualityByStem.set(term.stem, weight);
+    totalWeight += weight;
+    if (docFreq > 0) indexedWeight += weight;
   }
-  const denominator = Math.max(
-    1e-9,
-    queryTerms.reduce((sum, term) => sum + (idfQualityByStem.get(term.stem) ?? 0), 0),
-  );
+  const denominator = Math.max(1e-9, totalWeight);
 
   const scored = docs.map((doc) => {
     const matchedTerms = new Set<string>();
@@ -734,22 +781,18 @@ export function rankSkills(
     // Multiple independent fields reinforce each other; a single weak field
     // does not. The bonus is deliberately small and capped.
     const synergy = matchedFields.size >= 2 ? Math.min(5, (matchedFields.size - 1) * 2) : 0;
-    const score = Math.max(
-      0,
-      Math.min(
-        100,
-        Math.round(
-          100 * Math.sqrt(coverage) + synergy + 5 * contextCoverage + phraseBonus + nameBonus,
-        ),
-      ),
-    );
+    const bonuses = synergy + 5 * contextCoverage + phraseBonus + nameBonus;
+    const score = Math.min(100, Math.round(100 * Math.sqrt(coverage) + bonuses));
 
     const matched = Array.from(matchedTerms);
     const fields = Array.from(matchedFields);
 
     return {
+      doc,
       skill: doc.skill,
       score,
+      coverageSum,
+      bonuses,
       matchedTerms: matched,
       matchedFields: fields,
       reason:
@@ -761,9 +804,39 @@ export function rankSkills(
     };
   });
 
-  const candidates = scored
-    .filter((item) => item.matchedTerms.length > 0 && item.score >= minScore)
+  const matches = scored
+    .filter((item) => item.matchedTerms.length > 0)
     .sort((left, right) => right.score - left.score || left.skill.id.localeCompare(right.skill.id));
+  const [leader, runnerUp] = matches;
+  if (
+    leader !== undefined &&
+    leader.score < BAND_SUPPORTING &&
+    leader.matchedTerms.length >= 2 &&
+    leader.score - (runnerUp?.score ?? 0) >= MIN_CALIBRATION_LEAD
+  ) {
+    // Extra words that no skill can match often describe the user's situation.
+    // Limit their influence only for a clear leader with corroborated evidence.
+    // Indexed terms keep their full weight, including those matched by rivals.
+    const conversationalDenominator = Math.min(
+      denominator,
+      indexedWeight * (1 + UNINDEXED_WEIGHT_LIMIT),
+    );
+    const conversationalScore = Math.round(
+      100 * Math.sqrt(leader.coverageSum / conversationalDenominator) + leader.bonuses,
+    );
+    if (conversationalScore >= BAND_SUPPORTING) {
+      const distinctiveTerms = new Set(
+        queryTerms
+          .filter((term) => (df.get(term.stem) ?? 0) <= MAX_ANCHOR_DOCUMENTS)
+          .map((term) => term.stem),
+      );
+      if (hasCorroboratedTerms(leader.doc, distinctiveTerms, query)) {
+        leader.score = Math.min(BAND_RELEVANT - 1, conversationalScore);
+        leader.reason += "; corroborated terms with limited weight for unindexed words";
+      }
+    }
+  }
+  const candidates = matches.filter((item) => item.score >= minScore);
 
   let selectedCandidates: ScoredCandidate[];
   let deferred: DeferredSkill[] = [];
@@ -794,9 +867,8 @@ export function rankSkills(
   // Diagnostics for empty results: the best skills that matched something
   // but stayed under the floor. Never selected, never shown by the hook or
   // the human report — only `rank --json` and `explain` surface these.
-  const nearMisses = scored
-    .filter((item) => item.matchedTerms.length > 0 && item.score < minScore)
-    .sort((left, right) => right.score - left.score || left.skill.id.localeCompare(right.skill.id))
+  const nearMisses = matches
+    .filter((item) => item.score < minScore)
     .slice(0, 2)
     .map(toRanked);
 

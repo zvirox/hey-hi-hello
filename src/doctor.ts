@@ -7,7 +7,6 @@ import { type AppConfig, ConfigError, loadConfig, resolveVaultPath } from "./con
 import { HOOK_MARKER } from "./hook.js";
 import { INDEX_FILE_NAME, loadIndex, resolveStateDir } from "./index.js";
 import { agentSkillRoots, executableOnPath, packageVersion, parseEntryStamp } from "./init.js";
-import { OPENCODE_PLUGIN_ID } from "./opencode-hook.js";
 import type { AgentType } from "./types.js";
 import { hashPath, loadManifest, pathExists, resolveManifestPath } from "./vault.js";
 
@@ -230,31 +229,15 @@ function checkCommandHook(
 function checkOpenCodeHook(homeDir: string): DoctorCheck {
   const adapter = getAgentAdapter("opencode");
   const name = adapter.doctorCheckName;
-  const dir = adapter.hookPath(homeDir);
-  if (!fs.existsSync(dir)) {
-    return {
-      name,
-      status: "warn",
-      detail: adapter.installHint,
-    };
-  }
-  let content: string;
   try {
-    content = fs.readFileSync(path.join(dir, "index.ts"), "utf8");
-  } catch {
-    return { name, status: "fail", detail: `${dir}: cannot read the plugin entry (index.ts)` };
-  }
-  if (!content.includes(`id: "${OPENCODE_PLUGIN_ID}"`)) {
-    return {
-      name,
-      status: "fail",
-      detail: `${dir}: plugin entry is not ours or is incomplete`,
-    };
+    if (!adapter.isInstalled(homeDir)) return { name, status: "warn", detail: adapter.installHint };
+  } catch (err) {
+    return { name, status: "fail", detail: errorMessage(err) };
   }
   return {
     name,
     status: "ok",
-    detail: `${dir} (plugin present; OpenCode loads it at startup)`,
+    detail: `${adapter.hookPath(homeDir)} (plugin present; OpenCode loads it at startup)`,
   };
 }
 

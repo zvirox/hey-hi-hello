@@ -41,6 +41,23 @@ jobs:
       - run: npm ci
       # typecheck + Biome + the vitest suite (pretest builds dist first).
       - run: npm run check
+      - name: Install and run the npm tarball
+        shell: bash
+        run: |
+          expected=$(node -p "require('./package.json').version")
+          npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP"
+          package="$RUNNER_TEMP/hey-hi-hello-$expected.tgz"
+          install_dir="$RUNNER_TEMP/hey-hi-hello-install"
+          npm install --prefix "$install_dir" --no-audit --no-fund "$package"
+          cd "$install_dir"
+          actual=$(npm exec --offline -- hey-hi-hello --version)
+          test "$actual" = "$expected"
+          npm exec --offline -- hey-hi-hello init --agents codex --json > init.json
+          node -e "const r = require('./init.json'); const entry = r.installed.find(a => a.agent === 'codex'); if (!r.ok || !entry || !require('node:fs').existsSync(entry.path)) process.exit(1)"
+          mkdir -p .agents/skills/frontend-ui
+          cp "$GITHUB_WORKSPACE/tests/eval/skills/frontend-ui/SKILL.md" .agents/skills/frontend-ui/
+          npm exec --offline -- hey-hi-hello rank 'Build responsive React frontend UI components with CSS' --json > rank.json
+          node -e "const r = require('./rank.json'); if (!r.ok || !r.selected.some(m => m.skill.id === 'frontend-ui')) process.exit(1)"
 
   pack:
     name: tarball hygiene

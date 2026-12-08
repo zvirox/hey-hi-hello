@@ -3,20 +3,15 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { type AppConfig, DEFAULT_CONFIG } from "../src/config.js";
 import {
-  type CachedDirectory,
-  type CachedRoot,
   INDEX_VERSION,
   type IndexDocument,
-  canReuseRoot,
   computeScanSignature,
-  directoryStamp,
   loadIndex,
   resolveIndexPath,
   resolveStateDir,
   saveIndex,
 } from "../src/index.js";
-import { getDefaultDiscoveryRoots } from "../src/scanner.js";
-import { scanSkills } from "../src/scanner.js";
+import { getDefaultDiscoveryRoots, scanSkills } from "../src/scanner.js";
 import { cleanup, makeTempDir, writeSkill } from "./helpers.js";
 
 let root: string;
@@ -83,73 +78,18 @@ describe("index document", () => {
     expect(loaded?.scanSignature).toBe("sha256:test");
   });
 
-  it("rejects a directory mtime/size change when reusing a root", () => {
-    const dir = path.join(home, ".agents/skills");
-    fs.mkdirSync(path.join(dir, "foo"), { recursive: true });
-
-    const stamp = directoryStamp(dir);
-    expect(stamp).not.toBeNull();
-    const cached = {
-      rootPath: dir,
-      scope: "shared" as const,
-      dirs: [{ ...(stamp as CachedDirectory), mtimeMs: 1, size: 2 }],
-      hits: [],
-    } satisfies CachedRoot;
-
-    expect(canReuseRoot(cached)).toBe(false);
-  });
-
-  it("does not reuse a root after a file is added", () => {
-    const dir = path.join(home, ".agents/skills");
-    fs.mkdirSync(dir, { recursive: true });
-    const cached = {
-      rootPath: dir,
-      scope: "shared" as const,
-      dirs: [directoryStamp(dir) as CachedDirectory],
-      hits: [],
-    } satisfies CachedRoot;
-
-    expect(canReuseRoot(cached)).toBe(true);
-
-    fs.mkdirSync(path.join(dir, "late"), { recursive: true });
-
-    expect(canReuseRoot(cached)).toBe(false);
-  });
-
-  it("catches a new child even when the directory mtime did not move", () => {
-    // Windows does not bump a directory's mtime when a child *directory* is
-    // created. Model that exactly: the cached stamp keeps its mtime and size
-    // while the directory's contents have changed underneath it.
-    const dir = path.join(home, ".agents/skills");
-    fs.mkdirSync(dir, { recursive: true });
-    const before = directoryStamp(dir) as CachedDirectory;
-
-    fs.mkdirSync(path.join(dir, "late"), { recursive: true });
-    const after = directoryStamp(dir) as CachedDirectory;
-
-    const cached = {
-      rootPath: dir,
-      scope: "shared" as const,
-      dirs: [{ ...before, mtimeMs: after.mtimeMs, size: after.size }],
-      hits: [],
-    } satisfies CachedRoot;
-
-    expect(canReuseRoot(cached)).toBe(false);
-  });
-
-  it("catches a rename that keeps the entry count", () => {
-    const dir = path.join(home, ".agents/skills");
-    fs.mkdirSync(path.join(dir, "before"), { recursive: true });
-    const cached = {
-      rootPath: dir,
-      scope: "shared" as const,
-      dirs: [directoryStamp(dir) as CachedDirectory],
-      hits: [],
-    } satisfies CachedRoot;
-
-    fs.renameSync(path.join(dir, "before"), path.join(dir, "after"));
-
-    expect(canReuseRoot(cached)).toBe(false);
+  it("discards a partially invalid cache", () => {
+    fs.mkdirSync(stateDir(), { recursive: true });
+    fs.writeFileSync(
+      indexPath(),
+      JSON.stringify({
+        version: INDEX_VERSION,
+        scanSignature: "sha256:test",
+        roots: [],
+        entries: [null],
+      }),
+    );
+    expect(loadIndex(indexPath())).toBeNull();
   });
 });
 
@@ -187,14 +127,61 @@ describe("scanSkills cache behaviour", () => {
     );
   });
 
+  it("recognizes a version 2 index for diagnostics and reparses its unstamped metadata", () => {
+    const shared = path.join(home, ".agents/skills");
+    const file = fs.realpathSync(
+      writeSkill(shared, "alpha", "name: alpha\ndescription: current description"),
+    );
+    const { size, mtimeMs } = fs.statSync(file);
+    const fresh = scanSkills({ cwd: project, homeDir: home });
+    const index = loadIndex(indexPath());
+    expect(index).not.toBeNull();
+    fs.writeFileSync(
+      indexPath(),
+      JSON.stringify({
+        version: 2,
+        updatedAt: "2026-12-08T00:00:00.000Z",
+        scanSignature: index?.scanSignature,
+        roots: [],
+        entries: [
+          {
+            file,
+            sourcePath: path.dirname(file),
+            rootPath: fs.realpathSync(shared),
+            size,
+            mtimeMs,
+            contentHash: "sha256:legacy",
+            id: "alpha",
+            name: "alpha",
+            description: "stale description",
+            tags: [],
+            estimatedTokens: 1,
+            extraFrontmatter: {},
+          },
+        ],
+      }),
+    );
+
+    expect(loadIndex(indexPath())?.version).toBe(2);
+    expect(scanSkills({ cwd: project, homeDir: home }).skills).toEqual(fresh.skills);
+    expect(loadIndex(indexPath())?.entries[0]).toMatchObject({
+      description: "current description",
+      ctimeMs: expect.any(Number),
+      dev: expect.any(Number),
+      ino: expect.any(Number),
+    });
+  });
+
   it("re-reads a file whose content changed even when size and mtime match", () => {
     const file = writeSkill(home, ".agents/skills/edited", "name: edited\ndescription: before");
+    const originalTime = new Date("2020-01-01T00:00:00.000Z");
+    fs.utimesSync(file, originalTime, originalTime);
     scanSkills({ cwd: project, homeDir: home, useCache: true, indexPath: indexPath() });
 
-    // Same length, different content: only a content hash can catch this.
-    fs.writeFileSync(file, "---\nname: edited\ndescription: AFTER!\n---\n");
-    const stat = fs.statSync(file);
-    fs.utimesSync(file, new Date(stat.atimeMs), new Date(stat.mtimeMs));
+    // Replace the inode while preserving both file size and modification time.
+    const replacement = writeSkill(root, "replacement", "name: edited\ndescription: AFTER!");
+    fs.utimesSync(replacement, originalTime, originalTime);
+    fs.renameSync(replacement, file);
 
     const after = scanSkills({
       cwd: project,
@@ -204,6 +191,44 @@ describe("scanSkills cache behaviour", () => {
     });
 
     expect(after.skills[0]?.description).toBe("AFTER!");
+  });
+
+  it("rediscovers a symlink when an intermediate target is retargeted or disappears", () => {
+    const shared = path.join(home, ".agents/skills");
+    const first = writeSkill(shared, "one/a/b/c/d", "name: first\ndescription: first");
+    const second = writeSkill(shared, "two/a/b/c/d", "name: second\ndescription: second");
+    const outside = writeSkill(root, "outside", "name: outside\ndescription: outside");
+    const intermediate = path.join(root, "target");
+    fs.symlinkSync(path.dirname(first), intermediate, "dir");
+    fs.mkdirSync(path.join(project, "extra"));
+    fs.symlinkSync(intermediate, path.join(project, "extra", "link"), "dir");
+
+    const opts = { cwd: project, homeDir: home, customPaths: ["extra"] };
+    expect(scanSkills(opts).skills.map((skill) => skill.id)).toEqual(["first"]);
+    for (const target of [second, outside, undefined]) {
+      fs.unlinkSync(intermediate);
+      fs.symlinkSync(
+        target ? path.dirname(target) : path.join(root, "missing"),
+        intermediate,
+        "dir",
+      );
+      const warm = scanSkills(opts);
+      const cold = scanSkills({ ...opts, useCache: false });
+      expect(warm.skills).toEqual(cold.skills);
+      expect(warm.issues).toEqual(cold.issues);
+      expect(warm.skills.map((skill) => skill.id)).toEqual(target === second ? ["second"] : []);
+      expect(warm.issues).toHaveLength(target === second ? 0 : 1);
+    }
+  });
+
+  it("rejects a previously cached skill after it gains another hard link", () => {
+    const file = writeSkill(home, ".agents/skills/native", "name: native\ndescription: native");
+    const opts = { cwd: project, homeDir: home };
+    expect(scanSkills(opts).skills).toHaveLength(1);
+    fs.linkSync(file, path.join(root, "alias"));
+    const after = scanSkills(opts);
+    expect(after.skills).toEqual([]);
+    expect(after.issues[0]?.reason).toContain("Hard-linked skill file rejected");
   });
 
   it("drops a deleted skill from the results", () => {

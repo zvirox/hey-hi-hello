@@ -20,14 +20,15 @@ Users familiar with the Agent Skills ecosystem (`skills.sh`) can install the ski
 npx skills add zvirox/hey-hi-hello -g
 ```
 
-* Copies the root `SKILL.md` into the user's global agent skills directory.
+* Installs the root `SKILL.md` into the user's global agent skills directory.
 * Inside `SKILL.md`, the agent is instructed to invoke
   `npx -y hey-hi-hello rank "<prompt>" --json --top 3` — that default works
   on a clean machine with no prior install, so a verbatim copy is runnable.
   `init` (Path B) replaces the default with the faster already-installed
   command (`hey-hi-hello` on PATH, else the absolute `dist/cli.js` path) so
-  installed copies run offline. The `skills add` route itself is not yet
-  verified end to end.
+  installed copies run offline. See the [clean Linux install check](VERIFICATION.md#clean-linux-installs-from-github-and-npm).
+* Check the [skills CLI requirements](https://github.com/vercel-labs/skills#install-a-skill)
+  for this route. It has its own Node.js version requirement.
 
 ### Path B: Setup Installer (Recommended)
 
@@ -53,12 +54,14 @@ npx hey-hi-hello init --yes
 **What `hey-hi-hello init` does (current build):**
 
 1. Scans the host OS for installed coding agent configuration directories.
-2. In a TTY, asks a single confirmation question; otherwise it requires `--yes` or `--agents`.
-3. Installs the packaged root `SKILL.md` into `~/.claude/skills/hey-hi-hello`, `~/.agents/skills/hey-hi-hello`, `~/.config/opencode/skills/hey-hi-hello`, or `~/.cursor/skills/hey-hi-hello` for the selected agents.
+2. In a TTY, presents the setup wizard. Scripted runs require `--yes` or `--agents`.
+3. Installs the packaged root `SKILL.md` into the skill folders of the selected agents (see the paths below).
 4. Optionally creates the **Skill Vault** (`~/.hey-hi-hello/vault/`).
 5. Prints a machine-readable summary with `--json`.
 
-Hook wiring is opt-in: `init --hook claude` merges a `UserPromptSubmit` hook into `~/.claude/settings.json` (backed up first, removable with `--remove`), and `--no-hooks` refuses it. Hooks for the other agents and `doctor` diagnostics remain Phase 1/2 work.
+Hook wiring is opt-in for Claude Code, Codex, OpenCode, and Antigravity. Run
+`hey-hi-hello doctor` to diagnose the installation. See the
+[CLI reference](CLI.md) for hook commands and the Codex trust step.
 
 ### Non-Interactive Contract (CI, Piped Shells, and Coding Agents)
 
@@ -88,7 +91,7 @@ Coding agents store skills in user-home (`~`) and project-root (`.`) dot-directo
 | **OpenAI Codex / Shared** | `~/.agents/skills/` | `.agents/skills/` | `~/.agents` exists |
 | **OpenCode** | `~/.config/opencode/skills/` | `.opencode/skills/` | `~/.config/opencode` exists |
 | **Cursor** | `~/.cursor/skills/` | `.cursor/skills/` | `~/.cursor` exists |
-| **Google Antigravity** | Version-validated global path + `~/.agents/skills/` (Phase 1) | Workspace skills dir | Installed config check. `init --agents antigravity` is rejected until the path is validated. |
+| **Google Antigravity** | `~/.gemini/config/skills/` | Workspace skills dir | `~/.gemini/config` exists |
 
 ### Cross-Platform Safety Rules
 
@@ -123,7 +126,7 @@ Every dependency is chosen to keep `npx` downloads fast and guarantee zero C++ c
 ### Performance Expectations
 
 * **In-process ranking latency:** `< 50 ms` for 157+ skills (measured ~13 ms over 275 skills).
-* **CLI wall-clock latency (cold start):** target `< 150 ms` via Node.js global install; ~245–265 ms cold (cache miss) vs ~116–159 ms warm (median ~129 ms) with the `index.json` cache on the 275-skill reference inventory, so the target is met warm only.
+* **CLI wall-clock latency (cold start):** target `< 150 ms`. See the [measured cold and warm runs](VERIFICATION.md#cache-and-scanner-follow-up).
 
 ## 5. Repository Structure (`zvirox/hey-hi-hello`)
 

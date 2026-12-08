@@ -788,6 +788,7 @@ describe("status command", () => {
     expect(result.status).toBe(0);
     expect(result.stdout).toContain("Hey-Hi-Hello — Status");
     expect(result.stdout).toContain("native");
+    expect(result.stdout).toContain("Routing: automatic available (command-stdout), unconfigured");
     expect(result.stdout).toContain("Estimate =");
   });
 

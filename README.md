@@ -98,9 +98,9 @@ hey-hi-hello init --yes
 ```
 
 That installs a small entry skill into every coding agent it finds (Claude
-Code, Codex, OpenCode, Cursor). After that, start a task with
+Code, Codex, OpenCode, Cursor, Antigravity). After that, start a task with
 `/hey-hi-hello` and the agent routes it for you — you never have to remember a
-skill name.
+skill name. In OpenCode, attach `@hey-hi-hello` to the prompt through the skill picker.
 
 On Claude Code you can go one step further and route every prompt with no
 command typed at all:
@@ -147,9 +147,9 @@ installed.
 | :--- | :--- | :--- |
 | Claude Code | `init --yes` / `init --hook claude` | Yes, via its `UserPromptSubmit` hook |
 | Codex | `init --yes` | Yes, via its `UserPromptSubmit` hook (`init --hook codex`; trust it via `/hooks` in Codex) |
-| OpenCode | `init --yes` | Yes, via a local plugin (`init --hook opencode`; live-session check pending — see [Verification](docs/VERIFICATION.md)) |
+| OpenCode | `init --yes` | Yes, via a local plugin (`init --hook opencode`) |
 | Cursor | `init --yes` | Not yet — use `/hey-hi-hello` in a prompt |
-| Antigravity | `init --yes` | Yes, via its `PreInvocation` hook (`init --hook antigravity`; live-session check pending) |
+| Antigravity | `init --yes` | Yes, via its `PreInvocation` hook (`init --hook antigravity`) |
 
 ## Commands
 
@@ -187,24 +187,15 @@ talks to npm, and only when you run it.
 
 Working today, verified on Linux:
 
-- Finds and ranks every installed skill. Repeat runs are cached: measured
-  ~150 ms per run including startup on the 170-skill reference machine, vs
-  ~216 ms for the first uncached run when every skill is read once (the
-  `< 150 ms` cold-start target is still open — see
-  [docs/VERIFICATION.md](docs/VERIFICATION.md)).
-- Installs the entry skill into all four agents, with a command inside it that
+- Discovers and ranks installed skills. The index caches file metadata and
+  parsed skills for repeat runs. See the [latency measurements](docs/VERIFICATION.md#latency-figures-quoted-in-the-docs)
+  for cold and warm startup results.
+- Installs the entry skill into all five supported agents, with a command inside it that
   actually runs on your machine.
-- Wires Claude Code's `UserPromptSubmit` hook on request (`init --hook
-  claude`), confirmed by the maintainer in a real headless Claude Code
-  session on 2026-12-07 (Linux; see [docs/VERIFICATION.md](docs/VERIFICATION.md)).
-  The equivalent Codex hook (`init --hook codex`, same proven command,
-  Codex-shaped event tested) and an OpenCode plugin built against the
-  documented prompt-admission API (`init --hook opencode`) are implemented;
-  the OpenCode plugin has not yet been exercised in a live OpenCode session.
-  An Antigravity `PreInvocation` adapter (`init --hook antigravity`) is also
-  implemented against the official contract; its live-session check is
-  pending too. Hook routing is session-scoped: identical re-admitted prompts
-  are deduplicated and injections are capped per session.
+- Automatic skill hints have been verified in live Claude Code, Codex CLI,
+  Antigravity, and OpenCode sessions. The OpenCode probe used a local model
+  stub. Routing deduplicates identical prompts within a session and caps
+  injections. See [Verification](docs/VERIFICATION.md).
 - Moves skills into the vault and restores them losslessly
   (`vault move/restore`, dry run by default, hash-verified), and `status`
   reports the estimated per-turn token saving. Verified by the maintainer
@@ -213,23 +204,21 @@ Working today, verified on Linux:
   routing still found vaulted skills, and `restore --all` left the tree
   byte-identical.
 - `inventory` lists every skill with its location and trust, `explain`
-  shows why one skill did or did not match a prompt, and `doctor` checks the
-  whole install.
-- 280 automated tests; `scan` and `rank` never write to your files.
-- Ranking quality is measured, not assumed — and reported in two numbers:
-  `npm run eval` scores **96% top-3** on its 50-prompt tuning set, but only
-  **33%** on a separate 30-prompt held-out set written blind (below our 85%
-  target; the misses are mostly empty results, where messy real-world
-  phrasing scores under the selection floor). We tune against the tuning
-  set only and never against the held-out set; `rank --json` and `explain`
-  report the near misses so those empties are diagnosable instead of silent.
+  shows why a skill matched or missed, and `doctor` checks the install.
+  `status` reports each agent's routing capabilities and configured hooks.
+- `scan` and `rank` leave skill files and agent settings untouched.
+- `npm run eval` scores **96% top-3** on the 50-prompt tuning set and
+  **50%** on the separate 30-prompt held-out set, below the **85%** target.
+  After calibration, the held-out rate rose from 36.7% and the remaining
+  misses all returned no skill. `rank --json` and `explain` show near misses.
+  See the [benchmark notes](tests/benchmarks/README.md) for the methodology.
 
 Still manual: Cursor keeps using the entry skill — its `beforeSubmitPrompt`
 hook can block a prompt but cannot inject context (see
 [docs/VERIFICATION.md](docs/VERIFICATION.md)).
 
-Known limitations: Windows and macOS are implemented and CI runs on both, but
-nobody has installed on a real Mac or Windows box yet.
+CI covers Windows and macOS. The maintainer deferred clean installs on real
+Windows and macOS devices until after v1.0.0.
 
 ## Docs
 

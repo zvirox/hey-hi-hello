@@ -590,6 +590,87 @@ describe("scoreBand", () => {
   });
 });
 
+describe("calibration for conversational queries", () => {
+  const target = skill({
+    id: "container-builds",
+    name: "Container builds",
+    description: "Reduce image sizes with multi-stage Docker builds and layer caching.",
+    tags: ["Docker", "containers"],
+  });
+  const query =
+    "Keep the Docker image small enough for the remote warehouse to download before the morning shift.";
+
+  it("selects the leading skill when distinct signals agree in a noisy prompt", () => {
+    const result = rankSkills(query, [target], { budgets: {} });
+
+    expect(result.selected.map((item) => [item.skill.id, item.band])).toEqual([
+      ["container-builds", "supporting"],
+    ]);
+  });
+
+  it("does not promote a lone name match in an unrelated request", () => {
+    const result = rankSkills("I need a container that fits on a narrow shelf in my pantry", [
+      target,
+    ]);
+
+    expect(result.selected).toEqual([]);
+    expect(result.nearMisses[0]?.skill.id).toBe("container-builds");
+  });
+
+  it.each(["Reduce the image size", "Reduce image size"])(
+    "leaves '%s' below the floor when the request concerns wedding photos",
+    (prefix) => {
+      const result = rankSkills(
+        `${prefix} of our wedding photos so I can send the album to relatives`,
+        [target],
+        { budgets: {} },
+      );
+
+      expect(result.selected).toEqual([]);
+      expect(result.nearMisses[0]?.skill.id).toBe(target.id);
+    },
+  );
+
+  it("can promote a complete description phrase in a noisy prompt", () => {
+    const debugging = skill({
+      id: "runtime-debugging",
+      description: "Read stack traces and logs, then isolate the failing step.",
+    });
+    const result = rankSkills(
+      "I only saved this stack trace before the worker came back during the monthly report export",
+      [debugging],
+    );
+
+    expect(result.selected[0]?.skill.id).toBe(debugging.id);
+  });
+
+  it("does not combine distant query words into description-only evidence", () => {
+    const result = rankSkills(
+      "Help me make sense of the labels on these paint samples and choose a color for the back wall",
+      [skill({ description: "Audit accessibility, including color contrast and form labels." })],
+    );
+
+    expect(result.selected).toEqual([]);
+  });
+
+  it("leaves a tie below the floor instead of promoting a skill by its ID", () => {
+    const result = rankSkills(query, [target, { ...target, id: "other-container-builds" }]);
+
+    expect(result.selected).toEqual([]);
+    expect(result.nearMisses).toHaveLength(2);
+  });
+
+  it("keeps words that match other skills in the coverage denominator", () => {
+    const unrelated = ["small enough", "remote warehouse", "download before morning shift"].map(
+      (description, index) => skill({ id: `unrelated-${index}`, description }),
+    );
+    const result = rankSkills(query, [target, ...unrelated], { explainId: target.id });
+
+    expect(result.explained?.selected).toBe(false);
+    expect(result.explained?.score).toBeLessThan(DEFAULT_MIN_SCORE);
+  });
+});
+
 describe("nearMisses", () => {
   const messyPrompt = "design an accessible settings dashboard with keyboard navigation";
 

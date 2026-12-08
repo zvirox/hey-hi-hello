@@ -1,5 +1,10 @@
 import fs from "node:fs";
 import os from "node:os";
+import {
+  type AdapterPathOptions,
+  type AgentCapabilities,
+  getAgentAdapter,
+} from "./adapters/index.js";
 import { type AppConfig, DEFAULT_CONFIG, resolveConfigPath, resolveVaultPath } from "./config.js";
 import { agentSkillRoots } from "./init.js";
 import { estimateTokens } from "./parser.js";
@@ -20,6 +25,12 @@ export interface AgentStatus {
   /** Skills parked in the vault (not injected). */
   vaultSkills: number;
   vaultTokens: number;
+  routing: AgentRoutingStatus;
+}
+
+interface AgentRoutingStatus extends Omit<AgentCapabilities, "configLabel"> {
+  /** Local configuration only. Use the host to confirm execution and delivery. */
+  hook: "configured" | "not_configured" | "unsupported" | "config_error";
 }
 
 export interface StatusReport {
@@ -48,12 +59,37 @@ export interface StatusReport {
   estimate: string;
 }
 
-export interface StatusOptions {
+export interface StatusOptions extends AdapterPathOptions {
   config?: AppConfig;
   configPath?: string;
   configExists?: boolean;
   /** Vault directory; defaults to the path resolved from config. */
   vaultDir?: string;
+}
+
+function inspectRouting(
+  agent: AgentType,
+  homeDir: string,
+  options: AdapterPathOptions,
+): AgentRoutingStatus {
+  if (agent === "cursor") {
+    return {
+      automatic: null,
+      manualFallback: "cli_directive",
+      requiresTrustStep: false,
+      hook: "unsupported",
+    };
+  }
+
+  const adapter = getAgentAdapter(agent);
+  const { automatic, manualFallback, requiresTrustStep } = adapter.capabilities;
+  let hook: AgentRoutingStatus["hook"];
+  try {
+    hook = adapter.isInstalled(homeDir, options) ? "configured" : "not_configured";
+  } catch {
+    hook = "config_error";
+  }
+  return { automatic, manualFallback, requiresTrustStep, hook };
 }
 
 /**
@@ -73,21 +109,31 @@ export function collectStatus(
   const config = options.config ?? DEFAULT_CONFIG;
   const vaultPath = options.vaultDir ?? resolveVaultPath(config, homeDir);
   const byAgent = new Map<AgentType, AgentStatus>();
-  const entry = (agent: AgentType): AgentStatus => {
+  const entry = (agent: AgentType, routing?: AgentRoutingStatus): AgentStatus => {
     let status = byAgent.get(agent);
     if (status === undefined) {
-      status = { agent, nativeSkills: 0, nativeTokens: 0, vaultSkills: 0, vaultTokens: 0 };
+      status = {
+        agent,
+        nativeSkills: 0,
+        nativeTokens: 0,
+        vaultSkills: 0,
+        vaultTokens: 0,
+        routing: routing ?? inspectRouting(agent, homeDir, options),
+      };
       byAgent.set(agent, status);
     }
     return status;
   };
 
-  // Every configured root gets a row, even if it is empty or missing.
+  // Include detected agents before their first skill is installed.
   for (const root of agentSkillRoots(homeDir)) {
-    try {
-      if (fs.statSync(root.skillsDir).isDirectory()) entry(root.agent);
-    } catch {
-      // Not installed; omitted from the report.
+    const routing = inspectRouting(root.agent, homeDir, options);
+    if (
+      fs.existsSync(root.configDir) ||
+      routing.hook === "configured" ||
+      routing.hook === "config_error"
+    ) {
+      entry(root.agent, routing);
     }
   }
 

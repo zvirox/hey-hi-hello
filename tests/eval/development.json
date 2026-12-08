@@ -1,0 +1,210 @@
+[
+  {
+    "expected": ["accessibility-audit"],
+    "prompt": "After you close the checkout overlay, focus disappears and keyboard users have to tab from the top of the store every time."
+  },
+  {
+    "expected": ["api-design"],
+    "prompt": "Clients should send an idempotency key when retrying a purchase after the response gets lost, but we still need to settle on the rules for old requests."
+  },
+  {
+    "expected": ["auth-security"],
+    "prompt": "Our public OAuth client needs to refresh its tokens when an employee reopens the app the next morning."
+  },
+  {
+    "expected": ["ci-pipelines"],
+    "prompt": "The GitHub Actions matrix should skip the slow target on draft PRs without accidentally skipping required checks before merge."
+  },
+  {
+    "expected": ["code-review"],
+    "prompt": "Review this pull request before I hand it back to the new contributor. Look for behavior changes and missing tests around cancellations."
+  },
+  {
+    "expected": ["data-analysis"],
+    "prompt": "Compare how orders are distributed over weekdays and draw a couple of charts so the warehouse lead can see what's unusual."
+  },
+  {
+    "expected": ["database-migrations"],
+    "prompt": "A schema migration needs to backfill every active account without holding a lock during month-end reporting."
+  },
+  {
+    "expected": ["debugging"],
+    "prompt": "The import test is flaky and it stops failing the moment I start recording it. Let's find the smallest way to reproduce this without the rest of the suite."
+  },
+  {
+    "expected": ["docker-deploy"],
+    "prompt": "Our Docker image copies in the entire checkout, including generated assets. Can the build stage leave those behind when creating the final layer?"
+  },
+  {
+    "expected": ["documentation-writing"],
+    "prompt": "The README should walk a new maintainer through the first local run and describe how the command behaves with an empty workspace."
+  },
+  {
+    "expected": ["frontend-ui"],
+    "prompt": "These CSS grid cards are squeezed together on a phone. Make them wrap earlier and leave room for long product names during the seasonal sale."
+  },
+  {
+    "expected": ["git-workflow"],
+    "prompt": "I ran a rebase in the wrong terminal window and can no longer find the branch I was working on. Can I recover it from the reflog?"
+  },
+  {
+    "expected": ["go-concurrency"],
+    "prompt": "Some Go workers never exit after a client disconnects and the goroutines accumulate through the afternoon."
+  },
+  {
+    "expected": ["graphql-api"],
+    "prompt": "GraphQL resolvers for the team directory hit the database repeatedly for each member's office. Group the lookups without hiding individual errors."
+  },
+  {
+    "expected": ["i18n-localization"],
+    "prompt": "The billing screen gets its singular and plural forms wrong when switching locale, and French number formats need a different separator."
+  },
+  {
+    "expected": ["kubernetes-ops"],
+    "prompt": "The new pods go into crash loops the instant we rotate the staging credential, but the previous workload looked healthy."
+  },
+  {
+    "expected": ["logging-observability"],
+    "prompt": "The on-call engineer needs to follow one request across both queues using OpenTelemetry traces, especially once the worker retries."
+  },
+  {
+    "expected": ["machine-learning"],
+    "prompt": "Our model's predictions look great offline and fail on fresh data. Check whether the train and test splits share customers."
+  },
+  {
+    "expected": ["mobile-android"],
+    "prompt": "The Android checkout screen loses what I typed after rotation. It uses Compose with a shared form across several steps."
+  },
+  {
+    "expected": ["mobile-ios"],
+    "prompt": "The SwiftUI navigation stack jumps to the root view whenever the iOS app gets a second invite while the first is open."
+  },
+  {
+    "expected": ["performance-profiling"],
+    "prompt": "Memory usage climbs throughout a game session. I collected heap snapshots before and after returning to the lobby and want to find which objects stay alive."
+  },
+  {
+    "expected": ["python-testing"],
+    "prompt": "I want one pytest case per currency but the fixtures create real customer records each time. Give them a deterministic fake to use during the run."
+  },
+  {
+    "expected": ["react-performance"],
+    "prompt": "Typing into the filter makes React re-render the whole table on each keystroke, including rows that remain hidden. Can we work out where the extra calls come from?"
+  },
+  {
+    "expected": ["refactoring"],
+    "prompt": "Split this repeated validation into smaller functions, keep behavior identical for callers and leave the existing entry point in place."
+  },
+  {
+    "expected": ["rust-development"],
+    "prompt": "The Rust compiler rejects the borrow across a worker callback even though the owner should outlive the worker. Explain where the lifetime needs to be declared."
+  },
+  {
+    "expected": ["security-audit"],
+    "prompt": "Look for authorization gaps in the shared export route. A person who knows another tenant's account number should still be unable to download their data."
+  },
+  {
+    "expected": ["shell-scripting"],
+    "prompt": "My bash script unpacks the daily archive but the cleanup trap fails if the temporary directory path contains spaces."
+  },
+  {
+    "expected": ["sql-optimization"],
+    "prompt": "This Postgres query plan uses a full scan after we changed the joins. Figure out which index could speed up the overnight export."
+  },
+  {
+    "expected": [],
+    "prompt": "Compose a birthday toast for my sister about her kindness, patience, and hilarious train stories."
+  },
+  {
+    "expected": [],
+    "prompt": "The book review should cover why the author made the final chapter so short and how that affects the ending."
+  },
+  {
+    "expected": [],
+    "prompt": "The cache of old coins was found under the floor. Help the kids model how people might have hidden it."
+  },
+  {
+    "expected": [],
+    "prompt": "The keyboard on my old piano is stuck on one note. What should a technician know before coming to take a look?"
+  },
+  {
+    "expected": [],
+    "prompt": "The marinated chicken made the cast iron pan rust. How can I restore the surface without scratching it?"
+  },
+  {
+    "expected": [],
+    "prompt": "Write some shell shapes on the beach scavenger hunt sheet for the school trip on Friday."
+  },
+  {
+    "expected": [],
+    "prompt": "Make a chart showing when the bus leaves so my daughter can pin it to the fridge before school starts."
+  },
+  {
+    "expected": [],
+    "prompt": "Compare the navigation choices on this road trip and tell me how much time the coastal route adds."
+  },
+  {
+    "expected": [],
+    "prompt": "I need to ship jars of preserves to a friend. What kind of packaging keeps glass intact across the country?"
+  },
+  {
+    "expected": [],
+    "prompt": "Make the audience focus on the upper right corner by changing the color of that object in the illustration."
+  },
+  {
+    "expected": [],
+    "prompt": "Pick a storage container for my coffee beans that fits on a narrow shelf by the kettle."
+  },
+  {
+    "expected": [],
+    "prompt": "The chair I bought has a split in one of the wooden joints. Should I ask the shop to repair or replace it?"
+  },
+  {
+    "expected": [],
+    "prompt": "Can you rewrite this paragraph to be warmer and more welcoming to anyone reading the club newsletter?"
+  },
+  {
+    "expected": [],
+    "prompt": "My phone battery lasts an hour on a charge now. Help me put together a note to the repair shop before I take it in."
+  },
+  {
+    "expected": [],
+    "prompt": "Create a schedule for the test kitchen so the ovens can cool properly between all the weekend baking sessions."
+  },
+  {
+    "expected": [],
+    "prompt": "What is the right blend for indoor plants that need fast drainage but still dry too slowly in winter?"
+  },
+  {
+    "expected": [],
+    "prompt": "Where do I turn down the keyboard repeat rate on the typewriter I bought at the flea market?"
+  },
+  {
+    "expected": [],
+    "prompt": "Explain why the cooling fan in my car stopped spinning at exactly the same time the dashboard light came on."
+  },
+  {
+    "expected": [],
+    "prompt": "Help me make sense of the labels on these paint samples and choose a color for the back wall."
+  },
+  {
+    "expected": [],
+    "prompt": "Plan a dinner menu for six people and a simple grocery list I can carry around the market."
+  },
+  {
+    "expected": [],
+    "prompt": "What should I say in a thank you note after visiting a school for a job interview?"
+  },
+  {
+    "expected": [],
+    "prompt": "Which musical instrument should I learn if my hands are small and I don't have much room in the apartment?"
+  },
+  {
+    "expected": [],
+    "prompt": "A race director needs a volunteer at the finish line to record split times and hand out water."
+  },
+  {
+    "expected": [],
+    "prompt": "Our family wants to switch phone plans this spring. Put together the questions we should ask the carrier."
+  }
+]

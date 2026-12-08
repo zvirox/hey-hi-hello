@@ -4,12 +4,30 @@ Unit tests and CI prove behavior on fixtures. This file records the checks
 that were run against the maintainer's real setup, with enough detail to
 repeat them. Anything not listed here is **not** claimed as verified on real
 hardware: Windows and macOS run in CI on every push, but nobody has installed
-the package on a real Mac or Windows machine yet, and the `npx skills add`
-install path is untested.
+the package on a real Mac or Windows machine yet. The maintainer deferred
+those real-device checks until after v1.0.0.
 
 Measured numbers quoted in the README/PLAN/PRD (latency, token estimates,
 eval hit rates) follow the rule in `CONTRIBUTING.md`: no number enters a doc
 without naming how and where it was measured.
+
+## Clean Linux installs from GitHub and npm
+
+On 2026-12-08, a fresh Linux home isolated with Bubblewrap ran
+`npx --yes hey-hi-hello --version` and reported the npm release `0.3.0`.
+`npx --yes skills@1.10.1 add zvirox/hey-hi-hello --global --yes --agent codex --skill hey-hi-hello`
+cloned the public repository and installed its entry skill at
+`~/.agents/skills/hey-hi-hello/SKILL.md`. The entry used the expected
+`npx -y hey-hi-hello rank` command. Running it against the fresh inventory
+returned valid JSON, discovered the entry skill, and excluded it from
+selection as intended. Temporary profile changes were removed with the
+isolated home.
+
+A separate clean Linux profile installed the tarball built from the checkout
+into an empty npm prefix. The installed binary reported the expected version,
+installed the Codex entry skill with `init --agents codex`, and completed `rank`
+and `status` with valid JSON. The final CI smoke script was also run locally
+and asserted that the packaged CLI selects the seeded `frontend-ui` fixture.
 
 ## Vault move/restore on a real 442-skill inventory
 
@@ -82,6 +100,64 @@ be exercised directly, without Claude Code:
 printf '%s' '{"hook_event_name":"UserPromptSubmit","prompt":"design an accessible settings dashboard","cwd":"/path/to/project"}' | hey-hi-hello hook
 ```
 
+## Codex hook in a live CLI session
+
+- **When and where:** 2026-12-08, Linux, Codex CLI `0.174.0-alpha.17`
+  bundled with ChatGPT Desktop, using `hey-hi-hello` v0.3.0.
+- **Setup:** The maintainer reviewed and trusted the installed
+  `UserPromptSubmit` hook via `/hooks`. The bundled CLI was launched with
+  `--no-daemon` because its background server package was unavailable.
+- **Observed:** The Codex session transcript recorded the hook's hint block
+  as developer context, with `systematic-debugging` as the selected skill.
+  The prompt hash matched the entry in the session's hook-state file, and
+  Codex completed the turn with `OK`. This verifies delivery of the skill
+  hint. The probe only requested a reply, so it did not check skill loading.
+
+To repeat after trusting the hook, submit the probe from the repository root:
+
+```sh
+codex --no-daemon -a never exec --json -s read-only \
+  'Systematic debugging for a reproducible test failure. Hook verification only. Reply OK. Do not use tools or change files.' </dev/null
+```
+
+Use the thread ID from `thread.started` to find the session transcript under
+`~/.codex/sessions/`. Look for `Relevant skills for this task` in a developer
+message. The `OK` reply alone does not confirm hook execution.
+
+On the same day a separate Codex CLI run with `--disable hooks` received a
+manual `/hey-hi-hello` request. The transcript shows Codex reading the installed
+entry skill, running `hey-hi-hello rank`, and reporting `systematic-debugging`
+as the first selected skill.
+
+## OpenCode hooks and manual skill attachment
+
+On 2026-12-08, the installed OpenCode v2.4.5 ran in a temporary profile with
+`opencode serve --hostname 127.0.0.1 --port 0` and a loopback model stub. The
+plugin was installed with `hey-hi-hello init --hook opencode`. A test session
+used a different workspace from the server's launch directory.
+
+- The admitted prompt, active session, and outgoing model request all
+  contained the workspace `quasar-photometry` skill hint. The adapter uses
+  the session workspace and session ID supplied by OpenCode.
+- Repeating the prompt in the same session produced no second hint. A new
+  session received the hint again, and a forced hook failure left the
+  incoming prompt intact.
+- With the plugin disabled, the server did not register a `/hey-hi-hello`
+  command. Attaching `@hey-hi-hello` through the native skill picker added
+  the installed entry instructions to context. Running those instructions
+  separately selected `quasar-photometry`.
+
+The stub recorded what OpenCode would send to a model. The probe covered
+hint delivery, deduplication, and manual skill attachment.
+
+### Other manual agent checks
+
+On 2026-12-08 the headless Claude Code v2.1.337 manual probe received an
+authentication error. The prior automatic hook check is recorded above.
+The Cursor executable was unavailable in the test environment. Antigravity's
+desktop launcher exited before opening a testable window, so its manual
+probe remains open alongside the previously verified automatic hook.
+
 ## Interactive `init` wizard in a real terminal
 
 - **When / where:** 2026-12-06, Linux, in a tmux pane (Phase 1 wizard slice).
@@ -97,12 +173,33 @@ printf '%s' '{"hook_event_name":"UserPromptSubmit","prompt":"design an accessibl
 - **How:** wall clock of full CLI invocations (`rank`/`scan`), which
   includes Node startup; in-process ranking time is the `inProcessRankMs`
   field of `rank --json`.
-- **Current figures:** ~245–265 ms first (uncached) run, ~116–159 ms warm
+- **Earlier figures:** ~245–265 ms first (uncached) run, ~116–159 ms warm
   runs (median ~129 ms) with the `index.json` cache; in-process ranking
   ~13 ms; `--version` alone ~44 ms. The `< 150 ms` cold-start (cache-miss)
   target is **not met** — see `docs/PLAN.md`. The remaining cold cost is
   first-parse work (lazy zod/yaml load plus YAML parsing of every skill),
   which lazy loading moved but cannot remove.
+
+### Cache and scanner follow-up
+
+On 2026-12-08, a Linux comparison on Node 26.14.0 alternated the baseline
+bundle (`0609f3f`) and the scanner candidate for 21 runs per command and
+inventory. It cleared the CLI index before each cold run and left the OS
+file cache warm. The measurements include startup and index creation.
+
+| Inventory | Command | Baseline median | Updated median |
+| :--- | :--- | ---: | ---: |
+| 275 skills copied from the installed inventory | Cold `rank` | 224.57 ms | 174.31 ms |
+| 275 skills copied from the installed inventory | Warm `rank` | 124.38 ms | 108.39 ms |
+| 437 installed skills | Cold `rank` | 339.62 ms | 251.29 ms |
+| 437 installed skills | Cold `scan` | 295.65 ms | 200.29 ms |
+| 437 installed skills | Warm `rank` | 158.49 ms | 140.23 ms |
+
+The **<150 ms cold-start target remains open**. Median in-process ranking
+was 33.70 ms on the 275-skill sample and 53.62 ms on the larger inventory.
+The comparison preserved all 437 discovered records, 37 collisions, and
+991 issue paths in the installed inventory. A separate scanner fixture
+found all 16 expected paths with the index disabled, empty, and populated.
 
 ## 10-task manual field test (2026-12-08, OpenCode)
 
@@ -147,17 +244,17 @@ no contract was assumed from memory.
   backup/remove discipline as Claude Code settings. Caveat, documented in
   the README: Codex requires the user to review and trust the hook via
   `/hooks` before it runs. Covered by tests (merge, backup, remove,
-  Codex-shaped event execution, `doctor` end-to-end check).
+  Codex-shaped event execution, `doctor` check) and [live-verified in the
+  Codex CLI on 2026-12-08](#codex-hook-in-a-live-cli-session).
 - **OpenCode** (`opencode.ai/docs/plugins` and the server-plugin docs):
   local plugins load from `~/.config/opencode/plugins/`, and server
   plugins can register `ctx.session.hook("prompt", …)` to mutate the
   prompt draft (`text`, `files`, `skills`) at admission. Our adapter
   generates a small plugin package that runs the same fail-silent `hook`
   command and appends its hint block to `prompt.text`. The generated
-  TypeScript parses cleanly; the plugin has **not yet been exercised in a
-  live OpenCode session** (a smoke test on the maintainer machine was
-  blocked by a managed-service port conflict, 2026-12-07), so "works in
-  OpenCode" is not claimed — only "built against the documented API".
+  TypeScript was exercised in an installed OpenCode server. See the
+  [live check](#opencode-hooks-and-manual-skill-attachment) for delivery and
+  session deduplication results.
 - **Antigravity** (`antigravity.google/docs/hooks`, fetched 2026-12-08):
   global hooks live in `~/.gemini/config/hooks.json` as named entries;
   `PreInvocation` receives JSON on stdin (`lastUserInput`,
@@ -203,9 +300,9 @@ no contract was assumed from memory.
   location, vault marking), hook wiring, and fail-closed `init`.
 - `npm run eval` / `npm run eval:heldout` — ranking hit rates on synthetic
   fixtures (tuning set and blind-written held-out set, reported separately).
-- `npm run benchmark` — 50-prompt curated benchmark across 11 domains
-  (2026-12-08, after benchmark-driven tuning): Recall@5 99%, Hit@3 100%,
-  false-activation 0%; held-out guardrail 36.7%. See
+- `npm run benchmark` — 50-prompt curated benchmark across 11 domains.
+  The follow-up calibration retained Recall@5 99%, Hit@3 100%, and zero
+  false activations. Held-out top-3 selection reached 50%. See
   `tests/benchmarks/README.md` for the metric definitions and the
   conditional-upgrade decisions (embeddings deferred, sqlite not triggered).
 - GitHub Actions CI — the full suite on Ubuntu, Windows, and macOS.

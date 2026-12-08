@@ -17,7 +17,7 @@ into your agent skill directories, can merge a hook into
 | `rank "<prompt>"` | Ranks the discovered inventory against a task prompt and returns scored, banded selections with match reasons and absolute file paths. Required dependencies are included; skills that clear the score floor but not a budget or dependency are returned as `deferred` with a reason. |
 | `vault move <skill> \| --all` | Moves skill folders from the native agent directories into the configured vault (default `~/.hey-hi-hello/vault/`), recording each move in `vault/manifest.json`. Dry run unless `--yes`. |
 | `vault restore <skill> \| --all` | Puts vaulted skills back exactly where they were after verifying their content hashes. Dry run unless `--yes`. |
-| `status` | Per agent and in total: native vs vaulted skills and the estimated tokens injected per turn, before and after, plus the resolved config path, vault, visibility, and privacy state. Read-only. |
+| `status` | Native and vaulted skill counts, estimated tokens per turn, per-agent routing capabilities and hook configuration, and resolved settings. Read-only. |
 | `inventory` | Every discovered skill with scope, trust, agent, and whether it lives natively or in the vault. Read-only. |
 | `explain <skill> "<prompt>"` | Why one skill was or was not selected for a prompt: score, band, matched terms and fields, or the reason it was excluded (disabled, strict trust, no match, below minimum). |
 | `doctor` | Health check: config validity, entry skill installed and its command runnable, hook installed and actually executed, vault manifest consistent with disk, privacy switches, index cache readable. Read-only. |
@@ -155,6 +155,12 @@ hey-hi-hello vault restore --all --yes
 skills and the estimated tokens injected per turn, before and after. The
 estimate is `(name + description) characters / 4` and is labeled as an
 estimate everywhere; actual token counts vary by model.
+
+Each agent's `routing` entry in `status --json` describes its automatic
+delivery mechanism, manual fallback, whether a trust step is required, and
+the local hook configuration (`configured`, `not_configured`, `unsupported`,
+or `config_error`). `configured` means the hook was registered. Confirm hook
+trust and live delivery in the host agent.
 
 ## Automatic mode (the Claude Code hook)
 
