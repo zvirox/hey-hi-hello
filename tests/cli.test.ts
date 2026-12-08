@@ -1186,11 +1186,14 @@ describe("init hook wiring", () => {
     const shimDir = path.join(root, "bin");
     fs.mkdirSync(shimDir, { recursive: true });
     const shim = path.join(shimDir, "hey-hi-hello");
-    fs.writeFileSync(
-      shim,
-      `#!/bin/sh\nexec node ${JSON.stringify(path.resolve("dist/cli.js"))} "$@"\n`,
-    );
+    const cliJs = path.resolve("dist/cli.js");
+    fs.writeFileSync(shim, `#!/bin/sh\nexec node ${JSON.stringify(cliJs)} "$@"\n`);
     fs.chmodSync(shim, 0o755);
+    // Windows executes via cmd/PATHEXT, which needs the .cmd twin.
+    fs.writeFileSync(
+      path.join(shimDir, "hey-hi-hello.cmd"),
+      `@echo off\r\nnode ${JSON.stringify(cliJs)} %*\r\n`,
+    );
     const shimPath = `${shimDir}${path.delimiter}${process.env.PATH ?? ""}`;
 
     const first = run(["init", "--hook", "antigravity", "--json"], { env: { PATH: shimPath } });
