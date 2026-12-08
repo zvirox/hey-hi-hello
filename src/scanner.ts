@@ -34,6 +34,10 @@ const IGNORED_DIRS = new Set([
 
 const MAX_SCAN_DEPTH = 4;
 
+// Match the trust resolver's path form on Windows, where native realpath
+// expands short directory names differently from fs.realpathSync.
+const realpath = process.platform === "win32" ? fs.realpathSync : fs.realpathSync.native;
+
 const TRUST_PRECEDENCE: Record<TrustState, number> = {
   trusted: 1,
   unknown: 2,
@@ -58,7 +62,7 @@ function expandHome(value: string, home: string): string {
 
 function samePath(left: string, right: string): boolean {
   try {
-    return fs.realpathSync.native(left) === fs.realpathSync.native(right);
+    return realpath(left) === realpath(right);
   } catch {
     return path.resolve(left) === path.resolve(right);
   }
@@ -151,7 +155,7 @@ function resolveRoots(roots: DiscoveryRoot[]): ResolvedRoot[] {
   for (const root of roots) {
     let realPath: string;
     try {
-      realPath = fs.realpathSync.native(root.path);
+      realPath = realpath(root.path);
     } catch {
       continue;
     }
@@ -260,7 +264,7 @@ function collectSkillFiles(
             issues.push({ path: link, reason: "Broken symlink: target does not exist" });
             continue;
           }
-          const target = fs.realpathSync.native(link);
+          const target = realpath(link);
           if (!isPathInsideAnyRoot(allowedRoots, target)) {
             issues.push({ path: link, reason: `Symlink escapes configured roots (${target})` });
           } else if (stat.isDirectory()) {
@@ -308,7 +312,7 @@ function fileMatches(
 const READ_FLAGS = fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK;
 
 function checkCanonicalFile(file: string, allowedRoots: string[]): void {
-  const realFile = fs.realpathSync.native(file);
+  const realFile = realpath(file);
   if (!isPathInsideAnyRoot(allowedRoots, realFile)) {
     throw new Error(`Skill file escapes configured roots (${realFile})`);
   }
