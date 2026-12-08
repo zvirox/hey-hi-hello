@@ -31,6 +31,32 @@ To repeat: point `HOME` at a real skill installation, run
 `vault restore --all --yes` and compare a recursive hash listing before and
 after.
 
+### Follow-up: agent-scoped vault on OpenCode (2026-12-08)
+
+Reported from a separate OpenCode session on the maintainer's machine
+(425-skill shared store):
+
+- **Command:** `vault move --all --agent opencode --yes` (left in place;
+  undo is `vault restore --all --agent opencode --yes`).
+- **Observed (from `status` before/after):** OpenCode-visible skills
+  422 → 1 (the entry skill); 421 skills in the vault; estimated
+  OpenCode tokens/turn ~50,034 → ~51 (all-agent totals 150,581 → 100,586,
+  since other agents were untouched). `doctor` afterwards: vault manifest
+  421 entries, all present and matching. Routing still found vaulted
+  skills by their real paths (e.g. `rank "review my UI for accessibility
+  problems"` → interface-review, ui-ux-pro-max, web-design-guidelines).
+  The shared store stayed intact (425 entries, 101 MB) — vaulting moved
+  only the OpenCode symlinks. Other agents untouched (Claude 422, Codex
+  417, Kilo 334 visible).
+- **Caveat observed:** the session that ran the move had already loaded
+  its skill list, so it kept "seeing" vaulted skills until restarted —
+  from the next session on, OpenCode sees only the entry skill and routing
+  pulls skills in on demand, which is the intended behavior.
+- **Follow-up fixes applied afterwards (2026-12-08):**
+  `hey-hi-hello init --refresh` (entry skills restamped to v0.2.0, with
+  backups of the unstamped copies), `init --hook opencode`, and
+  `init --hook codex` — after which `doctor` is green on every check.
+
 ## Claude Code hook in a headless session
 
 - **When / where:** 2026-12-07, Linux, the maintainer's machine (feature in
