@@ -27,6 +27,8 @@ describe("renderOpenCodePlugin", () => {
     expect(source).toContain('ctx.session.hook("prompt"');
     expect(source).toContain(JSON.stringify(["node", "/some/path/cli.js"]));
     expect(source).toContain("UserPromptSubmit");
+    expect(source).toContain("session_id");
+    expect(source).toContain("sessionID");
     expect(source).toContain("Relevant skills for this task (read before starting):");
     expect(source).toContain("event.prompt.text");
   });

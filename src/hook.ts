@@ -1,7 +1,10 @@
+import { createHash, randomUUID } from "node:crypto";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import type { ActivationResult } from "./adapters/types.js";
 import { loadConfig } from "./config.js";
+import { resolveStateDir } from "./index.js";
 import { rankSkills, tokenizeWords } from "./ranker.js";
 import { scanSkills } from "./scanner.js";
 import { sanitizeDisplay } from "./text.js";
@@ -20,9 +23,91 @@ export const HOOK_TOP_K = 3;
 /** A pasted prompt can be huge; anything past this is not a task description. */
 export const MAX_HOOK_INPUT_BYTES = 2 * 1024 * 1024;
 
+/** Max injections remembered (and allowed) per session before suppressing. */
+export const MAX_SESSION_EVENTS = 50;
+
+/** Session ids longer than this are treated as absent (hostile/garbage input). */
+export const MAX_SESSION_ID_LENGTH = 200;
+
+/** Session state files older than this are pruned on the next write. */
+export const HOOK_STATE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+const HOOK_STATE_DIR_NAME = "hook-state";
+
+interface HookSessionEvent {
+  /** Unique routing event id for this admission. */
+  id: string;
+  /** sha256 of the prompt text — prompts themselves are never stored. */
+  promptHash: string;
+  at: number;
+}
+
+interface HookSessionState {
+  version: 1;
+  events: HookSessionEvent[];
+}
+
+/** State file for one session; the id is hashed so any string is a safe filename. */
+export function hookStatePath(homeDir: string, sessionId: string): string {
+  const key = createHash("sha256").update(sessionId).digest("hex").slice(0, 32);
+  return path.join(resolveStateDir(homeDir), HOOK_STATE_DIR_NAME, `${key}.json`);
+}
+
+function readHookSessionState(homeDir: string, sessionId: string): HookSessionState | null {
+  try {
+    const parsed = JSON.parse(
+      fs.readFileSync(hookStatePath(homeDir, sessionId), "utf8"),
+    ) as Partial<HookSessionState>;
+    if (parsed.version !== 1 || !Array.isArray(parsed.events)) return null;
+    const events = parsed.events.filter(
+      (event): event is HookSessionEvent =>
+        typeof event?.id === "string" &&
+        typeof event?.promptHash === "string" &&
+        typeof event?.at === "number",
+    );
+    return { version: 1, events };
+  } catch {
+    return null;
+  }
+}
+
+function pruneOldHookStateFiles(dir: string): void {
+  try {
+    const cutoff = Date.now() - HOOK_STATE_TTL_MS;
+    for (const name of fs.readdirSync(dir)) {
+      if (!name.endsWith(".json")) continue;
+      try {
+        const file = path.join(dir, name);
+        if (fs.statSync(file).mtimeMs < cutoff) fs.rmSync(file, { force: true });
+      } catch {
+        // Best-effort pruning; a racing cleanup is not a hook failure.
+      }
+    }
+  } catch {
+    // Best-effort pruning; a racing cleanup is not a hook failure.
+  }
+}
+
+function recordHookSessionEvent(homeDir: string, sessionId: string, promptHash: string): void {
+  try {
+    const state = readHookSessionState(homeDir, sessionId) ?? { version: 1 as const, events: [] };
+    state.events.push({ id: randomUUID(), promptHash, at: Date.now() });
+    state.events = state.events.slice(-MAX_SESSION_EVENTS);
+    const file = hookStatePath(homeDir, sessionId);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    const temporary = `${file}.${process.pid}.tmp`;
+    fs.writeFileSync(temporary, `${JSON.stringify(state)}\n`, { encoding: "utf8", mode: 0o600 });
+    fs.renameSync(temporary, file);
+    pruneOldHookStateFiles(path.dirname(file));
+  } catch {
+    // Bookkeeping must never break the hook (fail-silent contract).
+  }
+}
+
 export interface HookEvent {
   prompt: string;
   cwd: string;
+  sessionId?: string;
 }
 
 function isDirectory(candidate: string): boolean {
@@ -46,7 +131,12 @@ export function parseHookEvent(raw: string): HookEvent | null {
   }
   if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return null;
 
-  const event = parsed as { prompt?: unknown; cwd?: unknown; hook_event_name?: unknown };
+  const event = parsed as {
+    prompt?: unknown;
+    cwd?: unknown;
+    hook_event_name?: unknown;
+    session_id?: unknown;
+  };
   if (event.hook_event_name !== undefined && event.hook_event_name !== "UserPromptSubmit") {
     return null;
   }
@@ -58,7 +148,13 @@ export function parseHookEvent(raw: string): HookEvent | null {
     typeof event.cwd === "string" && isDirectory(event.cwd)
       ? path.resolve(event.cwd)
       : process.cwd();
-  return { prompt, cwd };
+
+  const rawSessionId = typeof event.session_id === "string" ? event.session_id.trim() : "";
+  const sessionId =
+    rawSessionId.length > 0 && rawSessionId.length <= MAX_SESSION_ID_LENGTH
+      ? rawSessionId
+      : undefined;
+  return { prompt, cwd, ...(sessionId !== undefined ? { sessionId } : {}) };
 }
 
 /**
@@ -88,8 +184,8 @@ export function formatHookContext(selected: RankedSkill[]): string {
  * Rank a prompt against the local inventory and render the hint block.
  * May throw (bad config, unreadable home); `runHook` is the fail-silent edge.
  */
-export function buildHookContext(prompt: string, cwd: string): string {
-  return buildActivation(prompt, cwd).text ?? "";
+export function buildHookContext(prompt: string, cwd: string, sessionId?: string): string {
+  return buildActivation(prompt, cwd, sessionId).text ?? "";
 }
 
 /**
@@ -97,10 +193,29 @@ export function buildHookContext(prompt: string, cwd: string): string {
  * Claude Code/Codex print `text` to stdout as added context, the OpenCode
  * plugin appends it to the admitted prompt. No adapter implements
  * `direct_api`, and none may claim `loaded_verified`.
+ *
+ * Recursion prevention: with a session id, an identical prompt already
+ * routed in this session is suppressed (hosts that re-admit an injected
+ * prompt cannot loop us), and injections stop at MAX_SESSION_EVENTS per
+ * session. Without a session id the stateless behavior is unchanged.
+ * State problems never fail the hook — they degrade to stateless.
  */
-export function buildActivation(prompt: string, cwd: string): ActivationResult {
+export function buildActivation(prompt: string, cwd: string, sessionId?: string): ActivationResult {
   if (isTrivialPrompt(prompt)) {
     return { mode: "prompt_injection", text: "", skillIds: [] };
+  }
+
+  const homeDir = os.homedir();
+  const promptHash = createHash("sha256").update(prompt).digest("hex");
+  if (sessionId !== undefined) {
+    const seen = readHookSessionState(homeDir, sessionId);
+    if (
+      seen !== null &&
+      (seen.events.length >= MAX_SESSION_EVENTS ||
+        seen.events.some((event) => event.promptHash === promptHash))
+    ) {
+      return { mode: "prompt_injection", text: "", skillIds: [] };
+    }
   }
 
   const loaded = loadConfig();
@@ -110,9 +225,13 @@ export function buildActivation(prompt: string, cwd: string): ActivationResult {
     minScore: loaded.config.ranking.minimum_score,
     cwd,
   });
+  const text = formatHookContext(ranked.selected);
+  if (sessionId !== undefined && text.length > 0) {
+    recordHookSessionEvent(homeDir, sessionId, promptHash);
+  }
   return {
     mode: "prompt_injection",
-    text: formatHookContext(ranked.selected),
+    text,
     skillIds: ranked.selected.map((item) => item.skill.id),
   };
 }
@@ -146,7 +265,7 @@ export async function runHook(): Promise<void> {
     const event = parseHookEvent(raw);
     if (event === null) return;
 
-    const context = buildHookContext(event.prompt, event.cwd);
+    const context = buildHookContext(event.prompt, event.cwd, event.sessionId);
     if (context.length > 0) process.stdout.write(context);
   } catch {
     // Deliberately silent.
