@@ -1167,10 +1167,14 @@ describe("init hook wiring", () => {
       "removed",
     );
     expect(fs.existsSync(dir)).toBe(false);
-    const pluginsDir = path.join(home, ".config/opencode/plugins");
-    expect(fs.readdirSync(pluginsDir).some((file) => file.startsWith("hey-hi-hello.bak-"))).toBe(
+    // Backups live outside plugins/ so OpenCode cannot discover/load them.
+    const backupsDir = path.join(home, ".config/opencode/hey-hi-hello-backups");
+    expect(fs.readdirSync(backupsDir).some((file) => file.startsWith("hey-hi-hello.bak-"))).toBe(
       true,
     );
+    expect(
+      fs.readdirSync(path.dirname(dir)).some((file) => file.startsWith("hey-hi-hello.bak-")),
+    ).toBe(false);
   });
 
   it("installs the Antigravity PreInvocation hook, executes it, and removes it", () => {

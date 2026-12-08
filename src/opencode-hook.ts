@@ -94,13 +94,19 @@ function readTextOrNull(filePath: string): string | null {
   }
 }
 
-/** Timestamped sibling name, so an install never destroys an existing directory. */
+/**
+ * Timestamped backup path for the plugin directory. Backups live OUTSIDE
+ * `plugins/` (in a sibling `hey-hi-hello-backups/` dir): OpenCode loads
+ * every immediate package directory under `plugins/`, so a `.bak-*`
+ * sibling would be discovered and loaded as a second copy of the plugin.
+ */
 function backupDirPath(dir: string): string {
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
-  let candidate = `${dir}.bak-${stamp}`;
+  const backupsDir = path.join(path.dirname(path.dirname(dir)), "hey-hi-hello-backups");
+  let candidate = path.join(backupsDir, `${path.basename(dir)}.bak-${stamp}`);
   let counter = 1;
   while (fs.existsSync(candidate)) {
-    candidate = `${dir}.bak-${stamp}-${counter}`;
+    candidate = path.join(backupsDir, `${path.basename(dir)}.bak-${stamp}-${counter}`);
     counter++;
   }
   return candidate;
@@ -130,6 +136,7 @@ export function installOpenCodeHook(
   let status: HookChange["status"] = "installed";
   if (fs.existsSync(dir)) {
     backupPath = backupDirPath(dir);
+    fs.mkdirSync(path.dirname(backupPath), { recursive: true });
     fs.renameSync(dir, backupPath);
     status = "updated";
   }
@@ -155,6 +162,7 @@ export function removeOpenCodeHook(homeDir: string, xdgConfigHome?: string): Hoo
     return { status: "absent", path: dir, agent: "opencode" };
   }
   const backupPath = backupDirPath(dir);
+  fs.mkdirSync(path.dirname(backupPath), { recursive: true });
   fs.renameSync(dir, backupPath);
   return { status: "removed", path: dir, agent: "opencode", backupPath };
 }
