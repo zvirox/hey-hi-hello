@@ -2,12 +2,12 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { type AgentAdapter, getAgentAdapter } from "./adapters/index.js";
 import { type AppConfig, ConfigError, loadConfig, resolveVaultPath } from "./config.js";
-import { claudeSettingsPath, codexHooksPath, listOurHookCommands } from "./hook-settings.js";
 import { HOOK_MARKER } from "./hook.js";
 import { INDEX_FILE_NAME, loadIndex, resolveStateDir } from "./index.js";
 import { agentSkillRoots, executableOnPath, packageVersion, parseEntryStamp } from "./init.js";
-import { OPENCODE_PLUGIN_ID, opencodePluginDir } from "./opencode-hook.js";
+import { OPENCODE_PLUGIN_ID } from "./opencode-hook.js";
 import type { AgentType } from "./types.js";
 import { hashPath, loadManifest, pathExists, resolveManifestPath } from "./vault.js";
 
@@ -174,22 +174,21 @@ function checkEntryVersion(homeDir: string): DoctorCheck {
 }
 
 function checkCommandHook(
-  name: string,
-  settingsPath: string,
+  adapter: AgentAdapter,
   homeDir: string,
   cwd: string,
   pathEnv: string,
-  notInstalledDetail: string,
 ): DoctorCheck {
+  const name = adapter.doctorCheckName;
   let commands: string[];
   try {
-    commands = listOurHookCommands(settingsPath);
+    commands = adapter.listCommands(homeDir);
   } catch (err) {
     return { name, status: "fail", detail: errorMessage(err) };
   }
 
   if (commands.length === 0) {
-    return { name, status: "warn", detail: notInstalledDetail };
+    return { name, status: "warn", detail: adapter.installHint };
   }
 
   const command = commands[0] ?? "";
@@ -228,36 +227,15 @@ function checkCommandHook(
   };
 }
 
-function checkHook(homeDir: string, cwd: string, pathEnv: string): DoctorCheck {
-  return checkCommandHook(
-    "hook",
-    claudeSettingsPath(homeDir),
-    homeDir,
-    cwd,
-    pathEnv,
-    "not installed (optional; run `hey-hi-hello init --hook claude`)",
-  );
-}
-
-function checkCodexHook(homeDir: string, cwd: string, pathEnv: string): DoctorCheck {
-  return checkCommandHook(
-    "hook (codex)",
-    codexHooksPath(homeDir),
-    homeDir,
-    cwd,
-    pathEnv,
-    "not installed (optional; run `hey-hi-hello init --hook codex`, then trust it in Codex via `/hooks`)",
-  );
-}
-
 function checkOpenCodeHook(homeDir: string): DoctorCheck {
-  const name = "hook (opencode)";
-  const dir = opencodePluginDir(homeDir);
+  const adapter = getAgentAdapter("opencode");
+  const name = adapter.doctorCheckName;
+  const dir = adapter.hookPath(homeDir);
   if (!fs.existsSync(dir)) {
     return {
       name,
       status: "warn",
-      detail: "not installed (optional; run `hey-hi-hello init --hook opencode`)",
+      detail: adapter.installHint,
     };
   }
   let content: string;
@@ -385,8 +363,8 @@ export function runDoctor(options: DoctorOptions = {}): DoctorReport {
     checkConfig(homeDir, options.configPath),
     checkEntrySkills(homeDir, pathEnv),
     checkEntryVersion(homeDir),
-    checkHook(homeDir, cwd, pathEnv),
-    checkCodexHook(homeDir, cwd, pathEnv),
+    checkCommandHook(getAgentAdapter("claude"), homeDir, cwd, pathEnv),
+    checkCommandHook(getAgentAdapter("codex"), homeDir, cwd, pathEnv),
     checkOpenCodeHook(homeDir),
     checkVault(homeDir, loaded?.config),
     checkPrivacy(loaded?.config),

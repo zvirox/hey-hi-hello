@@ -1,0 +1,78 @@
+import type { HookChange } from "../hook-settings.js";
+
+/** Agents with an automatic prompt-hook adapter. Cursor has none (see below). */
+export type HookAgent = "claude" | "codex" | "opencode";
+
+/**
+ * How a selected skill reaches the model:
+ * - `direct_api`: the host loads the skill itself (not implemented by any
+ *   current adapter; none of them may claim `loaded_verified`).
+ * - `prompt_injection`: we inject a hint block into the prompt/context.
+ * - `cli_directive`: the entry skill tells the agent to run our CLI (the
+ *   manual `/hey-hi-hello` path every agent supports).
+ */
+export type ActivationMode = "direct_api" | "prompt_injection" | "cli_directive";
+
+export interface AgentCapabilities {
+  /**
+   * How automatic routing delivers its hint block, or `null` when the
+   * host's prompt hook cannot inject context (Cursor's
+   * `beforeSubmitPrompt` can only block — hence no adapter for it).
+   */
+  automatic: "command-stdout" | "plugin-text-append" | null;
+  /** Manual entry-skill routing, supported by every agent. */
+  manualFallback: "cli_directive";
+  /** The user must trust/approve the hook in the host UI before it runs. */
+  requiresTrustStep: boolean;
+  /** Human-readable description of where the hook configuration lives. */
+  configLabel: string;
+}
+
+export interface ActivationResult {
+  mode: ActivationMode;
+  /** Injected hint text (prompt_injection only). */
+  text?: string;
+  /** Ids of the skills the hint points at, in rank order. */
+  skillIds: string[];
+}
+
+export interface AdapterPathOptions {
+  /** Codex home override; defaults to $CODEX_HOME or ~/.codex. */
+  codexHome?: string | undefined;
+  /** XDG config home override for the OpenCode plugin path. */
+  xdgConfigHome?: string | undefined;
+}
+
+/**
+ * One agent's automatic-routing adapter: where its hook config lives, how
+ * to install/remove it (merge + backup + fail-closed, never clobber), and
+ * what it can do. Implementations wrap the per-host installers in
+ * `hook-settings.ts` / `opencode-hook.ts`.
+ */
+export interface AgentAdapter {
+  id: HookAgent;
+  label: string;
+  /** Doctor check name for this adapter's hook. */
+  doctorCheckName: string;
+  /** Doctor hint shown when the hook is not installed. */
+  installHint: string;
+  capabilities: AgentCapabilities;
+  /** Config file (command hooks) or plugin directory (OpenCode). */
+  hookPath(homeDir: string, options?: AdapterPathOptions): string;
+  /**
+   * Our registered hook commands (command-hook agents only; OpenCode
+   * returns []). May throw HookSettingsError on a malformed file.
+   */
+  listCommands(homeDir: string, options?: AdapterPathOptions): string[];
+  /** Whether our hook is currently registered (any sane state). */
+  isInstalled(homeDir: string, options?: AdapterPathOptions): boolean;
+  /** Whether an existing install is recognizably ours (refresh gate). */
+  hasExistingHook(homeDir: string, options?: AdapterPathOptions): boolean;
+  install(
+    homeDir: string,
+    invocation: string,
+    invocationArgv: readonly string[],
+    options?: AdapterPathOptions,
+  ): HookChange;
+  remove(homeDir: string, options?: AdapterPathOptions): HookChange;
+}

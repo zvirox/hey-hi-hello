@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import type { ActivationResult } from "./adapters/types.js";
 import { loadConfig } from "./config.js";
 import { rankSkills, tokenizeWords } from "./ranker.js";
 import { scanSkills } from "./scanner.js";
@@ -88,7 +89,19 @@ export function formatHookContext(selected: RankedSkill[]): string {
  * May throw (bad config, unreadable home); `runHook` is the fail-silent edge.
  */
 export function buildHookContext(prompt: string, cwd: string): string {
-  if (isTrivialPrompt(prompt)) return "";
+  return buildActivation(prompt, cwd).text ?? "";
+}
+
+/**
+ * The `prompt_injection` activation every hook adapter ultimately serves:
+ * Claude Code/Codex print `text` to stdout as added context, the OpenCode
+ * plugin appends it to the admitted prompt. No adapter implements
+ * `direct_api`, and none may claim `loaded_verified`.
+ */
+export function buildActivation(prompt: string, cwd: string): ActivationResult {
+  if (isTrivialPrompt(prompt)) {
+    return { mode: "prompt_injection", text: "", skillIds: [] };
+  }
 
   const loaded = loadConfig();
   const scan = scanSkills({ cwd, config: loaded.config });
@@ -97,7 +110,11 @@ export function buildHookContext(prompt: string, cwd: string): string {
     minScore: loaded.config.ranking.minimum_score,
     cwd,
   });
-  return formatHookContext(ranked.selected);
+  return {
+    mode: "prompt_injection",
+    text: formatHookContext(ranked.selected),
+    skillIds: ranked.selected.map((item) => item.skill.id),
+  };
 }
 
 async function readStdin(limit: number = MAX_HOOK_INPUT_BYTES): Promise<string | null> {

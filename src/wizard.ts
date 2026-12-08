@@ -1,4 +1,5 @@
 import os from "node:os";
+import { HOOK_ADAPTER_LIST } from "./adapters/index.js";
 import { type HookAgent, agentSkillRoots, detectAgents } from "./init.js";
 import type { AgentType } from "./types.js";
 
@@ -45,12 +46,10 @@ export interface InitWizardResult {
   hooks: HookAgent[];
 }
 
-/** Agents with an automatic hook, in question order. Cursor has none. */
-const HOOK_AGENTS: Array<{ agent: HookAgent; label: string }> = [
-  { agent: "claude", label: "Claude Code" },
-  { agent: "codex", label: "Codex" },
-  { agent: "opencode", label: "OpenCode" },
-];
+/** Agents with an automatic hook, in question order (from the adapter registry). Cursor has none. */
+const HOOK_AGENTS: Array<{ agent: HookAgent; label: string }> = HOOK_ADAPTER_LIST.map(
+  (adapter) => ({ agent: adapter.id, label: adapter.label }),
+);
 
 /**
  * Load the real `@clack/prompts` prompter. Dynamic import on purpose: the

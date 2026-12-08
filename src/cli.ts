@@ -4,6 +4,7 @@ import path from "node:path";
 import { performance } from "node:perf_hooks";
 import { fileURLToPath } from "node:url";
 import { Command, CommanderError } from "commander";
+import { HOOK_ADAPTER_LIST } from "./adapters/index.js";
 import {
   type AppConfig,
   ConfigError,
@@ -1008,7 +1009,7 @@ program
         throw usageError("--no-hooks cannot be combined with --hook.");
       }
       const requestedHook = opts.hook?.toLowerCase();
-      const supportedHooks: HookAgent[] = ["claude", "codex", "opencode"];
+      const supportedHooks: HookAgent[] = HOOK_ADAPTER_LIST.map((adapter) => adapter.id);
       if (requestedHook !== undefined && !supportedHooks.includes(requestedHook as HookAgent)) {
         throw usageError(
           `Hooks are supported for claude, codex, and opencode (got "${opts.hook}").`,

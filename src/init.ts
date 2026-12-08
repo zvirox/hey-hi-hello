@@ -2,31 +2,18 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import {
-  type HookChange,
-  HookSettingsError,
-  claudeSettingsPath,
-  codexHooksPath,
-  installClaudeHook,
-  installCodexHook,
-  listOurHookCommands,
-  removeClaudeHook,
-  removeCodexHook,
-} from "./hook-settings.js";
-import {
-  OPENCODE_PLUGIN_ID,
-  installOpenCodeHook,
-  opencodePluginDir,
-  removeOpenCodeHook,
-} from "./opencode-hook.js";
+import { type AgentAdapter, getAgentAdapter } from "./adapters/index.js";
+import { type HookChange, HookSettingsError } from "./hook-settings.js";
 import type { AgentType } from "./types.js";
+
+import type { HookAgent } from "./adapters/types.js";
 
 /**
  * Agents with an automatic prompt-hook adapter. Cursor is deliberately
  * absent: its `beforeSubmitPrompt` hook can block a prompt but cannot
  * inject context, so it stays on the manual entry-skill path.
  */
-export type HookAgent = "claude" | "codex" | "opencode";
+export type { HookAgent } from "./adapters/types.js";
 
 export interface AgentTarget {
   agent: AgentType;
@@ -322,32 +309,18 @@ export function runInit(options: InitOptions = {}): InitResult {
   const hooks: HookChange[] = [];
   const hookErrors: string[] = [];
   for (const agent of hookAgents) {
-    const hookPath =
-      agent === "claude"
-        ? claudeSettingsPath(homeDir)
-        : agent === "codex"
-          ? codexHooksPath(homeDir, options.codexHome)
-          : opencodePluginDir(homeDir, options.opencodeConfigHome);
+    const adapter = getAgentAdapter(agent);
+    const pathOptions = {
+      codexHome: options.codexHome,
+      xdgConfigHome: options.opencodeConfigHome,
+    };
+    const hookPath = adapter.hookPath(homeDir, pathOptions);
     try {
-      if (agent === "opencode") {
-        hooks.push(
-          options.hookRemove
-            ? removeOpenCodeHook(homeDir, options.opencodeConfigHome)
-            : installOpenCodeHook(homeDir, invocationArgv, options.opencodeConfigHome),
-        );
-      } else if (agent === "claude") {
-        hooks.push(
-          options.hookRemove
-            ? removeClaudeHook(hookPath)
-            : installClaudeHook(hookPath, `${invocation} hook`),
-        );
-      } else {
-        hooks.push(
-          options.hookRemove
-            ? removeCodexHook(hookPath)
-            : installCodexHook(hookPath, `${invocation} hook`),
-        );
-      }
+      hooks.push(
+        options.hookRemove
+          ? adapter.remove(homeDir, pathOptions)
+          : adapter.install(homeDir, invocation, invocationArgv, pathOptions),
+      );
     } catch (err) {
       // The settings file / plugin dir is untouched and the skill install
       // still succeeded, but the user explicitly asked for the hook, so
@@ -470,35 +443,30 @@ export function runInitRefresh(options: InitRefreshOptions = {}): InitRefreshRes
 
   const hooks: HookChange[] = [];
   const hookErrors: string[] = [];
-  const refreshCommandHook = (
-    settingsPath: string,
-    install: (path: string, command: string) => HookChange,
-  ): void => {
+  const pathOptions = {
+    codexHome: options.codexHome,
+    xdgConfigHome: options.opencodeConfigHome,
+  };
+  const refreshCommandHook = (adapter: AgentAdapter): void => {
+    const settingsPath = adapter.hookPath(homeDir, pathOptions);
     try {
-      if (listOurHookCommands(settingsPath).length === 0) return;
-      hooks.push(install(settingsPath, `${invocation} hook`));
+      if (!adapter.hasExistingHook(homeDir, pathOptions)) return;
+      hooks.push(adapter.install(homeDir, invocation, invocationArgv, pathOptions));
     } catch (err) {
       const message = hookFailureMessage(err, settingsPath);
       if (message === undefined) throw err;
       hookErrors.push(message);
     }
   };
-  refreshCommandHook(claudeSettingsPath(homeDir), installClaudeHook);
-  refreshCommandHook(codexHooksPath(homeDir, options.codexHome), installCodexHook);
+  refreshCommandHook(getAgentAdapter("claude"));
+  refreshCommandHook(getAgentAdapter("codex"));
 
-  const pluginDir = opencodePluginDir(homeDir, options.opencodeConfigHome);
+  const opencodeAdapter = getAgentAdapter("opencode");
+  const pluginDir = opencodeAdapter.hookPath(homeDir, pathOptions);
   if (fs.existsSync(pluginDir)) {
-    let ours = false;
-    try {
-      ours = fs
-        .readFileSync(path.join(pluginDir, "index.ts"), "utf8")
-        .includes(`id: "${OPENCODE_PLUGIN_ID}"`);
-    } catch {
-      ours = false;
-    }
-    if (ours) {
+    if (opencodeAdapter.hasExistingHook(homeDir, pathOptions)) {
       try {
-        hooks.push(installOpenCodeHook(homeDir, invocationArgv, options.opencodeConfigHome));
+        hooks.push(opencodeAdapter.install(homeDir, invocation, invocationArgv, pathOptions));
       } catch (err) {
         const message = hookFailureMessage(err, pluginDir);
         if (message === undefined) throw err;
