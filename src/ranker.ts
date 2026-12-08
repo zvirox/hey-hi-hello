@@ -244,6 +244,7 @@ const SYNONYMS: Record<string, string> = {
   plotted: "chart",
   plotting: "chart",
   slowly: "slow",
+  silently: "silent",
   intermittently: "intermittent",
   // Tailwind is a CSS framework; prompts naming it mean the CSS vocabulary.
   tailwind: "css",
