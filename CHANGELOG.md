@@ -4,6 +4,37 @@ All notable changes to this project are documented here, newest first. The forma
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] — 2026-12-08
+
+Phase 2 completion: shared adapter contract, session-scoped recursion
+guards, and Antigravity as a first-class agent (hook adapter, entry
+install, discovery, and vault — including its symlink farm).
+
+### Added
+
+- Shared adapter contract (`src/adapters/`): `AgentAdapter`,
+  `AgentCapabilities`, and `ActivationResult` with a registry consumed by
+  `init` (install + refresh), the wizard, and `doctor`. No adapter
+  implements `direct_api` or claims `loaded_verified`.
+- Antigravity adapter (`init --hook antigravity`): merges a
+  `PreInvocation` command hook into `~/.gemini/config/hooks.json` per the
+  official contract; `hook --agent antigravity` speaks its JSON
+  `injectSteps` protocol. Live-session verification pending. Antigravity
+  also became a first-class agent for install/discovery/vault: its
+  `~/.gemini/config/skills` symlink farm (including links left dangling
+  after the shared store was vaulted) now vaults and restores correctly.
+- Session-scoped hook recursion guards: per-session prompt-hash dedupe,
+  a 50-injection cap, unique routing event ids, and 7-day state pruning
+  (prompt hashes only — prompt text is never stored).
+
+### Changed
+
+- Startup: `zod`/`yaml` now load lazily on first use (schemas and config
+  parsing defer until a config file or frontmatter actually needs them),
+  and the scanner skips redundant per-file/per-directory `realpath`
+  calls. Measured on the 275-skill reference inventory: `--version`
+  ~85 ms → ~44 ms; warm `rank` median ~129 ms (was ~150 ms at 170 skills).
+
 ## [0.2.0] — 2026-12-07
 
 Adds the update mechanism. **Existing users:** run
@@ -29,20 +60,6 @@ Adds the update mechanism. **Existing users:** run
   `doctor` gained per-adapter checks (`hook`, `hook (codex)`,
   `hook (opencode)`). Cursor was investigated and stays manual: its
   `beforeSubmitPrompt` output cannot inject context.
-- Shared adapter contract (`src/adapters/`): `AgentAdapter`,
-  `AgentCapabilities`, and `ActivationResult` with a registry consumed by
-  `init` (install + refresh), the wizard, and `doctor`. No adapter
-  implements `direct_api` or claims `loaded_verified`.
-- Antigravity adapter (`init --hook antigravity`): merges a
-  `PreInvocation` command hook into `~/.gemini/config/hooks.json` per the
-  official contract; `hook --agent antigravity` speaks its JSON
-  `injectSteps` protocol. Live-session verification pending. Antigravity
-  also became a first-class agent for install/discovery/vault: its
-  `~/.gemini/config/skills` symlink farm (including links left dangling
-  after the shared store was vaulted) now vaults and restores correctly.
-- Session-scoped hook recursion guards: per-session prompt-hash dedupe,
-  a 50-injection cap, unique routing event ids, and 7-day state pruning
-  (prompt hashes only — prompt text is never stored).
 - `tests/eval/heldout/` — a 30-prompt held-out eval set, written blind
   (without looking at the ranker's synonym/stop-word lists) in the phrasing
   real users type. `npm run eval` prints tuning and held-out hit rates
