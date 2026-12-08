@@ -123,7 +123,7 @@ Every phase must preserve these reconciled rules from the core specifications:
 - [ ] **Conditional Scaling Upgrades (Only if Benchmark Requires):**
   - Evaluate local semantic embeddings behind a feature flag if keyword recall lags on ambiguous prompts.
   - Evaluate Node's built-in `node:sqlite` only if inventories exceed 1,000+ skills.
-- [ ] **Additional Automatic Hooks:** Expand automatic routing to Codex, Cursor, and Antigravity if their official APIs support reliable prompt interception.
+- [x] **Additional Automatic Hooks:** Expand automatic routing to Codex, Cursor, and Antigravity if their official APIs support reliable prompt interception.
   - [x] Codex: done (see the Phase 2 Codex Hook task).
   - [x] Cursor: investigated 2026-12-07 — its prompt hook cannot inject context, so no adapter is possible through it; documented no-go, manual fallback remains.
   - [x] Antigravity: adapter built 2026-12-08 against the official `PreInvocation` contract (see Phase 2); live-session verification pending.
