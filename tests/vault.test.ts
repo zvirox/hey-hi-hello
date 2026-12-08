@@ -282,6 +282,26 @@ describe("antigravity symlink farm", () => {
     ).toBeDefined();
   });
 
+  it("keeps a symlinked entry skill in place during move and restore", () => {
+    // Antigravity's entry can be a symlink into the shared store rather
+    // than a real directory; it must survive vaulting both agents.
+    const sharedEntry = path.join(home, ".agents/skills/hey-hi-hello");
+    fs.mkdirSync(sharedEntry, { recursive: true });
+    fs.writeFileSync(
+      path.join(sharedEntry, "SKILL.md"),
+      "---\nname: hey-hi-hello\ndescription: entry\n---\nbody\n",
+    );
+    fs.mkdirSync(path.join(home, ".gemini/config/skills"), { recursive: true });
+    fs.symlinkSync(sharedEntry, path.join(home, ".gemini/config/skills/hey-hi-hello"), "junction");
+
+    vaultMove({ homeDir: home, all: true, yes: true, agents: ["antigravity"] });
+
+    expect(
+      fs.lstatSync(path.join(home, ".gemini/config/skills/hey-hi-hello")).isSymbolicLink(),
+    ).toBe(true);
+    expect(fs.readdirSync(path.join(home, ".gemini/config/skills"))).toEqual(["hey-hi-hello"]);
+  });
+
   it("vaults dangling antigravity links after the shared targets are already vaulted", () => {
     setupFarm();
     vaultMove({ homeDir: home, all: true, yes: true, agents: ["codex"] });
