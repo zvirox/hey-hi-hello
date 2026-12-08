@@ -1,8 +1,8 @@
 import fs from "node:fs";
+import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
-import { parse as parseYaml } from "yaml";
-import { z } from "zod";
+import type { z } from "zod";
 import type { TrustState } from "./types.js";
 
 /** Hard cap on the config file itself. */
@@ -17,48 +17,24 @@ export class ConfigError extends Error {
   }
 }
 
-const TrustStateSchema = z.enum(["trusted", "unknown", "disabled"]);
+/**
+ * `zod` and `yaml` are loaded lazily on first use: together they cost
+ * ~45 ms of CLI startup, and the common case (no config file on disk)
+ * never needs them — defaults are plain objects below.
+ */
+const require = createRequire(import.meta.url);
 
-const DirectoryListSchema = z.array(z.string().trim().min(1).max(1024)).max(256).default([]);
+let cachedZod: typeof import("zod") | undefined;
+function zod(): typeof import("zod") {
+  cachedZod ??= require("zod") as typeof import("zod");
+  return cachedZod;
+}
 
-export const SafetySectionSchema = z.object({
-  execute_skill_scripts_automatically: z.boolean().default(false),
-  modify_installed_skills: z.boolean().default(false),
-  default_trust: TrustStateSchema.default("unknown"),
-  strict_trust: z.boolean().default(false),
-  trusted_directories: DirectoryListSchema,
-  disabled_directories: DirectoryListSchema,
-});
-
-const RankingSectionSchema = z.object({
-  // Key name kept for config compatibility: "bm25" selects the built-in
-  // coverage-based keyword scorer (it is not TF-IDF/BM25); "hybrid" is
-  // reserved and currently parsed only.
-  strategy: z.enum(["bm25", "hybrid"]).default("bm25"),
-  minimum_score: z.coerce.number().int().min(0).max(100).default(55),
-  primary_limit: z.coerce.number().int().min(1).max(50).default(5),
-  supporting_limit: z.coerce.number().int().min(0).max(50).default(3),
-  max_activated: z.coerce.number().int().min(1).max(50).default(8),
-  max_context_tokens: z.coerce.number().int().min(0).max(1_000_000).default(12_000),
-});
-
-const VisibilitySectionSchema = z.object({
-  level: z.enum(["minimal", "transparent", "verbose"]).default("transparent"),
-  show_scores: z.boolean().default(false),
-  show_reasons: z.boolean().default(true),
-  show_activation_status: z.boolean().default(true),
-  show_trust: z.boolean().default(true),
-});
-
-const VaultSectionSchema = z.object({
-  enabled: z.boolean().default(true),
-  path: z.string().trim().min(1).max(1024).default("~/.hey-hi-hello/vault"),
-});
-
-const PrivacySectionSchema = z.object({
-  external_embedding_api: z.boolean().default(false),
-  store_prompt_content: z.boolean().default(false),
-});
+let cachedYamlParse: ((text: string) => unknown) | undefined;
+function parseYaml(text: string): unknown {
+  cachedYamlParse ??= (require("yaml") as typeof import("yaml")).parse;
+  return cachedYamlParse(text);
+}
 
 const RESERVED_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 
@@ -80,22 +56,86 @@ function findReservedKey(value: unknown, path: string): string | undefined {
   return undefined;
 }
 
-const SkillIdSchema = z
-  .string()
-  .trim()
-  .min(1)
-  .max(200)
-  .refine((value) => !RESERVED_KEYS.has(value), "reserved JavaScript object key");
+function buildConfigSchema() {
+  const { z } = zod();
+  const TrustStateSchema = z.enum(["trusted", "unknown", "disabled"]);
 
-const DependencyListSchema = z.array(SkillIdSchema).max(64);
+  const DirectoryListSchema = z.array(z.string().trim().min(1).max(1024)).max(256).default([]);
 
-const DependenciesSectionSchema = z
-  .record(SkillIdSchema, DependencyListSchema)
-  .default({})
-  .refine(
-    (dependencies) => Object.keys(dependencies).length <= 500,
-    "at most 500 skills may declare dependencies",
-  );
+  const SafetySectionSchema = z.object({
+    execute_skill_scripts_automatically: z.boolean().default(false),
+    modify_installed_skills: z.boolean().default(false),
+    default_trust: TrustStateSchema.default("unknown"),
+    strict_trust: z.boolean().default(false),
+    trusted_directories: DirectoryListSchema,
+    disabled_directories: DirectoryListSchema,
+  });
+
+  const RankingSectionSchema = z.object({
+    // Key name kept for config compatibility: "bm25" selects the built-in
+    // coverage-based keyword scorer (it is not TF-IDF/BM25); "hybrid" is
+    // reserved and currently parsed only.
+    strategy: z.enum(["bm25", "hybrid"]).default("bm25"),
+    minimum_score: z.coerce.number().int().min(0).max(100).default(55),
+    primary_limit: z.coerce.number().int().min(1).max(50).default(5),
+    supporting_limit: z.coerce.number().int().min(0).max(50).default(3),
+    max_activated: z.coerce.number().int().min(1).max(50).default(8),
+    max_context_tokens: z.coerce.number().int().min(0).max(1_000_000).default(12_000),
+  });
+
+  const VisibilitySectionSchema = z.object({
+    level: z.enum(["minimal", "transparent", "verbose"]).default("transparent"),
+    show_scores: z.boolean().default(false),
+    show_reasons: z.boolean().default(true),
+    show_activation_status: z.boolean().default(true),
+    show_trust: z.boolean().default(true),
+  });
+
+  const VaultSectionSchema = z.object({
+    enabled: z.boolean().default(true),
+    path: z.string().trim().min(1).max(1024).default("~/.hey-hi-hello/vault"),
+  });
+
+  const PrivacySectionSchema = z.object({
+    external_embedding_api: z.boolean().default(false),
+    store_prompt_content: z.boolean().default(false),
+  });
+
+  const SkillIdSchema = z
+    .string()
+    .trim()
+    .min(1)
+    .max(200)
+    .refine((value) => !RESERVED_KEYS.has(value), "reserved JavaScript object key");
+
+  const DependencyListSchema = z.array(SkillIdSchema).max(64);
+
+  const DependenciesSectionSchema = z
+    .record(SkillIdSchema, DependencyListSchema)
+    .default({})
+    .refine(
+      (dependencies) => Object.keys(dependencies).length <= 500,
+      "at most 500 skills may declare dependencies",
+    );
+
+  return z.object({
+    mode: z.enum(["manual", "automatic", "both"]).default("manual"),
+    vault: VaultSectionSchema.default(VAULT_DEFAULTS),
+    visibility: VisibilitySectionSchema.default(VISIBILITY_DEFAULTS),
+    ranking: RankingSectionSchema.default(RANKING_DEFAULTS),
+    safety: SafetySectionSchema.default(SAFETY_DEFAULTS),
+    privacy: PrivacySectionSchema.default(PRIVACY_DEFAULTS),
+    dependencies: DependenciesSectionSchema.default(DEPENDENCIES_DEFAULTS),
+  });
+}
+
+let cachedConfigSchema: ReturnType<typeof buildConfigSchema> | undefined;
+
+/** The config schema, built (and zod loaded) on first real use. */
+export function getConfigSchema(): ReturnType<typeof buildConfigSchema> {
+  cachedConfigSchema ??= buildConfigSchema();
+  return cachedConfigSchema;
+}
 
 const DEPENDENCIES_DEFAULTS: Record<string, string[]> = {};
 
@@ -135,19 +175,26 @@ const PRIVACY_DEFAULTS = {
   store_prompt_content: false,
 };
 
-export const ConfigSchema = z.object({
-  mode: z.enum(["manual", "automatic", "both"]).default("manual"),
-  vault: VaultSectionSchema.default(VAULT_DEFAULTS),
-  visibility: VisibilitySectionSchema.default(VISIBILITY_DEFAULTS),
-  ranking: RankingSectionSchema.default(RANKING_DEFAULTS),
-  safety: SafetySectionSchema.default(SAFETY_DEFAULTS),
-  privacy: PrivacySectionSchema.default(PRIVACY_DEFAULTS),
-  dependencies: DependenciesSectionSchema.default(DEPENDENCIES_DEFAULTS),
-});
+export type AppConfig = z.infer<ReturnType<typeof buildConfigSchema>>;
 
-export type AppConfig = z.infer<typeof ConfigSchema>;
-
-export const DEFAULT_CONFIG: AppConfig = ConfigSchema.parse({});
+/**
+ * Built from the plain default objects so importing this module never
+ * loads zod. Identical to `getConfigSchema().parse({})` by construction:
+ * every section default above mirrors its schema default.
+ */
+export const DEFAULT_CONFIG: AppConfig = {
+  mode: "manual",
+  vault: { ...VAULT_DEFAULTS },
+  visibility: { ...VISIBILITY_DEFAULTS },
+  ranking: { ...RANKING_DEFAULTS },
+  safety: {
+    ...SAFETY_DEFAULTS,
+    trusted_directories: [...SAFETY_DEFAULTS.trusted_directories],
+    disabled_directories: [...SAFETY_DEFAULTS.disabled_directories],
+  },
+  privacy: { ...PRIVACY_DEFAULTS },
+  dependencies: {},
+};
 
 export interface ResolvedVisibility {
   showScores: boolean;
@@ -387,7 +434,7 @@ export function loadConfig(options: LoadConfigOptions = {}): LoadedConfig {
     throw new ConfigError(`Invalid config in ${filePath}: reserved key at ${reserved}`);
   }
 
-  const validated = ConfigSchema.safeParse(parsedYaml ?? {});
+  const validated = getConfigSchema().safeParse(parsedYaml ?? {});
   if (!validated.success) {
     const details = validated.error.issues
       .map((issue) => `${issue.path.join(".") || "(root)"}: ${issue.message}`)

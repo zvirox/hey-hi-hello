@@ -202,9 +202,15 @@ export function isPathInsideAnyRoot(allowedRoots: string[], candidateRealPath: s
   const normalize = (value: string): string =>
     process.platform === "win32" ? value.toLowerCase() : value;
 
+  // Both sides are canonical absolute paths, so a separator-aware prefix
+  // test is equivalent to the path.relative check (and far cheaper: this
+  // runs per file per root on the cold path).
+  const candidate = normalize(candidateRealPath);
   return allowedRoots.some((root) => {
-    const rel = path.relative(normalize(root), normalize(candidateRealPath));
-    return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
+    const base = normalize(root);
+    if (candidate === base) return true;
+    const prefix = base.endsWith(path.sep) ? base : base + path.sep;
+    return candidate.startsWith(prefix);
   });
 }
 
@@ -218,15 +224,23 @@ function collectSkillFiles(
   viaSymlink: boolean,
   root: DiscoveryRoot,
   dirs: CachedDirectory[],
+  dirAlreadyReal: boolean,
 ): void {
   if (depth > MAX_SCAN_DEPTH) return;
 
+  // Callers pass canonical paths (resolved root, realpath'd symlink target,
+  // or a direct child of an already-canonical directory), so re-resolving
+  // here would be pure overhead on the cold path.
   let realDir: string;
-  try {
-    realDir = fs.realpathSync(currentDir);
-  } catch {
-    issues.push({ path: currentDir, reason: "Unreadable directory (realpath failed)" });
-    return;
+  if (dirAlreadyReal) {
+    realDir = currentDir;
+  } else {
+    try {
+      realDir = fs.realpathSync(currentDir);
+    } catch {
+      issues.push({ path: currentDir, reason: "Unreadable directory (realpath failed)" });
+      return;
+    }
   }
   if (visitedDirs.has(realDir)) return;
   visitedDirs.add(realDir);
@@ -297,6 +311,7 @@ function collectSkillFiles(
           true,
           root,
           dirs,
+          true,
         );
       } else if (targetStat.isFile() && entry.name.toLowerCase() === "skill.md") {
         results.push({ filePath: realTarget, root, viaSymlink: true });
@@ -315,6 +330,7 @@ function collectSkillFiles(
         viaSymlink,
         root,
         dirs,
+        true,
       );
     } else if (entry.isFile() && entry.name.toLowerCase() === "skill.md") {
       results.push({ filePath: fullPath, root, viaSymlink });
@@ -332,15 +348,22 @@ function parseSkillFile(
 ): SkillRecord | null {
   const filePath = hit.filePath;
 
+  // Discovery already canonicalized the containing directory (and, for
+  // symlinked hits, the file itself), so a direct child needs no second
+  // realpath here; symlinked hits keep the re-resolve before reading.
   let realFilePath: string;
-  try {
-    realFilePath = fs.realpathSync(filePath);
-  } catch (err) {
-    issues.push({
-      path: filePath,
-      reason: `Failed to resolve file: ${err instanceof Error ? err.message : String(err)}`,
-    });
-    return null;
+  if (hit.viaSymlink) {
+    try {
+      realFilePath = fs.realpathSync(filePath);
+    } catch (err) {
+      issues.push({
+        path: filePath,
+        reason: `Failed to resolve file: ${err instanceof Error ? err.message : String(err)}`,
+      });
+      return null;
+    }
+  } else {
+    realFilePath = filePath;
   }
 
   // Re-check immediately before reading; the discovery pass is not a trust boundary.
@@ -558,6 +581,7 @@ export function scanSkills(
       entry.isSymlink,
       entry.root,
       dirs,
+      true,
     );
 
     // collectSkillFiles already returns canonical paths, so the dedupe key

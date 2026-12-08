@@ -1,6 +1,23 @@
 import { createHash } from "node:crypto";
-import { parse as parseYaml } from "yaml";
-import { z } from "zod";
+import { createRequire } from "node:module";
+
+/**
+ * `yaml` and `zod` load lazily on first parse: a warm-cache scan never
+ * parses frontmatter, and the hook path should not pay to load either.
+ */
+const require = createRequire(import.meta.url);
+
+let cachedYamlParse: ((text: string) => unknown) | undefined;
+function parseYaml(text: string): unknown {
+  cachedYamlParse ??= (require("yaml") as typeof import("yaml")).parse;
+  return cachedYamlParse(text);
+}
+
+let cachedZod: typeof import("zod") | undefined;
+function zod(): typeof import("zod") {
+  cachedZod ??= require("zod") as typeof import("zod");
+  return cachedZod;
+}
 
 /** Hard cap on a single SKILL.md file. Larger files are rejected before reading. */
 export const MAX_SKILL_BYTES = 256 * 1024;
@@ -20,33 +37,44 @@ export const MAX_EXTRA_DEPTH = 6;
 /** Maximum number of entries kept per array/object in unknown frontmatter. */
 export const MAX_EXTRA_ENTRIES = 64;
 
-const TagsSchema = z.preprocess((value) => {
-  if (value === undefined || value === null) return undefined;
+function buildFrontmatterSchema() {
+  const { z } = zod();
+  const TagsSchema = z.preprocess((value) => {
+    if (value === undefined || value === null) return undefined;
 
-  if (Array.isArray(value)) {
-    // Slice before mapping so a hostile array cannot force a large allocation.
-    const capped = value.length > MAX_TAGS ? value.slice(0, MAX_TAGS + 1) : value;
-    return capped.map((item) => (typeof item === "string" ? item.trim() : String(item)));
-  }
+    if (Array.isArray(value)) {
+      // Slice before mapping so a hostile array cannot force a large allocation.
+      const capped = value.length > MAX_TAGS ? value.slice(0, MAX_TAGS + 1) : value;
+      return capped.map((item) => (typeof item === "string" ? item.trim() : String(item)));
+    }
 
-  if (typeof value === "string") {
-    const parts = value.split(",");
-    return (parts.length > MAX_TAGS ? parts.slice(0, MAX_TAGS + 1) : parts)
-      .map((item) => item.trim())
-      .filter(Boolean);
-  }
+    if (typeof value === "string") {
+      const parts = value.split(",");
+      return (parts.length > MAX_TAGS ? parts.slice(0, MAX_TAGS + 1) : parts)
+        .map((item) => item.trim())
+        .filter(Boolean);
+    }
 
-  return value;
-}, z.array(z.string().max(MAX_TAG_LENGTH)).max(MAX_TAGS).optional());
+    return value;
+  }, z.array(z.string().max(MAX_TAG_LENGTH)).max(MAX_TAGS).optional());
 
-export const FrontmatterSchema = z
-  .object({
-    name: z.string().trim().min(1).max(256),
-    description: z.string().trim().min(1).max(4096),
-    category: z.string().trim().max(64).optional(),
-    tags: TagsSchema,
-  })
-  .passthrough();
+  return z
+    .object({
+      name: z.string().trim().min(1).max(256),
+      description: z.string().trim().min(1).max(4096),
+      category: z.string().trim().max(64).optional(),
+      tags: TagsSchema,
+    })
+    .passthrough();
+}
+
+let cachedFrontmatterSchema: ReturnType<typeof buildFrontmatterSchema> | undefined;
+
+/** The frontmatter schema, built (and zod loaded) on first parse. */
+export function getFrontmatterSchema(): ReturnType<typeof buildFrontmatterSchema> {
+  cachedFrontmatterSchema ??= buildFrontmatterSchema();
+  return cachedFrontmatterSchema;
+}
 
 export interface ParsedSkill {
   id: string;
@@ -184,7 +212,7 @@ export function parseSkillContent(content: string): ParseResult {
     };
   }
 
-  const validated = FrontmatterSchema.safeParse(parsedYaml);
+  const validated = getFrontmatterSchema().safeParse(parsedYaml);
   if (!validated.success) {
     return {
       ok: false,

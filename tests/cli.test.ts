@@ -1628,6 +1628,72 @@ describe("lazy update module", () => {
   });
 });
 
+describe("lazy zod/yaml loading", () => {
+  it("version, scan and hook work with zod and yaml uninstalled (default path)", () => {
+    // No static zod/yaml imports left in the bundle entry.
+    const cliText = fs.readFileSync(path.resolve("dist/cli.js"), "utf8");
+    expect(cliText).not.toContain('from "zod"');
+    expect(cliText).not.toContain('from "yaml"');
+
+    // Isolated bundle copy whose node_modules links everything except zod/yaml.
+    const isolated = path.join(root, "isolated-lazy");
+    fs.mkdirSync(isolated, { recursive: true });
+    for (const file of fs.readdirSync("dist")) {
+      if (file.endsWith(".js")) {
+        fs.copyFileSync(path.join("dist", file), path.join(isolated, file));
+      }
+    }
+    const isolatedModules = path.join(isolated, "node_modules");
+    fs.mkdirSync(isolatedModules);
+    for (const entry of fs.readdirSync("node_modules")) {
+      if (entry === "zod" || entry === "yaml") continue;
+      const target = path.resolve("node_modules", entry);
+      const type = fs.statSync(target).isDirectory() ? "junction" : "file";
+      fs.symlinkSync(target, path.join(isolatedModules, entry), type);
+    }
+
+    const cli = path.join(isolated, "cli.js");
+    const env = {
+      ...process.env,
+      HOME: home,
+      USERPROFILE: home,
+      CI: "",
+      NO_COLOR: "1",
+      VITEST: "",
+    };
+
+    const version = spawnSync(process.execPath, [cli, "--version"], {
+      encoding: "utf8",
+      cwd: project,
+      env,
+      timeout: 30_000,
+    });
+    expect(version.status, version.stderr).toBe(0);
+    expect(version.stdout).toMatch(/^\d+\.\d+\.\d+/);
+
+    const scan = spawnSync(process.execPath, [cli, "scan", "--json"], {
+      encoding: "utf8",
+      cwd: project,
+      env,
+      timeout: 30_000,
+    });
+    expect(scan.status, scan.stderr).toBe(0);
+
+    const hook = spawnSync(process.execPath, [cli, "hook"], {
+      encoding: "utf8",
+      cwd: project,
+      input: JSON.stringify({
+        hook_event_name: "UserPromptSubmit",
+        prompt: "design an accessible settings dashboard",
+        cwd: project,
+      }),
+      env,
+      timeout: 30_000,
+    });
+    expect(hook.status, hook.stderr).toBe(0);
+  });
+});
+
 describe("configured vault path", () => {
   it("moves and discovers skills through vault.path from --config", () => {
     writeSkill(home, ".claude/skills/alpha", "name: alpha\ndescription: alpha skill");

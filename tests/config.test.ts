@@ -3,9 +3,9 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   ConfigError,
-  ConfigSchema,
   DEFAULT_CONFIG,
   createTrustResolver,
+  getConfigSchema,
   loadConfig,
   resolveConfigPath,
   resolveTrust,
@@ -49,7 +49,7 @@ describe("DEFAULT_CONFIG", () => {
   });
 
   it("accepts an empty document and fills every section", () => {
-    const parsed = ConfigSchema.parse({});
+    const parsed = getConfigSchema().parse({});
     expect(parsed.safety.trusted_directories).toEqual([]);
     expect(parsed.ranking.strategy).toBe("bm25");
   });
