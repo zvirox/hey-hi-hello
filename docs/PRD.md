@@ -512,7 +512,7 @@ A single "< 50ms" number conflates two different measurements and cannot be met 
 - **In-process ranking latency is the primary quality metric** — it isolates scanner and scorer performance from runtime startup.
 - **CLI wall-clock latency is the primary product-feel metric** — it is what the agent actually waits for.
 - Both are measured on the reference machine defined by the benchmark harness, cold cache and warm cache, and reported separately. Neither may be quoted without naming which metric it is.
-- **Phase 0 measured status:** in-process ranking is ~5–7ms over 162 skills, which meets the `< 50ms` target. A full cold `rank` was ~180–210ms on the reference Linux machine because every invocation walks all 157+ files. Phase 1's `index.json` cache landed and brought warm runs to ~149–153ms on the current 170-skill inventory, but the first uncached run is still ~216ms, so the `< 150ms` target is **not met** cold. The CLI's `totalWallClockMs` is measured from Node process start (including module loading) but excludes shell spawn overhead, so external harnesses will report a slightly larger number.
+- **Phase 0 measured status:** in-process ranking is ~13ms over 275 skills (2026-12-08 measurement; was ~5–7ms over 162), which meets the `< 50ms` target. A full cold `rank` was ~180–210ms on the reference Linux machine because every invocation walks all 157+ files. Phase 1's `index.json` cache landed and brought warm runs to ~116–159ms (median ~129ms) on the current 275-skill inventory, but the first uncached run is still ~245–265ms, so the `< 150ms` target is **not met** cold. The CLI's `totalWallClockMs` is measured from Node process start (including module loading) but excludes shell spawn overhead, so external harnesses will report a slightly larger number.
 - No background daemon is required in Phase 0 or Phase 1; the `< 50ms` wall-clock tier is reserved for Phase 3+.
 
 ---
@@ -523,10 +523,10 @@ A single "< 50ms" number conflates two different measurements and cannot be met 
 - Single TypeScript CLI (`hey-hi-hello rank "<prompt>"`) with in-memory `SKILL.md` frontmatter scanner and calibrated lexical scorer.
 - Read-only `scan`, JSON error contract, cross-root symlink validation, hard-link rejection, size caps, and the scriptable `init` installer.
 - Entry-point `SKILL.md` for `/hey-hi-hello`.
-- **Exit Criteria:** in-process ranking `< 50ms` over 157+ skills (**met**, ~5–7ms); `< 150ms` CLI cold start (**not met**, ~216ms cold vs ~149–153ms warm with the Phase 1 cache); testing on 10 real tasks (**pending**).
+- **Exit Criteria:** in-process ranking `< 50ms` over 157+ skills (**met**, ~13ms over 275 skills); `< 150ms` CLI cold start (**not met** cold, ~245–265ms vs ~116–159ms warm with the Phase 1 cache); testing on 10 real tasks (**done** 2026-12-08 in OpenCode — 4/10 exact top-1 hits, 1 better-than-expected pick, 5 empty on messy phrasing; see `docs/VERIFICATION.md`).
 
 ### Phase 1 — Vault, Config & Reliable Manual Mode
-- **Done:** `index.json` cache to remove the per-invocation 157-file walk. Warm runs measure ~149–153 ms; the first uncached run is still ~216 ms, so the `< 150ms` cold-start target remains **unmet**.
+- **Done:** `index.json` cache to remove the per-invocation 157-file walk. Warm runs measure ~116–159 ms (median ~129 ms, 275 skills); the first uncached run is still ~245–265 ms, so the `< 150ms` cold-start target remains **unmet**.
 - **Done:** interactive `init` wizard and hook options, on top of the Phase 0 `--yes`, `--agents`, and `--vault` installer.
 - **Done:** `inventory`, `explain`, `doctor`, and `vault move` / `vault restore` commands.
 - **Done:** Zod config validation, tri-state trust with `strict_trust` gating, dependency resolution, token budgeting, and the atomic vault manifest.

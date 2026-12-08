@@ -116,14 +116,14 @@ Every dependency is chosen to keep `npx` downloads fast and guarantee zero C++ c
 | **CLI Framework** | `commander` | Lightweight subcommand routing (`init`, `rank`, `scan`, `explain`, `vault`, `doctor`). |
 | **Interactive Prompts** | `node:readline/prompts` | One confirmation question for `init`; `@clack/prompts` (Phase 1) for richer TTY flows. |
 | **Parsing & Validation** | `yaml` + `zod` | Safe `SKILL.md` frontmatter parsing and strict config validation. |
-| **Ranking Engine** | Pure TypeScript calibrated lexical scorer | Zero external dependencies; ranks 162 skills in ~5–7 ms in-process. |
+| **Ranking Engine** | Pure TypeScript calibrated lexical scorer | Zero external dependencies; ranks 275 skills in ~13 ms in-process. |
 | **Index Cache** | JSON (`~/.hey-hi-hello/index.json`) | **No `better-sqlite3` in v1.** Avoids native C++ build failures on Windows. Upgrade to Node's built-in `node:sqlite` only if inventories exceed 1,000+ skills. |
 | **Testing & Lint** | `vitest` + `biome` | Fast, minimal configuration. |
 
 ### Performance Expectations
 
-* **In-process ranking latency:** `< 50 ms` for 157+ skills (measured ~5–7 ms over 162 skills).
-* **CLI wall-clock latency (cold start):** target `< 150 ms` via Node.js global install; ~216 ms cold vs ~149–153 ms warm with the Phase 1 `index.json` cache, so the target is met warm only.
+* **In-process ranking latency:** `< 50 ms` for 157+ skills (measured ~13 ms over 275 skills).
+* **CLI wall-clock latency (cold start):** target `< 150 ms` via Node.js global install; ~245–265 ms cold (cache miss) vs ~116–159 ms warm (median ~129 ms) with the `index.json` cache on the 275-skill reference inventory, so the target is met warm only.
 
 ## 5. Repository Structure (`zvirox/hey-hi-hello`)
 

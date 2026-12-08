@@ -3,7 +3,7 @@
 **Repository:** `https://github.com/zvirox/hey-hi-hello`  
 **Package:** `hey-hi-hello` (TypeScript / Node.js 20+ LTS)  
 **Aligned With:** `docs/PRD.md`, `docs/DISTRIBUTION.md`, `docs/ARCHITECTURE.md`  
-**Status:** Phase 0 and Phase 1 complete; Phase 4 shipped as 0.2.0 (2026-12-07, including the fix3 update mechanism). Phase 2 is partial (Claude Code and Codex hooks done; OpenCode plugin implemented against the documented API but not yet exercised in a live session; no shared `src/adapters/` contract) and Phase 3 is partial (fix-plan eval done, human-reviewed benchmark pending). Still open: the `< 150 ms` cold-start target (measured ~216 ms cold), the 10-real-tasks validation, per-agent manual verification evidence, and real macOS/Windows hardware installs.
+**Status:** Phase 0 and Phase 1 complete; Phase 4 shipped as 0.2.0 (2026-12-07, including the fix3 update mechanism). Phase 2 is partial (Claude Code and Codex hooks done; OpenCode plugin implemented against the documented API but not yet exercised in a live session; no shared `src/adapters/` contract) and Phase 3 is partial (fix-plan eval done, human-reviewed benchmark pending). Still open: the `< 150 ms` cold-start (cache-miss) target (measured ~245–265 ms cold vs ~116–159 ms warm on 275 skills), per-agent manual verification evidence beyond Claude Code, and real macOS/Windows hardware installs.
 
 ---
 
@@ -53,8 +53,8 @@ Every phase must preserve these reconciled rules from the core specifications:
 ### Exit Criteria
 - [x] Scans and ranks the user's 162 installed skills with **zero file mutations**.
 - [x] **In-process ranking latency:** `< 50 ms` (measured ~5–7 ms).
-- [ ] **CLI wall-clock latency (cold start):** `< 150 ms` (measured ~216 ms cold vs ~149–153 ms warm on the current inventory; the cache removes the file walk, not the process start).
-- [ ] Manual `/hey-hi-hello` tested on **10 real tasks** in Claude Code or OpenCode with verifiable improvement in skill selection.
+- [ ] **CLI wall-clock latency (cold start):** `< 150 ms` (measured 2026-12-08 on the 275-skill inventory after lazy zod/yaml loading: ~245–265 ms cold (cache miss) vs ~116–159 ms warm, median ~129 ms; warm typically meets the target, cache-miss does not — remaining cold cost is first-parse YAML/zod work, profiled 2026-12-08; see `docs/VERIFICATION.md`).
+- [x] Manual `/hey-hi-hello` tested on **10 real tasks** in Claude Code or OpenCode with verifiable improvement in skill selection. ✅ Field-tested 2026-12-08 in OpenCode against the real 275-skill inventory with pre-registered expectations: 4/10 exact top-1 hits, 1 better-than-expected top pick, 5 empty (2 with the expected skill as near-miss) — the same messy-phrasing gap the held-out eval measures. Full table in `docs/VERIFICATION.md`.
 
 ---
 
@@ -78,7 +78,7 @@ Every phase must preserve these reconciled rules from the core specifications:
   - [x] Accessible scriptable flags: `--yes` / `-y`, `--agents <list>`, `--vault`, `--hook <agent>` / `--remove`, `--no-hooks`.
   - [x] Claude Code hook wiring: `hey-hi-hello hook` plus `init --hook claude [--remove]`, which merges into `~/.claude/settings.json` after backing it up.
   - [x] Accessible `@clack/prompts` flow replaces the single confirmation. Verified in a real TTY (tmux): detected agents pre-selected, vault and hook questions, plan summary, cancel installs nothing, `--json`/CI fail closed.
-- [x] **Index Cache:** `~/.hey-hi-hello/index.json` with per-directory `mtime`/`size`/entry-count/name-digest invalidation. Repeat runs measure ~149–153 ms on the current 170-skill inventory; the first uncached run is still ~216 ms, above the `< 150 ms` cold-start target. The extra readdir per directory (versus mtime alone) is what makes a Windows warm run correct — NTFS does not bump a parent directory's mtime when a child directory is created.
+- [x] **Index Cache:** `~/.hey-hi-hello/index.json` with per-directory `mtime`/`size`/entry-count/name-digest invalidation. Repeat runs measure ~116–159 ms (median ~129 ms) on the current 275-skill inventory; the first uncached run is still ~245–265 ms, above the `< 150 ms` cold-start target. The extra readdir per directory (versus mtime alone) is what makes a Windows warm run correct — NTFS does not bump a parent directory's mtime when a child directory is created.
 
 ### Exit Criteria
 - `vault move --all` followed by `vault restore --all` is 100% lossless: unit/integration tests, plus a real 442-skill inventory where all 5,395 entries and 4,339 file hashes matched after restore. ✅

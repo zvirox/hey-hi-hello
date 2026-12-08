@@ -65,14 +65,48 @@ printf '%s' '{"hook_event_name":"UserPromptSubmit","prompt":"design an accessibl
 
 ## Latency figures quoted in the docs
 
-- **Where:** the maintainer's Linux machine against a ~170-skill real
-  inventory (not the synthetic eval fixtures).
+- **Where:** the maintainer's Linux machine against a ~275-skill real
+  inventory (not the synthetic eval fixtures), measured 2026-12-08 after
+  the lazy zod/yaml loading slice.
 - **How:** wall clock of full CLI invocations (`rank`/`scan`), which
   includes Node startup; in-process ranking time is the `inProcessRankMs`
   field of `rank --json`.
-- **Current figures:** ~216 ms first (uncached) run, ~149–153 ms warm runs
-  with the `index.json` cache; in-process ranking ~5–7 ms. The
-  `< 150 ms` cold-start target is **not met** — see `docs/PLAN.md`.
+- **Current figures:** ~245–265 ms first (uncached) run, ~116–159 ms warm
+  runs (median ~129 ms) with the `index.json` cache; in-process ranking
+  ~13 ms; `--version` alone ~44 ms. The `< 150 ms` cold-start (cache-miss)
+  target is **not met** — see `docs/PLAN.md`. The remaining cold cost is
+  first-parse work (lazy zod/yaml load plus YAML parsing of every skill),
+  which lazy loading moved but cannot remove.
+
+## 10-task manual field test (2026-12-08, OpenCode)
+
+Ten realistic task prompts against the real 275-skill inventory. The
+expected skill for each was written down **before** any rank run
+(hit = expected id in `selected` from `rank --top 3`); the top-selected
+skill file was then read and one instruction from it applied as a
+micro-verification. This is the manual-workflow counterpart of the held-out
+eval: on messy real phrasing, selection is strong when vocabulary overlaps
+and empty when it does not.
+
+| # | Task | Expected | Selected (top) | Verdict |
+| :--- | :--- | :--- | :--- | :--- |
+| 1 | "windows ci is red again, looks like a path separator thing in the tests" | systematic-debugging | (none; near: canva 44) | Miss — empty, expected not near either |
+| 2 | "give my last commit a hard review for bugs and security issues before i merge" | code-review-sensei | code-review-sensei (86), review-security (57) | **Hit (top-1).** Its review framework applied to the slice diffs reviewed here |
+| 3 | "the settings screen is impossible with just a keyboard, tab order jumps around" | better-accessibility | (none; near: update-cursor-settings 51, frontend-ui 48) | Miss — empty |
+| 4 | "this changelog paragraph sounds like ai slop, rewrite it like a person wrote it" | humanize | humanize (68), voice-builder (61) | **Hit (top-1).** Its hard rules applied as a scan: the 0.2.0 changelog section has 7 em dashes in 754 words and 11 semicolons — flagged, not rewritten |
+| 5 | "audit the dependencies and config parsing for vulnerabilities" | security-audit | security-audit (62) | **Hit (top-1).** Guidance-mode lens: config trust boundary (reserved keys, 64 KB cap) is test-covered |
+| 6 | "my bash cleanup script deleted the wrong files again when a variable was empty" | shell | (none; near: short-form-video-script 48) | Miss — empty; "bash"↔"shell" vocabulary gap |
+| 7 | "design a hero section for the project landing page that does not look templated" | landing-page-design | design-taste-frontend (93) | Miss vs pre-registration, **better than expected**: the anti-template specialist is arguably the stronger pick |
+| 8 | "the readme needs a maintainer section listing my other projects" | github-readme | (none; near: github-readme 46) | Miss — expected is near-miss #2, 9 points under the floor |
+| 9 | "the dashboard page feels sluggish, hunt down what is slow" | frontend-ui | (none; near: web-motion 43, frontend-ui 42) | Miss — expected is near-miss #2 under the floor |
+| 10 | "run a security review pass over the new hook code before release" | review-security | review-security (75), code-review-sensei (70), review (68) | **Hit (top-1).** The skill directs launching a security-review subagent (unavailable in this harness); its intent was applied manually — hook fail-silent behavior and the 2 MB stdin cap are test-covered |
+
+**Score: 4/10 exact top-1 hits, 1 better-than-expected top pick, 5 empty
+results.** Improvement over no routing is verifiable where selection fires
+(tasks 2, 4, 5, 7, 10); the empties are the same messy-phrasing gap the
+held-out eval measures at 33%. Reproduce with
+`hey-hi-hello rank "<prompt>" --json --top 3` against the installed
+inventory.
 
 ## Agent hook contracts (researched 2026-12-07)
 
