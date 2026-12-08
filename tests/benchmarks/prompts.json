@@ -1,0 +1,262 @@
+[
+  {
+    "prompt": "the borrow checker keeps rejecting my code when i try to move a vec into a closure",
+    "expected": ["rust-development"],
+    "domain": "rust"
+  },
+  {
+    "prompt": "async tokio tasks are piling up and never finishing, how do i structure lifetimes here",
+    "expected": ["rust-development"],
+    "domain": "rust"
+  },
+  {
+    "prompt": "cargo workspace builds fine locally but the tests fail to compile in ci",
+    "expected": ["rust-development"],
+    "domain": "rust"
+  },
+  {
+    "prompt": "i need to fix this ownership error where a reference outlives the data it points to",
+    "expected": ["rust-development"],
+    "domain": "rust"
+  },
+  {
+    "prompt": "rewrite this rust module to use enums instead of error strings for failures",
+    "expected": ["rust-development"],
+    "domain": "rust"
+  },
+
+  {
+    "prompt": "design pagination for our public typescript api endpoints",
+    "expected": ["api-design"],
+    "domain": "typescript-apis"
+  },
+  {
+    "prompt": "our graphql resolvers fire hundreds of queries for one page, how do i batch them",
+    "expected": ["graphql-api"],
+    "domain": "typescript-apis"
+  },
+  {
+    "prompt": "versioning strategy for a rest api that external clients already depend on",
+    "expected": ["api-design"],
+    "domain": "typescript-apis"
+  },
+  {
+    "prompt": "nullable fields keep blowing up the graphql schema, what conventions should we use",
+    "expected": ["graphql-api"],
+    "domain": "typescript-apis"
+  },
+  {
+    "prompt": "consistent error shapes across our typescript api services",
+    "expected": ["api-design"],
+    "domain": "typescript-apis"
+  },
+
+  {
+    "prompt": "jetpack compose screen recomposes the whole list on every keystroke",
+    "expected": ["mobile-android"],
+    "domain": "kotlin-android"
+  },
+  {
+    "prompt": "android activity loses its state every time the device rotates",
+    "expected": ["mobile-android"],
+    "domain": "kotlin-android"
+  },
+  {
+    "prompt": "gradle build takes ten minutes after i added a dependency",
+    "expected": ["mobile-android"],
+    "domain": "kotlin-android"
+  },
+  {
+    "prompt": "state hoisting in compose — my text field keeps resetting",
+    "expected": ["mobile-android"],
+    "domain": "kotlin-android"
+  },
+
+  {
+    "prompt": "make the settings page actually usable with a keyboard only",
+    "expected": ["accessibility-audit"],
+    "domain": "ui-ux"
+  },
+  {
+    "prompt": "color contrast on our buttons fails wcag checks",
+    "expected": ["accessibility-audit"],
+    "domain": "ui-ux"
+  },
+  {
+    "prompt": "redesign the dashboard layout so it stops looking like a boring template",
+    "expected": ["frontend-ui"],
+    "domain": "ui-ux"
+  },
+  {
+    "prompt": "screen reader announces nothing when the form errors appear",
+    "expected": ["accessibility-audit"],
+    "domain": "ui-ux"
+  },
+  {
+    "prompt": "polish the component spacing to match our design system",
+    "expected": ["frontend-ui"],
+    "domain": "ui-ux"
+  },
+
+  {
+    "prompt": "look for injection holes and broken authorization before we launch",
+    "expected": ["security-audit"],
+    "domain": "security"
+  },
+  {
+    "prompt": "users can see other tenants data if they tweak ids in requests",
+    "expected": ["security-audit", "auth-security"],
+    "domain": "security"
+  },
+  {
+    "prompt": "secrets are ending up in logs and error responses",
+    "expected": ["security-audit"],
+    "domain": "security"
+  },
+  {
+    "prompt": "implement oauth login with refresh token rotation",
+    "expected": ["auth-security"],
+    "domain": "security"
+  },
+  {
+    "prompt": "password hashing and jwt validation review for the auth service",
+    "expected": ["auth-security"],
+    "domain": "security"
+  },
+
+  {
+    "prompt": "the test fails intermittently in ci but passes on this machine, help me isolate it",
+    "expected": ["debugging"],
+    "domain": "debugging"
+  },
+  {
+    "prompt": "production bug with no stack trace, only happens under load sometimes",
+    "expected": ["debugging"],
+    "domain": "debugging"
+  },
+  {
+    "prompt": "bisect which change broke the parser last week",
+    "expected": ["debugging"],
+    "domain": "debugging"
+  },
+  {
+    "prompt": "the webhook handler silently drops events, no errors anywhere",
+    "expected": ["debugging"],
+    "domain": "debugging"
+  },
+  {
+    "prompt": "minimize this crashing input to the smallest failing case",
+    "expected": ["debugging"],
+    "domain": "debugging"
+  },
+
+  {
+    "prompt": "the api response got slow after the last deploy, find the hot path",
+    "expected": ["performance-profiling"],
+    "domain": "performance"
+  },
+  {
+    "prompt": "react page re-renders the entire list on every scroll tick",
+    "expected": ["react-performance"],
+    "domain": "performance"
+  },
+  {
+    "prompt": "heap grows until the service dies, need a memory profile",
+    "expected": ["performance-profiling"],
+    "domain": "performance"
+  },
+  {
+    "prompt": "bundle size doubled and the first paint is awful",
+    "expected": ["react-performance"],
+    "domain": "performance"
+  },
+  {
+    "prompt": "cpu spikes every night around the same time, profile it",
+    "expected": ["performance-profiling"],
+    "domain": "performance"
+  },
+
+  {
+    "prompt": "this sql query takes nine seconds, read the plan and fix the join",
+    "expected": ["sql-optimization"],
+    "domain": "databases"
+  },
+  {
+    "prompt": "adding an index on the hot table locks writes for minutes",
+    "expected": ["database-migrations"],
+    "domain": "databases"
+  },
+  {
+    "prompt": "n+1 queries everywhere on the orders endpoint",
+    "expected": ["sql-optimization"],
+    "domain": "databases"
+  },
+  {
+    "prompt": "zero-downtime migration to split this table in prod postgres",
+    "expected": ["database-migrations"],
+    "domain": "databases"
+  },
+  {
+    "prompt": "the backfill script is timing out halfway through",
+    "expected": ["database-migrations"],
+    "domain": "databases"
+  },
+
+  {
+    "prompt": "docker image is huge and rebuilds always bust the cache",
+    "expected": ["docker-deploy"],
+    "domain": "linux-packaging"
+  },
+  {
+    "prompt": "write a dockerfile that runs as non-root with a health check",
+    "expected": ["docker-deploy"],
+    "domain": "linux-packaging"
+  },
+  {
+    "prompt": "bash deploy script deletes the wrong folder when a variable is unset",
+    "expected": ["shell-scripting"],
+    "domain": "linux-packaging"
+  },
+  {
+    "prompt": "portable shell script that works under sh and bash with proper quoting",
+    "expected": ["shell-scripting"],
+    "domain": "linux-packaging"
+  },
+
+  {
+    "prompt": "github actions builds take twenty minutes, cache the dependencies",
+    "expected": ["ci-pipelines"],
+    "domain": "ci-cd"
+  },
+  {
+    "prompt": "matrix builds across node versions with required status checks",
+    "expected": ["ci-pipelines"],
+    "domain": "ci-cd"
+  },
+  {
+    "prompt": "the pipeline passes locally in act but fails on the runner",
+    "expected": ["ci-pipelines"],
+    "domain": "ci-cd"
+  },
+  {
+    "prompt": "flaky checks blocking merges, make the pipeline reproducible",
+    "expected": ["ci-pipelines"],
+    "domain": "ci-cd"
+  },
+
+  {
+    "prompt": "this service module does everything, split it without changing behavior",
+    "expected": ["refactoring"],
+    "domain": "architecture"
+  },
+  {
+    "prompt": "model the resources and versioning for a new public api",
+    "expected": ["api-design"],
+    "domain": "architecture"
+  },
+  {
+    "prompt": "extract the duplicated validation logic into shared helpers",
+    "expected": ["refactoring"],
+    "domain": "architecture"
+  }
+]

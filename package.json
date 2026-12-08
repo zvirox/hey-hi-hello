@@ -38,6 +38,7 @@
     "eval": "tsx tests/eval/run.ts",
     "eval:tuning": "tsx tests/eval/run.ts tuning",
     "eval:heldout": "tsx tests/eval/run.ts heldout",
+    "benchmark": "npm run build && tsx tests/benchmarks/run.ts",
     "pretest": "npm run build",
     "lint": "biome check .",
     "format": "biome check --write .",
