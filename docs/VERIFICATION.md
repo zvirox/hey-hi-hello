@@ -174,7 +174,13 @@ no contract was assumed from memory.
   including dangling links (216 moved, entry skill kept), `doctor`
   green including `hook (antigravity)` execution. Note the installed
   hook command points at the dev `dist/cli.js` until the next release
-  is installed globally; `init --refresh` repoints it.
+  is installed globally; `init --refresh` repoints it. After updating
+  to v0.3.0 the same day (`hey-hi-hello update`, which also repointed
+  the hook to the PATH binary), `status` showed the completed picture
+  across all five agents: 1,485 of 1,490 skills vaulted, estimated
+  per-turn injection ~184,559 → ~195 tokens, Antigravity native 1 /
+  vault 216, and `doctor` green including entry-skill v0.3.0 stamps and
+  hook execution.
 - **Cursor** (`cursor.com/docs/hooks`): `beforeSubmitPrompt` receives the
   prompt but its output schema is only `{continue, user_message}` — there
   is no field to inject context into the submission. Automatic routing
