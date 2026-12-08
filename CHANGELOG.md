@@ -4,6 +4,24 @@ All notable changes to this project are documented here, newest first. The forma
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- OpenCode plugin backups now live outside the `plugins/` discovery
+  directory (`hey-hi-hello-backups/`): refresh previously renamed the old
+  plugin aside inside `plugins/`, where OpenCode discovered and loaded
+  the backup as a second copy of the plugin.
+
+### Added
+
+- Benchmark evaluation (`npm run benchmark`): a 50-prompt curated set
+  across 11 domains with Precision@5/Recall@5, false-activation rate, and
+  latency metrics. After benchmark-driven tuning (canonical fixture
+  vocabulary for security/debugging misses, `silently→silent` synonym):
+  Recall@5 99%, Hit@3 100%, false-activation 0%; held-out guardrail
+  improved slightly (33.3% → 36.7%) with no held-out-derived changes.
+
 ## [0.3.0] — 2026-12-08
 
 Phase 2 completion: shared adapter contract, session-scoped recursion

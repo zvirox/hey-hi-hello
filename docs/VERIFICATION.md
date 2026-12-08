@@ -203,4 +203,9 @@ no contract was assumed from memory.
   location, vault marking), hook wiring, and fail-closed `init`.
 - `npm run eval` / `npm run eval:heldout` — ranking hit rates on synthetic
   fixtures (tuning set and blind-written held-out set, reported separately).
+- `npm run benchmark` — 50-prompt curated benchmark across 11 domains
+  (2026-12-08, after benchmark-driven tuning): Recall@5 99%, Hit@3 100%,
+  false-activation 0%; held-out guardrail 36.7%. See
+  `tests/benchmarks/README.md` for the metric definitions and the
+  conditional-upgrade decisions (embeddings deferred, sqlite not triggered).
 - GitHub Actions CI — the full suite on Ubuntu, Windows, and macOS.

@@ -538,8 +538,8 @@ A single "< 50ms" number conflates two different measurements and cannot be met 
 - **Done:** the shared `AgentAdapter` contract (`src/adapters/types.ts` + registry) and session-scoped recursion guards — per-session prompt-hash dedupe, a 50-injection cap, unique routing event ids, and 7-day state pruning (prompt hashes only, never prompt text).
 
 ### Phase 3 — Evaluation, Optimization & Expansion
-- **Partial:** fix-plan eval built and run — tuning set **96% top-1/top-3** (48/50, target 85% met) and a blind-written held-out set at **33%** (10/30, below target; never tuned against) — and scoring weights tuned against the tuning set only. **Open:** the human-reviewed 50-prompt benchmark dataset, the metrics runner (Precision@5, Recall@5, false-activation rate), and benchmark-driven weight tuning.
-- **Conditional (open):** SQLite caching and optional local semantic embeddings, only if benchmark recall gaps appear.
+- **Done:** fix-plan eval (tuning set **96% top-1/top-3**, held-out set 33%→36.7% after benchmark tuning, never tuned against), the 50-prompt benchmark dataset across 11 domains, the metrics runner (`npm run benchmark`: Precision@5, Recall@5, false-activation rate, latencies), and benchmark-driven tuning (Recall@5 94%→99%, Hit@3 100%, false-activation 0%). See `tests/benchmarks/README.md`.
+- **Evaluated, deferred:** local semantic embeddings (curated recall is 99% with keywords; revisit if held-out top-3 stays below 50%) and `node:sqlite` (reference inventory 275 skills, far below the ~1,000 trigger).
 - **Open:** expand automatic hooks to Codex, Antigravity, and Cursor as their official APIs support it (depends on the Phase 2 adapters).
 
 ### Phase 4 — Distribution
