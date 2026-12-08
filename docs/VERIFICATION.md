@@ -158,12 +158,6 @@ no contract was assumed from memory.
   live OpenCode session** (a smoke test on the maintainer machine was
   blocked by a managed-service port conflict, 2026-12-07), so "works in
   OpenCode" is not claimed — only "built against the documented API".
-- **Cursor** (`cursor.com/docs/hooks`): `beforeSubmitPrompt` receives the
-  prompt but its output schema is only `{continue, user_message}` — there
-  is no field to inject context into the submission. Automatic routing
-  therefore cannot be built on it; Cursor stays on the manual entry skill.
-  Revisit if Cursor adds a context-injection output field.
-
 - **Antigravity** (`antigravity.google/docs/hooks`, fetched 2026-12-08):
   global hooks live in `~/.gemini/config/hooks.json` as named entries;
   `PreInvocation` receives JSON on stdin (`lastUserInput`,
@@ -173,8 +167,20 @@ no contract was assumed from memory.
   discipline, and `hook --agent antigravity` speaks that contract.
   Verified end to end at CLI level (install → execute → dedupe on the
   second identical invocation, which returns `{}`); a live Antigravity
-  session has not been run yet. Entry-skill installation for Antigravity
-  remains manual/unverified.
+  session has not been run yet. Follow-up the same day: Antigravity
+  became a first-class agent (entry install, discovery root, vault)
+  after vaulting Codex's shared store dangled its 216 farm symlinks —
+  `vault move --all --agent antigravity --yes` then vaulted the farm
+  including dangling links (216 moved, entry skill kept), `doctor`
+  green including `hook (antigravity)` execution. Note the installed
+  hook command points at the dev `dist/cli.js` until the next release
+  is installed globally; `init --refresh` repoints it.
+- **Cursor** (`cursor.com/docs/hooks`): `beforeSubmitPrompt` receives the
+  prompt but its output schema is only `{continue, user_message}` — there
+  is no field to inject context into the submission. Automatic routing
+  therefore cannot be built on it; Cursor stays on the manual entry skill.
+  Revisit if Cursor adds a context-injection output field.
+
 - **Session recursion guards** (built 2026-12-08): when the event carries
   a session id, the hook records prompt hashes (never prompt text) with
   unique event ids under `~/.hey-hi-hello/hook-state/`, suppresses

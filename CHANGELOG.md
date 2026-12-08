@@ -36,7 +36,10 @@ Adds the update mechanism. **Existing users:** run
 - Antigravity adapter (`init --hook antigravity`): merges a
   `PreInvocation` command hook into `~/.gemini/config/hooks.json` per the
   official contract; `hook --agent antigravity` speaks its JSON
-  `injectSteps` protocol. Live-session verification pending.
+  `injectSteps` protocol. Live-session verification pending. Antigravity
+  also became a first-class agent for install/discovery/vault: its
+  `~/.gemini/config/skills` symlink farm (including links left dangling
+  after the shared store was vaulted) now vaults and restores correctly.
 - Session-scoped hook recursion guards: per-session prompt-hash dedupe,
   a 50-injection cap, unique routing event ids, and 7-day state pruning
   (prompt hashes only — prompt text is never stored).

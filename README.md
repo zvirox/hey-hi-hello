@@ -149,7 +149,7 @@ installed.
 | Codex | `init --yes` | Yes, via its `UserPromptSubmit` hook (`init --hook codex`; trust it via `/hooks` in Codex) |
 | OpenCode | `init --yes` | Yes, via a local plugin (`init --hook opencode`; live-session check pending — see [Verification](docs/VERIFICATION.md)) |
 | Cursor | `init --yes` | Not yet — use `/hey-hi-hello` in a prompt |
-| Antigravity | `npx skills add zvirox/hey-hi-hello` | Yes, via its `PreInvocation` hook (`init --hook antigravity`; live-session check pending) |
+| Antigravity | `init --yes` | Yes, via its `PreInvocation` hook (`init --hook antigravity`; live-session check pending) |
 
 ## Commands
 
