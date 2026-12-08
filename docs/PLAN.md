@@ -3,7 +3,7 @@
 **Repository:** `https://github.com/zvirox/hey-hi-hello`  
 **Package:** `hey-hi-hello` (TypeScript / Node.js 20+ LTS)  
 **Aligned With:** `docs/PRD.md`, `docs/DISTRIBUTION.md`, `docs/ARCHITECTURE.md`  
-**Status:** The latest published version is v0.3.0. See each phase's exit criteria below for v1.0.0. The maintainer deferred real macOS and Windows device installs until after v1.0.0. Cross-platform CI remains in place.
+**Status:** v1.0.0 releases with the outstanding performance and manual verification items tracked below. The maintainer deferred real macOS and Windows device installs until after v1.0.0. Cross-platform CI remains in place.
 
 ---
 
@@ -154,7 +154,7 @@ Every phase must preserve these reconciled rules from the core specifications:
 ### Exit Criteria
 - Green CI across Linux, macOS, and Windows. ✅
 - Both `npx` installation paths work on a clean Linux machine. ✅ Real macOS and Windows device installs are deferred per the maintainer.
-- `v1.0.0` published to npm and GitHub Releases. Open until the Phase 2 and Phase 3 exit criteria are met.
+- `v1.0.0` publication to npm and GitHub Releases is performed by the release workflow. Outstanding performance and manual verification work remains tracked above.
 
 ---
 

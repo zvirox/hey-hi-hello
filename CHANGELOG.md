@@ -6,6 +6,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.0.0] — 2026-12-08
+
+The first stable release includes the features below. Held-out top-3 selection
+is 50%, and median cold startup is 174 ms on the 275-skill sample. Real-device
+macOS and Windows installs and some manual agent checks remain follow-up work.
+
 ### Fixed
 
 - OpenCode plugin backups now live outside the `plugins/` discovery
