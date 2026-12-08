@@ -3,6 +3,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { type AppConfig, DEFAULT_CONFIG } from "../src/config.js";
 import { scanSkills } from "../src/scanner.js";
+import type { SkillRecord } from "../src/types.js";
 import { cleanup, makeTempDir, writeSkill } from "./helpers.js";
 
 let root: string;
@@ -22,6 +23,75 @@ afterEach(() => {
 });
 
 describe("scanSkills discovery", () => {
+  it("discovers every expected valid path across the configured roots with or without the index", () => {
+    const fixtures = [
+      [project, ".claude/skills/direct", "project-claude", "project"],
+      [project, ".opencode/skills/direct", "project-opencode", "project"],
+      [project, ".cursor/skills/direct", "project-cursor", "project"],
+      [project, ".agents/skills/direct", "project-shared", "project"],
+      [home, ".claude/skills/direct", "agent-claude", "agent"],
+      [home, ".config/opencode/skills/direct", "agent-opencode", "agent"],
+      [home, ".cursor/skills/direct", "agent-cursor", "agent"],
+      [home, ".gemini/config/skills/direct", "agent-antigravity", "agent"],
+      [project, "extra/one/two/three/four", "custom-relative", "global"],
+      [home, "extra/direct", "custom-home", "global"],
+      [root, "absolute/direct", "custom-absolute", "global"],
+      [home, ".agents/skills/direct", "shared", "shared"],
+      [home, "parked/direct", "vault", "vault"],
+    ] as const;
+    const expected: Pick<SkillRecord, "id" | "scope" | "skillFile">[] = fixtures.map(
+      ([base, directory, id, scope]) => {
+        const file = writeSkill(base, directory, `name: ${id}\ndescription: valid fixture`);
+        return { id, scope, skillFile: fs.realpathSync(file) };
+      },
+    );
+
+    const physical = path.join(home, ".agents/skills");
+    fs.symlinkSync(path.join(physical, "direct"), path.join(physical, "aaa-alias"), "dir");
+    const linkedTarget = writeSkill(physical, "a/b/c/d/e", "name: linked\ndescription: linked");
+    fs.symlinkSync(path.dirname(linkedTarget), path.join(project, "extra", "linked"), "dir");
+    expected.push({
+      id: "linked",
+      scope: "global",
+      skillFile: fs.realpathSync(linkedTarget),
+    });
+    const extra = path.join(project, "extra");
+    const deepTarget = writeSkill(extra, "aaa/b/c/d/e", "name: shallow\ndescription: alias");
+    fs.symlinkSync(path.join(extra, "aaa/b/c/d"), path.join(extra, "zzz-alias"), "dir");
+    fs.symlinkSync(extra, path.join(extra, "zzz-cycle"), "dir");
+    const directFileAliasTarget = path.join(physical, "alias-target.md");
+    fs.writeFileSync(directFileAliasTarget, "---\nname: file-alias\ndescription: valid\n---\n");
+    fs.mkdirSync(path.join(extra, "linked-file"));
+    fs.symlinkSync(directFileAliasTarget, path.join(extra, "linked-file/skill.MD"), "file");
+    expected.push(
+      { id: "file-alias", scope: "global", skillFile: fs.realpathSync(directFileAliasTarget) },
+      { id: "shallow", scope: "global", skillFile: fs.realpathSync(deepTarget) },
+    );
+    writeSkill(project, "extra/node_modules/ignored", "name: ignored\ndescription: ignored");
+    writeSkill(project, "extra/a/b/c/d/e", "name: too-deep\ndescription: beyond depth limit");
+
+    const config: AppConfig = {
+      ...DEFAULT_CONFIG,
+      vault: { enabled: true, path: path.join(home, "parked") },
+    };
+    const options = {
+      cwd: project,
+      homeDir: home,
+      customPaths: ["./extra", "~/extra", path.join(root, "absolute")],
+      config,
+    };
+    expected.sort((left, right) => left.id.localeCompare(right.id));
+    const before = expected.map(({ skillFile }) => fs.readFileSync(skillFile));
+    for (const useCache of [false, true, true]) {
+      const result = scanSkills({ ...options, useCache });
+      expect(result.skills.map(({ id, scope, skillFile }) => ({ id, scope, skillFile }))).toEqual(
+        expected,
+      );
+      expect(result.issues).toEqual([]);
+    }
+    expect(expected.map(({ skillFile }) => fs.readFileSync(skillFile))).toEqual(before);
+  });
+
   it("accepts a symlink into another configured root", () => {
     writeSkill(home, ".agents/skills/shared-a", "name: shared-a\ndescription: shared skill");
     fs.mkdirSync(path.join(home, ".claude/skills"), { recursive: true });

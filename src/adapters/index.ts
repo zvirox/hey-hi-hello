@@ -11,6 +11,7 @@ import {
 } from "../hook-settings.js";
 import {
   OPENCODE_PLUGIN_ID,
+  inspectOpenCodePackage,
   installOpenCodeHook,
   opencodePluginDir,
   removeOpenCodeHook,
@@ -26,6 +27,7 @@ import type { AgentAdapter, HookAgent } from "./types.js";
 export type {
   ActivationMode,
   ActivationResult,
+  AdapterPathOptions,
   AgentAdapter,
   AgentCapabilities,
   HookAgent,
@@ -104,7 +106,7 @@ const opencodeAdapter: AgentAdapter = {
   hookPath: (homeDir, options) => opencodePluginDir(homeDir, options?.xdgConfigHome),
   listCommands: () => [],
   isInstalled: (homeDir, options) =>
-    fs.existsSync(opencodePluginDir(homeDir, options?.xdgConfigHome)),
+    inspectOpenCodePackage(opencodePluginDir(homeDir, options?.xdgConfigHome)),
   hasExistingHook: (homeDir, options) => {
     try {
       return fs

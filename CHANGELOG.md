@@ -12,9 +12,24 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   directory (`hey-hi-hello-backups/`): refresh previously renamed the old
   plugin aside inside `plugins/`, where OpenCode discovered and loaded
   the backup as a second copy of the plugin.
+- OpenCode now searches from the session workspace and submits the session ID
+  for deduplication. Delivery was verified in an installed OpenCode server.
+
+### Changed
+
+- Ranking can select a clear candidate when strong matching terms are
+  surrounded by words absent from the inventory. Held-out top-3 selection
+  rose from 36.7% to 50% and the curated benchmark retained 99% Recall@5.
+- Discovery walks the active roots and caches parsed metadata. Median cold
+  ranking fell from 339.62 ms to 251.29 ms on a 437-skill installed Linux
+  inventory. See [the measurements](docs/VERIFICATION.md#cache-and-scanner-follow-up).
 
 ### Added
 
+- `status` reports automatic routing capabilities and local hook configuration
+  per agent. Hook trust and live delivery are checked in the host agent.
+- CI installs and exercises the npm tarball. The npm and `npx skills add`
+  installation paths were also checked in isolated Linux profiles.
 - Benchmark evaluation (`npm run benchmark`): a 50-prompt curated set
   across 11 domains with Precision@5/Recall@5, false-activation rate, and
   latency metrics. After benchmark-driven tuning (canonical fixture

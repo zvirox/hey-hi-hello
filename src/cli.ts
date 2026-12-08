@@ -527,7 +527,7 @@ function printStatus(report: StatusReport): void {
   );
 
   if (report.agents.length === 0) {
-    writeText("No agent skill directories found.");
+    writeText("No agent configurations or skill inventories found.");
     return;
   }
 
@@ -536,6 +536,15 @@ function printStatus(report: StatusReport): void {
       `  ${agent.agent.padEnd(9)} native ${String(agent.nativeSkills).padStart(3)} skills ~${formatTokens(agent.nativeTokens).padStart(6)} tok` +
         `   vault ${String(agent.vaultSkills).padStart(3)} skills ~${formatTokens(agent.vaultTokens).padStart(6)} tok`,
     );
+    const { automatic, hook, requiresTrustStep } = agent.routing;
+    const hookLabel = {
+      configured: `configured (${automatic})${requiresTrustStep ? "; review trust via /hooks" : ""}`,
+      not_configured: `available (${automatic}), unconfigured`,
+      unsupported: "unavailable",
+      config_error: "configuration error; run doctor",
+    }[hook];
+    const entrySkill = agent.agent === "opencode" ? "@hey-hi-hello" : "/hey-hi-hello";
+    writeText(`    Routing: automatic ${hookLabel}; manual via ${entrySkill}`);
   }
 
   const totals = report.totals;
@@ -842,7 +851,7 @@ program
 
 program
   .command("status")
-  .description("Show installed vs vaulted skills and the estimated per-turn token saving")
+  .description("Show skill counts, estimated token savings, and per-agent routing configuration")
   .option("--config <file>", "Config file (defaults to the platform config path)")
   .option("--json", "Output machine-readable JSON", false)
   .option("--pretty", "Pretty-print JSON output", false)

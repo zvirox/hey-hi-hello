@@ -3,8 +3,10 @@
 **Product Name:** Hey-Hi-Hello (`hey-hi-hello`)  
 **Document Type:** Unified Product Requirements & Technical Architecture Specification  
 **Version:** 1.4 (Phase 1 config & trust)  
-**Status:** Phase 0 Implemented; Phase 1 Partially Delivered (config + trust)  
-**Last Updated:** 2026-12-06  
+**Status:** See [the phased roadmap](PLAN.md) for delivery and verification status.
+
+**Last Updated:** 2026-12-08
+
 **Primary Language:** TypeScript (Node.js LTS)  
 **Initial Environment:** Linux desktop with ~157 installed Agent Skills at time of writing (inventory-dependent)  
 **Target Coding Agents:** Claude Code, OpenAI Codex, Google Antigravity, OpenCode, Cursor  
@@ -530,20 +532,20 @@ A single "< 50ms" number conflates two different measurements and cannot be met 
 - **Done:** interactive `init` wizard and hook options, on top of the Phase 0 `--yes`, `--agents`, and `--vault` installer.
 - **Done:** `inventory`, `explain`, `doctor`, and `vault move` / `vault restore` commands.
 - **Done:** Zod config validation, tri-state trust with `strict_trust` gating, dependency resolution, token budgeting, and the atomic vault manifest.
-- **Open:** verify the manual `/hey-hi-hello` workflow across all 5 target agents (Claude Code verified; per-agent evidence for OpenCode, Codex, Cursor, and Antigravity still open), including `[unknown]` trust annotations in the activation report.
+- **Verification:** See [the roadmap](PLAN.md#3-phase-1--vault-config--reliable-manual-mode) and [the recorded agent checks](VERIFICATION.md) for manual workflow results. The manual and automatic workflows have separate checks.
 
 ### Phase 2 — Automatic Routing & First Hooks
-- **Done:** Claude Code `UserPromptSubmit` hook (`prompt_injection` mode) — fail-silent on error, refuses to rank its own injected block, installs idempotently. The equivalent Codex hook (`init --hook codex`) uses the same proven command against Codex's documented `UserPromptSubmit` contract. Antigravity's `PreInvocation` hook (`init --hook antigravity`) injects via JSON `injectSteps` against the official contract.
-- **Partial:** OpenCode adapter implemented as a local plugin using the documented prompt-admission hook (`init --hook opencode`); not yet exercised in a live OpenCode session, and no `direct_api`/`loaded_verified` reporting exists. Cursor investigated: its `beforeSubmitPrompt` output (`{continue, user_message}`) cannot inject context, so Cursor remains manual by contract, not by omission.
+- **Done:** The Claude Code and Codex `UserPromptSubmit` hooks and the Antigravity `PreInvocation` hook have delivered hints in live sessions. `status` reports whether each adapter is configured and `doctor` checks the installation. See [Verification](VERIFICATION.md).
+- **Done:** OpenCode's local plugin delivers hints through its prompt-admission hook, verified on an installed server with a local model stub. Cursor uses the manual entry skill because its prompt hook cannot inject context.
 - **Done:** the shared `AgentAdapter` contract (`src/adapters/types.ts` + registry) and session-scoped recursion guards — per-session prompt-hash dedupe, a 50-injection cap, unique routing event ids, and 7-day state pruning (prompt hashes only, never prompt text).
 
 ### Phase 3 — Evaluation, Optimization & Expansion
-- **Done:** fix-plan eval (tuning set **96% top-1/top-3**, held-out set 33%→36.7% after benchmark tuning, never tuned against), the 50-prompt benchmark dataset across 11 domains, the metrics runner (`npm run benchmark`: Precision@5, Recall@5, false-activation rate, latencies), and benchmark-driven tuning (Recall@5 94%→99%, Hit@3 100%, false-activation 0%). See `tests/benchmarks/README.md`.
+- **Done:** the tuning and held-out evaluations, the 50-prompt benchmark dataset across 11 domains, and benchmark-driven calibration. See [benchmark results](../tests/benchmarks/README.md) for raw ranking, production selections, false activations, and latency.
 - **Evaluated, deferred:** local semantic embeddings (curated recall is 99% with keywords; revisit if held-out top-3 stays below 50%) and `node:sqlite` (reference inventory 275 skills, far below the ~1,000 trigger).
-- **Open:** expand automatic hooks to Codex, Antigravity, and Cursor as their official APIs support it (depends on the Phase 2 adapters).
+- **Done:** Automatic hooks for Codex and Antigravity. Cursor uses the manual entry skill because its prompt hook cannot inject context.
 
 ### Phase 4 — Distribution
-- **Shipped as 0.1.1 (2026-12-07):** GitHub releases, npm publish with provenance via trusted publishing, cross-platform CI (green on Ubuntu/Windows/macOS), and public documentation; the Linux install path is verified from the registry. **Open:** the `npx skills add` install path, real macOS/Windows hardware installs, and the `v1.0.0` release once the Phase 2/3 exit criteria are met.
+- **Shipped:** GitHub releases, npm trusted publishing with provenance, cross-platform CI, and public documentation. The npm and `npx skills add` paths were verified on clean Linux. The maintainer deferred real macOS and Windows device installs until after v1.0.0. The [release criteria](PLAN.md#6-phase-4--distribution-ci--public-release-v100) are tracked in the roadmap.
 
 ---
 

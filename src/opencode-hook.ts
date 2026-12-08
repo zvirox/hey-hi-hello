@@ -50,7 +50,7 @@ export function renderOpenCodePlugin(commandArgv: readonly string[]): string {
     `const COMMAND: string[] = ${JSON.stringify(commandArgv)};`,
     'const MARKER = "Relevant skills for this task (read before starting):";',
     "",
-    "function runHookCli(prompt: string, sessionID?: unknown): Promise<string> {",
+    "function runHookCli(prompt: string, cwd: string, sessionID: string): Promise<string> {",
     "  return new Promise((resolve) => {",
     '    const child = execFile(COMMAND[0] ?? "", [...COMMAND.slice(1), "hook"], { timeout: 15000 }, (error, stdout) => {',
     '      resolve(error ? "" : stdout);',
@@ -58,9 +58,10 @@ export function renderOpenCodePlugin(commandArgv: readonly string[]): string {
     "    const payload: Record<string, unknown> = {",
     '      hook_event_name: "UserPromptSubmit",',
     "      prompt,",
-    "      cwd: process.cwd(),",
+    "      cwd,",
     "    };",
     '    if (typeof sessionID === "string" && sessionID.length > 0) payload.session_id = sessionID;',
+    '    child.stdin?.once("error", () => resolve(""));',
     "    child.stdin?.end(JSON.stringify(payload));",
     "  });",
     "}",
@@ -72,7 +73,8 @@ export function renderOpenCodePlugin(commandArgv: readonly string[]): string {
     "      try {",
     "        const text = event.prompt.text;",
     '        if (typeof text !== "string" || text.trim().length === 0 || text.includes(MARKER)) return;',
-    "        const hint = (await runHookCli(text, (event as { sessionID?: unknown }).sessionID)).trim();",
+    "        // Prompt hooks run for the session's location, even on a shared server.",
+    "        const hint = (await runHookCli(text, ctx.location.directory, event.sessionID)).trim();",
     '        if (hint) event.prompt.text = text + "\\n\\n" + hint;',
     "      } catch {",
     "        // Fail silent: a broken install must never break a prompt.",
@@ -92,6 +94,23 @@ function readTextOrNull(filePath: string): string | null {
     if ((err as NodeJS.ErrnoException).code === "ENOENT") return null;
     throw err;
   }
+}
+
+/** Distinguish an absent package from an incomplete registration. */
+export function inspectOpenCodePackage(dir: string): boolean {
+  if (!fs.existsSync(dir)) return false;
+  const entry = readTextOrNull(path.join(dir, "index.ts"));
+  if (!entry?.includes(`id: "${OPENCODE_PLUGIN_ID}"`)) {
+    throw new Error(`${dir}: plugin entry is missing or does not identify hey-hi-hello`);
+  }
+  const manifestPath = path.join(dir, "package.json");
+  const manifest = readTextOrNull(manifestPath);
+  const raw: unknown = manifest === null ? null : JSON.parse(manifest);
+  const pkg = raw as { name?: unknown; exports?: Record<string, unknown> } | null;
+  if (pkg?.name !== "hey-hi-hello-opencode" || pkg.exports?.["."] !== "./index.ts") {
+    throw new Error(`${manifestPath}: missing or invalid plugin package definition`);
+  }
+  return true;
 }
 
 /**

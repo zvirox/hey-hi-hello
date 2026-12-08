@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { getAgentAdapter } from "../src/adapters/index.js";
 import { DEFAULT_CONFIG, resolveConfigPath } from "../src/config.js";
 import { collectStatus, estimateSkillTokens, formatTokens } from "../src/status.js";
 import { vaultMove } from "../src/vault.js";
@@ -10,9 +11,12 @@ let home: string;
 
 beforeEach(() => {
   home = makeTempDir("hhh-status-");
+  vi.stubEnv("CODEX_HOME", undefined);
+  vi.stubEnv("XDG_CONFIG_HOME", undefined);
 });
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   cleanup(home);
 });
 
@@ -76,6 +80,44 @@ describe("collectStatus", () => {
 
   it("labels the estimate and never claims it is a measurement", () => {
     expect(collectStatus(home).estimate).toContain("estimate");
+  });
+
+  it("reports configured hooks and manual routing without claiming activation", () => {
+    const codexHome = path.join(home, "custom-codex");
+    getAgentAdapter("codex").install(home, "hey-hi-hello", ["hey-hi-hello"], { codexHome });
+    fs.mkdirSync(path.join(home, ".claude"));
+    fs.mkdirSync(path.join(home, ".cursor"));
+
+    expect(collectStatus(home, { codexHome }).agents).toMatchObject([
+      { agent: "claude", routing: { automatic: "command-stdout", hook: "not_configured" } },
+      {
+        agent: "codex",
+        routing: { automatic: "command-stdout", hook: "configured", requiresTrustStep: true },
+      },
+      {
+        agent: "cursor",
+        routing: { automatic: null, hook: "unsupported", manualFallback: "cli_directive" },
+      },
+    ]);
+  });
+
+  it("reports malformed hook settings without failing the status report", () => {
+    fs.mkdirSync(path.join(home, ".claude"));
+    fs.writeFileSync(path.join(home, ".claude/settings.json"), "{");
+
+    expect(collectStatus(home).agents).toMatchObject([
+      { agent: "claude", routing: { hook: "config_error" } },
+    ]);
+  });
+
+  it("reports an incomplete OpenCode plugin as a configuration error", () => {
+    const adapter = getAgentAdapter("opencode");
+    adapter.install(home, "hey-hi-hello", ["hey-hi-hello"]);
+    fs.rmSync(path.join(adapter.hookPath(home), "package.json"));
+
+    expect(collectStatus(home).agents).toMatchObject([
+      { agent: "opencode", routing: { hook: "config_error" } },
+    ]);
   });
 });
 

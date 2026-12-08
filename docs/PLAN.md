@@ -3,7 +3,7 @@
 **Repository:** `https://github.com/zvirox/hey-hi-hello`  
 **Package:** `hey-hi-hello` (TypeScript / Node.js 20+ LTS)  
 **Aligned With:** `docs/PRD.md`, `docs/DISTRIBUTION.md`, `docs/ARCHITECTURE.md`  
-**Status:** Phase 0 and Phase 1 complete; Phase 4 shipped as 0.2.0 (2026-12-07, including the fix3 update mechanism). Phase 2 is partial (Claude Code, Codex, and Antigravity hooks built against documented contracts — Antigravity live-verified 2026-12-08; OpenCode plugin implemented against the documented API but not yet exercised live; adapter contract and session recursion guards built) and Phase 3 is partial (fix-plan eval, held-out set, benchmark dataset + metrics runner + benchmark-driven tuning done; held-out messy-phrasing gap remains tracked). Still open: the `< 150 ms` cold-start (cache-miss) target (measured ~245–265 ms cold vs ~116–159 ms warm on 275 skills), per-agent manual verification evidence beyond Claude Code, and real macOS/Windows hardware installs.
+**Status:** The latest published version is v0.3.0. See each phase's exit criteria below for v1.0.0. The maintainer deferred real macOS and Windows device installs until after v1.0.0. Cross-platform CI remains in place.
 
 ---
 
@@ -53,7 +53,7 @@ Every phase must preserve these reconciled rules from the core specifications:
 ### Exit Criteria
 - [x] Scans and ranks the user's 162 installed skills with **zero file mutations**.
 - [x] **In-process ranking latency:** `< 50 ms` (measured ~5–7 ms).
-- [ ] **CLI wall-clock latency (cold start):** `< 150 ms` (measured 2026-12-08 on the 275-skill inventory after lazy zod/yaml loading: ~245–265 ms cold (cache miss) vs ~116–159 ms warm, median ~129 ms; warm typically meets the target, cache-miss does not — remaining cold cost is first-parse YAML/zod work, profiled 2026-12-08; see `docs/VERIFICATION.md`).
+- [ ] **CLI wall-clock latency (cold start):** `< 150 ms`. After the scanner and index changes, median cold `rank` improved from 224.57 to 174.31 ms on a 275-skill sample and from 339.62 to 251.29 ms on a 437-skill installed inventory. See [the measurements](VERIFICATION.md#cache-and-scanner-follow-up).
 - [x] Manual `/hey-hi-hello` tested on **10 real tasks** in Claude Code or OpenCode with verifiable improvement in skill selection. ✅ Field-tested 2026-12-08 in OpenCode against the real 275-skill inventory with pre-registered expectations: 4/10 exact top-1 hits, 1 better-than-expected top pick, 5 empty (2 with the expected skill as near-miss) — the same messy-phrasing gap the held-out eval measures. Full table in `docs/VERIFICATION.md`.
 
 ---
@@ -78,12 +78,12 @@ Every phase must preserve these reconciled rules from the core specifications:
   - [x] Accessible scriptable flags: `--yes` / `-y`, `--agents <list>`, `--vault`, `--hook <agent>` / `--remove`, `--no-hooks`.
   - [x] Claude Code hook wiring: `hey-hi-hello hook` plus `init --hook claude [--remove]`, which merges into `~/.claude/settings.json` after backing it up.
   - [x] Accessible `@clack/prompts` flow replaces the single confirmation. Verified in a real TTY (tmux): detected agents pre-selected, vault and hook questions, plan summary, cancel installs nothing, `--json`/CI fail closed.
-- [x] **Index Cache:** `~/.hey-hi-hello/index.json` with per-directory `mtime`/`size`/entry-count/name-digest invalidation. Repeat runs measure ~116–159 ms (median ~129 ms) on the current 275-skill inventory; the first uncached run is still ~245–265 ms, above the `< 150 ms` cold-start target. The extra readdir per directory (versus mtime alone) is what makes a Windows warm run correct — NTFS does not bump a parent directory's mtime when a child directory is created.
+- [x] **Index Cache:** `~/.hey-hi-hello/index.json` caches parsed metadata. Discovery walks the current roots each run and validates file signatures before reusing entries. See [cold and warm measurements](VERIFICATION.md#cache-and-scanner-follow-up).
 
 ### Exit Criteria
 - `vault move --all` followed by `vault restore --all` is 100% lossless: unit/integration tests, plus a real 442-skill inventory where all 5,395 entries and 4,339 file hashes matched after restore. ✅
 - `init` passes both interactive TTY and non-TTY/CI fail-closed tests. ✅
-- Manual `/hey-hi-hello` workflow verified on Claude Code, OpenCode, Codex, Cursor, and Antigravity. ⚠️ Claude Code is verified in-repo (hook wiring and the wizard's real-TTY check), Antigravity routing is live-verified (2026-12-08, see Phase 2), and the Codex/OpenCode hook adapters are built (OpenCode not yet exercised live); per-agent manual-workflow evidence for the others is still open.
+- Manual entry skill verification is tracked separately from automatic hooks. Codex ran the manual command with hooks disabled. OpenCode attached the skill with `@hey-hi-hello` in a live server with a local model stub. A fresh Claude Code manual probe was blocked by authentication. Cursor and Antigravity manual probes still need a working app session. See [Verification](VERIFICATION.md).
 
 ---
 
@@ -97,7 +97,7 @@ Every phase must preserve these reconciled rules from the core specifications:
   - [x] Validate installed Claude Code `UserPromptSubmit` hook contract.
   - [x] Implement `prompt_injection` output returning top ranked skills (Vault/native paths follow once the vault exists).
 - [x] **Codex Hook (`src/hook-settings.ts`):** `init --hook codex` merges a `UserPromptSubmit` command hook into `~/.codex/hooks.json` (same event JSON and plain-stdout context contract as Claude Code, verified against the official Codex hooks docs 2026-12-07). Codex additionally requires the user to trust the hook via `/hooks`; `doctor` has a `hook (codex)` check that executes the wired command.
-- [x] **OpenCode Adapter (`src/opencode-hook.ts`):** `init --hook opencode` installs a local plugin package (`~/.config/opencode/plugins/hey-hi-hello/`) registering the documented prompt-admission hook (`ctx.session.hook("prompt", …)`, official OpenCode plugin docs fetched 2026-12-07), which runs the same fail-silent `hook` command and appends its hint block. ⚠️ Not yet exercised in a live OpenCode session (smoke test blocked by a managed-service port conflict on the maintainer machine); `direct_api` skill-tool activation and `loaded_verified` reporting are not implemented — the plugin never claims a skill loaded.
+- [x] **OpenCode Adapter (`src/opencode-hook.ts`):** `init --hook opencode` installs the local prompt-admission plugin. It ranks from the session workspace and appends the hint to the admitted prompt. Delivery and session deduplication were verified on installed OpenCode v2.4.5 with a loopback model stub. See [Verification](VERIFICATION.md#opencode-hooks-and-manual-skill-attachment).
 - [x] **Cursor & Antigravity Adapters:**
   - [x] Cursor: investigated 2026-12-07 — its `beforeSubmitPrompt` hook output is `{continue, user_message}` only, with no way to inject context, so automatic routing cannot work through it; Cursor stays on the manual entry skill (documented, not an oversight).
   - [x] Antigravity: `PreInvocation` adapter built 2026-12-08 against the official hooks contract (`~/.gemini/config/hooks.json`, JSON `injectSteps`); verified end-to-end at CLI level (install, execute, dedupe) and live in a real Antigravity session the same day after an app restart (injected hint block pointing at vault paths; hook-state record written). Since then a first-class agent: entry-skill install/discovery/`doctor` include it, and the vault covers its symlink farm including links dangling after the shared store was vaulted (verified on the maintainer machine 2026-12-08: 216 links vaulted, entry kept). The installed hook currently points at the dev `dist/cli.js` until the next release's binary is installed; `init --refresh` repoints it.
@@ -105,8 +105,8 @@ Every phase must preserve these reconciled rules from the core specifications:
 - [x] **Failure Recovery:** Ensure hook or ranking errors report cleanly and allow the host agent to proceed with the user's original task. (The hook is fail-silent: it prints nothing and exits `0` on any error.)
 
 ### Exit Criteria
-- Automatic routing fires before substantive coding in real Claude Code and OpenCode sessions without infinite recursion. (Claude Code ✅ verified in a headless session; Codex ⚠️ contract-verified and doctor-executed, live session not yet run; OpenCode ⚠️ implemented against the documented API, live-session verification pending; Antigravity ✅ live-verified 2026-12-08 after an app restart — injected hint block from vault paths with a hook-state record; marker refusal + session dedupe/cap now in place.)
-- `hey-hi-hello status` accurately reports verified capabilities per installed agent. (⚠️ `doctor` now reports per-adapter hook checks — `hook`, `hook (codex)`, `hook (opencode)`, `hook (antigravity)` — but `status` does not yet surface adapter capabilities.)
+- Automatic hint delivery has been observed in installed Claude Code, Codex CLI, OpenCode, and Antigravity hosts. OpenCode's live host used a local model stub and verified same-session deduplication. See [Verification](VERIFICATION.md). ✅
+- `hey-hi-hello status` reports per-agent routing capabilities and local hook configuration. `doctor` checks installation health. Live hook delivery is verified in the host agent and recorded in [Verification](VERIFICATION.md). ✅
 - Zero false `"loaded_verified"` claims across all adapters. ✅ (No adapter implements `direct_api`, and none claims verified loading.)
 
 ---
@@ -116,7 +116,7 @@ Every phase must preserve these reconciled rules from the core specifications:
 **Objective:** Measure ranking quality objectively and tune the engine before public release.
 
 ### Tasks
-- [x] **Fix-plan eval (`tests/eval/`):** 50 prompts over 28 synthetic skills; `npm run eval` reports top-1/top-3 and lists misses. Current: **96% top-1/top-3** (48/50) on the tuning set, target 85% met; **33%** (10/30) on the held-out set (`tests/eval/heldout/`, written blind and never tuned against), below target — mostly empty results where messy phrasing scores under the floor. `rank --json`/`explain` expose `nearMisses` so those empties are diagnosable.
+- [x] **Ranking evaluation (`tests/eval/`):** `npm run eval` reports **96% top-1/top-3** (48/50) on the tuning set and **50%** (15/30) on blind held-out prompts. Held-out selection remains below the 85% target. Its 15 misses all returned no skill. The changes were developed against separate prompts, using only aggregate held-out results as a check.
 - [x] **50-Prompt Benchmark Dataset (`tests/benchmarks/`):** Curate 50 human-reviewed prompts across Rust, TypeScript/APIs, Kotlin/Android, UI/UX, security auditing, debugging, performance, databases, Linux packaging, CI/CD, and architecture. (Built 2026-12-08: `tests/benchmarks/prompts.json`, 50 prompts / 11 domains over the 28 synthetic fixtures; see `tests/benchmarks/README.md`.)
 - [x] **Automated Evaluation Runner:** Compute `Precision@5`, `Recall@5`, false-activation rate, in-process latency, and cold-start latency. (`npm run benchmark`: baseline Recall@5 94%, Hit@1 86%, false-activation 0%, in-process mean 1.38 ms, cold-start 124.6 ms on the fixture inventory.)
 - [x] **Scoring Weight Tuning:** Adjust the scorer's signal weights (`intent`, `description`, `tech`, `category`, `workspace`) based on benchmark error analysis. (Done 2026-12-08 from benchmark misses only: canonical fixture vocabulary for security-audit/debugging + `silently→silent` synonym. Benchmark → Recall@5 99%, Hit@3 100%; held-out guardrail 33.3% → 36.7%, tuning set unchanged at 96%.)
@@ -130,7 +130,7 @@ Every phase must preserve these reconciled rules from the core specifications:
 
 ### Exit Criteria
 - **Precision@5:** $\ge 85\%$ on the 50-prompt benchmark. (✅ Judged by Recall@5/Hit@3: **99% / 100%** after tuning. Precision@5 as literally defined is capped near 20% by single-label expected sets — measured 20.0%, at ceiling — so the ≥85% bar is applied to Recall@5/Hit@3, stated here rather than silently redefined.)
-- **Discovery Coverage:** 100% of valid fixture and configured paths. (⚠️ Covered by scanner fixture tests, not by a standalone coverage metric.)
+- **Discovery Coverage:** All 16 expected paths in the configured discovery fixture were found with the index disabled, empty, and populated. The installed-inventory comparison also matched all 437 discovered records. ✅
 - **Zero regressions** in privacy (zero external network calls) and read-only scanning guarantees. ✅ (Precise claim, enforced by a src-wide no-fetch/http guard test: hey-hi-hello never uses the network on its own; only the opt-in `update` command spawns npm, and only when run. `scan`/`rank` remain read-only.)
 
 ---
@@ -142,7 +142,7 @@ Every phase must preserve these reconciled rules from the core specifications:
 ### Tasks
 - [x] **Tarball Hygiene:** `package.json` `"files": ["dist", "SKILL.md", "README.md", "LICENSE"]` keeps `docs/` and `tests/` out of npm downloads; `CONTRIBUTING.md`, `SECURITY.md`, and `CHANGELOG.md` stay GitHub-only, and the CI pack job fails if that changes.
 - [x] **Cross-Platform CI (GitHub Actions):** `.github/workflows/ci.yml` runs `biome check`, `tsc --noEmit`, and `vitest run` on Ubuntu and Windows against Node 20.x and 22.x, and on macOS (Intel image `macos-15-intel`) against 22.x; every job green since the matrix first ran.
-- [x] **Dual Install Verification:** `npm install hey-hi-hello` on Linux verified from the published registry: 0.2.0 installs into an isolated global prefix, `--version` prints, `update --check` detects the npm-global install, `init --yes` writes the (version-stamped) entry skill into a scratch `HOME`, and `doctor` passes its entry-skill checks. Still open: `npx skills add zvirox/hey-hi-hello -g`, and a real install on macOS and Windows hardware.
+- [x] **Dual Install Verification:** On Linux, both the published npm CLI and `npx skills add zvirox/hey-hi-hello -g` were exercised in clean profiles. CI includes an npm tarball install and CLI smoke check. Real macOS and Windows device installs are deferred. See [Verification](VERIFICATION.md#clean-linux-installs-from-github-and-npm).
 - [x] **Public Documentation:** `README.md` (quick start, vault guide, agent matrix), `CONTRIBUTING.md`, `SECURITY.md`, and `CHANGELOG.md` all present and linked from the README.
 - [x] **Automated Release:** `.github/workflows/release.yml` publishes from a trusted publisher on a GitHub Release with `npm publish --provenance`; no npm token is stored in the repo. The trusted publisher is attached at npmjs.com (GitHub Actions, `zvirox/hey-hi-hello`, `release.yml`, environment `release`) and was validated by the `v0.1.1` publish on 2026-12-07; `v0.2.0` shipped the same way the same day, so `latest` is served through OIDC.
 - [x] **Update Mechanism (`src/update.ts`, fix3):**
@@ -153,8 +153,8 @@ Every phase must preserve these reconciled rules from the core specifications:
 
 ### Exit Criteria
 - Green CI across Linux, macOS, and Windows. ✅
-- Both `npx` installation paths work out of the box on a clean machine. ⚠️ `npm install` and `npx hey-hi-hello` verified on Linux from the registry (the latter from a clean directory, prints the version); the `npx skills add` path and real macOS/Windows hardware installs are still open.
-- `v1.0.0` published to npm and GitHub Releases. ❌ Currently at 0.2.0, published ahead of schedule; 1.0.0 waits on the Phase 2/3 exit criteria.
+- Both `npx` installation paths work on a clean Linux machine. ✅ Real macOS and Windows device installs are deferred per the maintainer.
+- `v1.0.0` published to npm and GitHub Releases. Open until the Phase 2 and Phase 3 exit criteria are met.
 
 ---
 

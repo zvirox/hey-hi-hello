@@ -1,5 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
+import { PassThrough } from "node:stream";
+import { runInNewContext } from "node:vm";
+import ts from "typescript";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   installOpenCodeHook,
@@ -19,18 +22,91 @@ afterEach(() => {
   cleanup(home);
 });
 
-describe("renderOpenCodePlugin", () => {
-  it("renders a fail-silent prompt-admission plugin for the given command", () => {
-    const source = renderOpenCodePlugin(["node", "/some/path/cli.js"]);
+async function registerPromptHook(
+  directory: string,
+  runCli: (input: string) => { error?: Error; stdout?: string },
+) {
+  type PromptEvent = { sessionID: string; prompt: { text: string } };
+  const handlers = new Map<string, (event: PromptEvent) => Promise<void>>();
+  const exports: Record<string, unknown> = {};
+  const execFile = (
+    _command: string,
+    _args: string[],
+    _options: object,
+    callback: (error: Error | null, stdout: string) => void,
+  ) => {
+    const stdin = new PassThrough().setEncoding("utf8");
+    let input = "";
+    stdin.on("data", (chunk: string) => {
+      input += chunk;
+    });
+    stdin.on("end", () => {
+      const result = runCli(input);
+      callback(result.error ?? null, result.stdout ?? "");
+    });
+    return { stdin };
+  };
+  const source = ts.transpileModule(renderOpenCodePlugin(["hey-hi-hello"]), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS },
+  }).outputText;
+  runInNewContext(source, {
+    exports,
+    process,
+    require: (name: string) =>
+      name === "@opencode/plugin"
+        ? { Plugin: { define: (definition: unknown) => definition } }
+        : { execFile },
+  });
+  const plugin = exports.default as {
+    setup(ctx: {
+      location: { directory: string };
+      session: { hook(name: string, handler: (event: PromptEvent) => Promise<void>): void };
+    }): Promise<void>;
+  };
+  await plugin.setup({
+    location: { directory },
+    session: { hook: (name, handler) => void handlers.set(name, handler) },
+  });
+  const hook = handlers.get("prompt");
+  if (hook === undefined) throw new Error("The plugin did not register a prompt hook");
+  return hook;
+}
 
-    expect(source).toContain('id: "hey-hi-hello"');
-    expect(source).toContain('ctx.session.hook("prompt"');
-    expect(source).toContain(JSON.stringify(["node", "/some/path/cli.js"]));
-    expect(source).toContain("UserPromptSubmit");
-    expect(source).toContain("session_id");
-    expect(source).toContain("sessionID");
-    expect(source).toContain("Relevant skills for this task (read before starting):");
-    expect(source).toContain("event.prompt.text");
+describe("renderOpenCodePlugin", () => {
+  it("appends hook output using the OpenCode session location and ID", async () => {
+    const hook = await registerPromptHook(home, (input) => ({ stdout: input }));
+    const event = { sessionID: "ses_test", prompt: { text: "Route this project task" } };
+    await hook(event);
+
+    const [text, payload] = event.prompt.text.split("\n\n");
+    expect(text).toBe("Route this project task");
+    expect(JSON.parse(payload ?? "{}")).toEqual({
+      hook_event_name: "UserPromptSubmit",
+      prompt: "Route this project task",
+      cwd: home,
+      session_id: "ses_test",
+    });
+  });
+
+  it("skips blank prompts and prompts with an existing routing hint", async () => {
+    const hook = await registerPromptHook(home, () => ({ stdout: "unexpected extra hint" }));
+    const prompts = ["  ", "Relevant skills for this task (read before starting):"];
+    for (const text of prompts) {
+      const event = { sessionID: "ses_test", prompt: { text } };
+      await hook(event);
+      expect(event.prompt.text).toBe(text);
+    }
+  });
+
+  it("leaves the prompt intact when the hook command fails", async () => {
+    const hook = await registerPromptHook(home, () => ({
+      error: new Error("hook command failed"),
+      stdout: "partial hint",
+    }));
+    const event = { sessionID: "ses_test", prompt: { text: "Route this project task" } };
+    await hook(event);
+
+    expect(event.prompt.text).toBe("Route this project task");
   });
 });
 

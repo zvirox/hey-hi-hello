@@ -48,11 +48,23 @@ BOLA/IDOR, credentials leaking into logs) and the `debugging` fixture
 `silently → silent`. Guardrail: the held-out set moved 33.3% → 36.7%
 top-3 and the tuning set stayed at 96% — no held-out-derived changes.
 
+### Follow-up calibration
+
+The scorer can now discount query words absent from the inventory when a
+leading candidate has multiple corroborating terms. The default score floor
+stays at 55. In the separate development set the expected selection rose
+from 7/28 to 19/28, and all 24 negative controls still selected nothing.
+On the curated benchmark, Recall@5 and Hit@3 stayed at 99% and 100%, with
+zero false activations. Cases returning nothing dropped from 18/50 to 14/50.
+The tuning set stayed at 48/50 and held-out top-3 reached 15/30 (50%).
+The remaining 15 held-out cases returned nothing. The calibration used the
+development set and checked held-out prompts only in aggregate afterward.
+
 ## Conditional scaling upgrades — evaluated, deferred
 
 - **Local semantic embeddings:** the benchmark's curated prompts score
   Recall@5 99% with the keyword scorer, so recall does not lag there.
-  The known gap is messy-phrasing *coverage* (held-out set 36.7%, mostly
+  The known gap is messy-phrasing *coverage* (held-out set 50%, with
   empty results under the score floor), which embeddings could narrow —
   at the cost of a model download/runtime dependency that conflicts
   with the zero-native-dependency and no-network-on-its-own invariants.
