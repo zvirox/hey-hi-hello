@@ -55,9 +55,11 @@ to somewhere off-machine. There is no server, no account, and no telemetry.
   the filesystem, they are dry-run without `--yes`, they record an atomic
   manifest, restore verifies content hashes, and they refuse when the
   destination or original path would be clobbered. Hook installs back up
-  first (Claude Code `settings.json` and Codex `hooks.json` are copied
-  before merging; a replaced OpenCode plugin directory is renamed aside,
-  never deleted).
+  first (Claude Code `settings.json`, Codex `hooks.json`, and Antigravity
+  `hooks.json` are copied before merging; a replaced OpenCode plugin
+  directory is renamed aside, never deleted). Hook routing is
+  session-scoped: identical re-admitted prompts are deduplicated by hash
+  and injections are capped per session.
 - **Config is treated as untrusted input.** It is parsed with `zod`, capped at
   64 KB, and reserved JavaScript object keys are rejected before parsing so a
   config file cannot reach the prototype chain.

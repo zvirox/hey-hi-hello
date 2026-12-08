@@ -29,6 +29,17 @@ Adds the update mechanism. **Existing users:** run
   `doctor` gained per-adapter checks (`hook`, `hook (codex)`,
   `hook (opencode)`). Cursor was investigated and stays manual: its
   `beforeSubmitPrompt` output cannot inject context.
+- Shared adapter contract (`src/adapters/`): `AgentAdapter`,
+  `AgentCapabilities`, and `ActivationResult` with a registry consumed by
+  `init` (install + refresh), the wizard, and `doctor`. No adapter
+  implements `direct_api` or claims `loaded_verified`.
+- Antigravity adapter (`init --hook antigravity`): merges a
+  `PreInvocation` command hook into `~/.gemini/config/hooks.json` per the
+  official contract; `hook --agent antigravity` speaks its JSON
+  `injectSteps` protocol. Live-session verification pending.
+- Session-scoped hook recursion guards: per-session prompt-hash dedupe,
+  a 50-injection cap, unique routing event ids, and 7-day state pruning
+  (prompt hashes only — prompt text is never stored).
 - `tests/eval/heldout/` — a 30-prompt held-out eval set, written blind
   (without looking at the ranker's synonym/stop-word lists) in the phrasing
   real users type. `npm run eval` prints tuning and held-out hit rates

@@ -138,6 +138,24 @@ no contract was assumed from memory.
   therefore cannot be built on it; Cursor stays on the manual entry skill.
   Revisit if Cursor adds a context-injection output field.
 
+- **Antigravity** (`antigravity.google/docs/hooks`, fetched 2026-12-08):
+  global hooks live in `~/.gemini/config/hooks.json` as named entries;
+  `PreInvocation` receives JSON on stdin (`lastUserInput`,
+  `conversationId`, `cwd`) and injects context via stdout
+  `injectSteps[].systemMessage`. Our adapter (`init --hook antigravity`)
+  merges a `PreInvocation` command handler with the usual backup/remove
+  discipline, and `hook --agent antigravity` speaks that contract.
+  Verified end to end at CLI level (install → execute → dedupe on the
+  second identical invocation, which returns `{}`); a live Antigravity
+  session has not been run yet. Entry-skill installation for Antigravity
+  remains manual/unverified.
+- **Session recursion guards** (built 2026-12-08): when the event carries
+  a session id, the hook records prompt hashes (never prompt text) with
+  unique event ids under `~/.hey-hi-hello/hook-state/`, suppresses
+  identical re-admissions, caps injections at 50 per session, and prunes
+  state older than 7 days. Live smoke: identical second event in one
+  session returned empty; a new session routed again.
+
 ## Automated coverage behind these claims
 
 - `tests/cli.test.ts` — CLI output contracts, including real-output checks

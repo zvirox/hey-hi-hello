@@ -104,6 +104,8 @@ hey-hi-hello/
 │   ├── hook.ts               # Prompt-submit hook command (Claude Code/Codex events; fail-silent context injection)
 │   ├── hook-settings.ts      # Merge/remove command hooks in ~/.claude/settings.json or ~/.codex/hooks.json, with backups
 │   ├── opencode-hook.ts      # Install/remove the local OpenCode plugin package (prompt-admission hook)
+│   ├── adapters/             # AgentAdapter contract + registry (types.ts, index.ts, antigravity.ts)
+│   ├── update.ts             # Lazy-loaded update command (detect/install/verify/refresh)
 │   ├── text.ts               # Control-character sanitizer shared by CLI and hook output
 │   ├── scanner.ts            # Root resolution, symlink safety, duplicate precedence
 │   ├── parser.ts             # YAML frontmatter parser, sanitizer, token estimator
@@ -212,32 +214,35 @@ what stops a single weak description match from looking like a perfect one.
 * Symlinked skills are moved as links (the target is recorded, never copied through). Across devices the move copies, verifies the hash, and only then removes the original.
 
 ### 4.6 Automatic Activation Hooks
-> **Status:** Phase 2. Claude Code prompt injection is implemented (`hey-hi-hello hook` + `init --hook claude`); direct API activation for other agents is not.
-Each coding agent adapter implements a shared contract:
+> **Status:** Phase 2. Prompt injection is implemented for Claude Code, Codex, OpenCode (plugin), and Antigravity (`src/adapters/`); direct API activation is not implemented by any adapter, and none claims `loaded_verified`.
+
+Each coding agent adapter implements the shared contract in `src/adapters/types.ts`, registered in `src/adapters/index.ts`:
 
 ```typescript
-export type ActivationMechanism =
-  | "direct_api"        // Programmatic load via agent plugin/tool API (e.g., OpenCode)
-  | "prompt_injection"  // Hook stdout directive injected before model turn (e.g., Claude Code)
-  | "cli_directive";    // Manual /hey-hi-hello CLI output instructing agent to read SKILL.md
+export type ActivationMode = "direct_api" | "prompt_injection" | "cli_directive";
 
 export interface ActivationResult {
-  skillId: string;
-  skillFile: string;
-  status:
-    | "loaded_verified"
-    | "prompt_injected"
-    | "invocation_requested"
-    | "deferred_budget"
-    | "failed"
-    | "unavailable";
-  mechanism: ActivationMechanism;
-  reason: string;
+  mode: ActivationMode;
+  text?: string;      // injected hint block (prompt_injection)
+  skillIds: string[]; // ranked skills the hint points at
+}
+
+export interface AgentAdapter {
+  id: HookAgent; // "claude" | "codex" | "opencode" | "antigravity"
+  label: string;
+  capabilities: AgentCapabilities; // automatic delivery mode, trust step, manual fallback
+  hookPath(homeDir, options?): string;
+  install(homeDir, invocation, invocationArgv, options?): HookChange;
+  remove(homeDir, options?): HookChange;
+  // + listCommands / isInstalled / hasExistingHook for doctor + refresh
 }
 ```
 
-* **Claude Code implementation (`hook.ts` + `hook-settings.ts`):** `init --hook claude` merges a single `UserPromptSubmit` command into `~/.claude/settings.json` after backing the file up as `settings.json.bak-<timestamp>` (mode `0600`). The merge is idempotent, updates a stale command in place, and `--remove` deletes only our entry. The command reads Claude Code's event JSON from stdin, ranks the prompt against the cached inventory, and prints at most three `- <skill> — <absolute SKILL.md>` lines under a fixed marker line; plain stdout at exit `0` is added to Claude's context. It skips trivial prompts and empty results, and is fail-silent: every error path prints nothing and exits `0`, so it can never block a prompt.
-* **Recursion Prevention (Automatic Hooks):** Hook adapters attach a session-scoped routing state and event ID guard so injected directives never re-trigger the router in an infinite loop. (Implemented so far: the hook refuses to rank a prompt that already contains its marker line. Session-scoped state is still pending.)
+* **Claude Code implementation (`hook.ts` + `hook-settings.ts`):** `init --hook claude` merges a single `UserPromptSubmit` command into `~/.claude/settings.json` after backing the file up as `settings.json.bak-<timestamp>` (mode `0600`). The merge is idempotent, updates a stale command in place, and `--remove` deletes only our entry. The command reads the event JSON from stdin, ranks the prompt against the cached inventory, and prints at most three `- <skill> — <absolute SKILL.md>` lines under a fixed marker line; plain stdout at exit `0` is added to Claude's context. It skips trivial prompts and empty results, and is fail-silent: every error path prints nothing and exits `0`, so it can never block a prompt.
+* **Codex:** the identical command contract against `~/.codex/hooks.json`, plus Codex's mandatory `/hooks` trust step (declared in capabilities).
+* **OpenCode:** a local server plugin (`ctx.session.hook("prompt", …)`) appends the same hint block to the admitted prompt text; the plugin shells out to the same fail-silent `hook` command.
+* **Antigravity:** a `PreInvocation` command hook in `~/.gemini/config/hooks.json` (`hey-hi-hello hook --agent antigravity`) speaking JSON in/out: `lastUserInput`/`conversationId` in, `injectSteps` system message out — capabilities declare `command-json`. Cursor has no adapter: its `beforeSubmitPrompt` hook cannot inject context.
+* **Recursion Prevention (Automatic Hooks):** the hook refuses to rank a prompt that already contains its marker line, and — when the event carries a session id (Claude Code/Codex `session_id`, Antigravity `conversationId`, OpenCode plugin-forwarded `sessionID`) — a session-scoped state file (`~/.hey-hi-hello/hook-state/<hash>.json`, prompt hashes only, never prompt text) suppresses identical re-admissions, caps injections at 50 per session, records a unique routing event id per injection, and prunes state older than 7 days. State failures degrade to stateless; the fail-silent contract is unaffected. Installs are idempotent (unchanged detection on settings merges and plugin files).
 
 ---
 

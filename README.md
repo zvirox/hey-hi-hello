@@ -120,8 +120,10 @@ Codex gets the same treatment: `hey-hi-hello init --hook codex` merges a
 `UserPromptSubmit` command hook into `~/.codex/hooks.json` (Codex then asks
 you to review and trust it via `/hooks`). `hey-hi-hello init --hook opencode`
 installs a small local OpenCode plugin that appends the same hint block to
-admitted prompts. Cursor's prompt hook can block a submission but cannot add
-context, so Cursor stays on the entry skill below.
+admitted prompts. Antigravity gets the same via `init --hook antigravity`
+(its `PreInvocation` hook injects through JSON steps). Cursor's prompt hook
+can block a submission but cannot add context, so Cursor stays on the entry
+skill below.
 
 After `hey-hi-hello init --hook claude`, just type your task normally:
 
@@ -147,7 +149,7 @@ installed.
 | Codex | `init --yes` | Yes, via its `UserPromptSubmit` hook (`init --hook codex`; trust it via `/hooks` in Codex) |
 | OpenCode | `init --yes` | Yes, via a local plugin (`init --hook opencode`; live-session check pending — see [Verification](docs/VERIFICATION.md)) |
 | Cursor | `init --yes` | Not yet — use `/hey-hi-hello` in a prompt |
-| Antigravity | `npx skills add zvirox/hey-hi-hello` | Not yet, and its paths are unverified |
+| Antigravity | `npx skills add zvirox/hey-hi-hello` | Yes, via its `PreInvocation` hook (`init --hook antigravity`; live-session check pending) |
 
 ## Commands
 
@@ -156,7 +158,7 @@ installed.
 | `hey-hi-hello rank "<task>"` | Picks the best few skills for what you asked, with the reasons. |
 | `hey-hi-hello scan` | Lists every skill it found, plus any problems. Read-only. |
 | `hey-hi-hello init --yes` | Installs the entry skill into your agents. |
-| `hey-hi-hello init --hook claude` | Wires automatic routing into Claude Code, Codex, or OpenCode (`--hook claude|codex|opencode`). |
+| `hey-hi-hello init --hook claude` | Wires automatic routing into Claude Code, Codex, OpenCode, or Antigravity (`--hook claude|codex|opencode|antigravity`). |
 | `hey-hi-hello vault move --all` | Moves unused skills into the vault (dry run; `--yes` applies). |
 | `hey-hi-hello status` | Shows the estimated tokens saved per turn. |
 | `hey-hi-hello inventory` | Lists every skill, where it lives, and its trust. |
@@ -199,6 +201,10 @@ Working today, verified on Linux:
   Codex-shaped event tested) and an OpenCode plugin built against the
   documented prompt-admission API (`init --hook opencode`) are implemented;
   the OpenCode plugin has not yet been exercised in a live OpenCode session.
+  An Antigravity `PreInvocation` adapter (`init --hook antigravity`) is also
+  implemented against the official contract; its live-session check is
+  pending too. Hook routing is session-scoped: identical re-admitted prompts
+  are deduplicated and injections are capped per session.
 - Moves skills into the vault and restores them losslessly
   (`vault move/restore`, dry run by default, hash-verified), and `status`
   reports the estimated per-turn token saving. Verified by the maintainer
