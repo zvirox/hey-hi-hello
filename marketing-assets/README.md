@@ -34,11 +34,13 @@ Notes:
 - **M5-b** is not specified in the plan (only M5-a/M5-c are described), so it
   is not included. M10-a uses the tweet's three examples (all verified
   against the sample skills) as the sliding cards.
-- **Buffer posts are text-only for now.** Buffer's `upload_asset` only
-  accepts a *public URL*, so these local files could not be attached via MCP.
-  Attach them in the Buffer UI (edit post → add media) before each due time,
-  or commit/push this folder and attach from the raw GitHub URLs. Tweet 6
-  (poll) has no media by design.
+- **Attached to Buffer (2026-12-09).** This folder was committed and pushed
+  to `main` (commit `e46aa73`) so Buffer could fetch the MP4s from their raw
+  GitHub URLs (`upload_asset` only accepts public URLs). The M1/M2/M3/M4/M5a/
+  M6/M7 videos are attached to scheduled Tweets 1–5 and 7–10 on X
+  (@prakxlife); schedules are unchanged. Tweet 6 (poll) has no media by
+  design. Original visuals only (repo logo is the project's own); terminal
+  clips use the repo's sample skills in a throwaway HOME.
 
 ## Regenerating
 
