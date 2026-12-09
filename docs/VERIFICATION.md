@@ -293,16 +293,56 @@ no contract was assumed from memory.
   state older than 7 days. Live smoke: identical second event in one
   session returned empty; a new session routed again.
 
+## V2 baseline freeze (v1.0.0) — 2026-12-09
+
+Frozen reference point for all V2 work (PLAN §7). The v1.0.0 state was
+first reproduced by external review on 2026-12-08, then re-run here on
+2026-12-09 after the V2-P0 hotfix slices; deltas are explained, none
+material.
+
+- **Commit:** `628995b` (v1.0.0 tag). **Environment:** Linux
+  7.3.8-1-cachyos x86_64, Node v26.14.0, npm 12.2.3. (This machine's
+  system Node currently needs an `LD_LIBRARY_PATH` symlink workaround
+  for a missing `libsimdjson.so.37`; all commands below ran with it.
+  Environment caveat, not a repo property.)
+- **Tests at freeze:** 317 passed / 3 skipped at `628995b` (reviewer);
+  324 passed / 2 skipped on the working tree after the V2-P0 hotfix
+  slices and this freeze test (326 total).
+- **Eval (28 synthetic fixtures):** tuning set 96% top-1/top-3 (48/50);
+  validation set — formerly "held-out", renamed in V2-P0 because
+  aggregate checks during tuning mean it is no longer blind — 50%
+  top-3 (15/30), all 15 misses empty results.
+- **Benchmark (50 curated prompts, in-sample):** Precision@5 20.0%
+  (single-label ceiling), Recall@5 99%, Hit@1 92%, Hit@3 100%,
+  false-activation 0%, empty 28% (14/50), in-process mean 1.58 ms /
+  p95 2.22 ms, cold-start CLI on the 28-fixture inventory 85.2 ms
+  (median of 3; run-to-run variance on this machine is wide).
+- **Package contents (`npm pack --dry-run`):** 12 files — `LICENSE`,
+  `README.md`, `SKILL.md`, `package.json`, and `dist/` (cli.js +
+  chunk/wizard/update chunks with sourcemaps). No `docs/` or `tests/`.
+- **Fixture freeze:** `tests/eval/skills` hashes to
+  `0953e07d…fa768` (28 files), recorded in `tests/eval/FIXTURES.sha256`
+  and enforced by `tests/fixture-freeze.test.ts`. The corpus's
+  vocabulary was edited after prompts were seen during earlier tuning;
+  from this freeze, changes require updating the hash with a recorded
+  decision.
+- **Maintainer-reported, not reproduced in this freeze:** ~174 ms
+  median cold routing on a 275-skill sample (see PLAN Phase 0 exit
+  criterion), lossless vault restoration on a 442-skill inventory,
+  and the 10-task field test above.
+
 ## Automated coverage behind these claims
 
 - `tests/cli.test.ts` — CLI output contracts, including real-output checks
   for `explain` (matched terms, decision line) and `inventory` (scope, trust,
   location, vault marking), hook wiring, and fail-closed `init`.
 - `npm run eval` / `npm run eval:heldout` — ranking hit rates on synthetic
-  fixtures (tuning set and blind-written held-out set, reported separately).
+  fixtures (tuning set and validation set — formerly "held-out", since
+  relabelled because aggregate checks during tuning mean it is no longer
+  blind — reported separately).
 - `npm run benchmark` — 50-prompt curated benchmark across 11 domains.
   The follow-up calibration retained Recall@5 99%, Hit@3 100%, and zero
-  false activations. Held-out top-3 selection reached 50%. See
+  false activations. Validation top-3 selection reached 50%. See
   `tests/benchmarks/README.md` for the metric definitions and the
   conditional-upgrade decisions (embeddings deferred, sqlite not triggered).
 - GitHub Actions CI — the full suite on Ubuntu, Windows, and macOS.

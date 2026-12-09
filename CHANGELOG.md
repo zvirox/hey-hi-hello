@@ -21,6 +21,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   and its `npx -y hey-hi-hello@<version>` default (CI/test-checked
   against `package.json`, no unresolved placeholders), and the network
   statements disclose that first-use download.
+- Release guards (V2-P0): the release workflow refuses stable publishes
+  at or below the current npm `latest`, publishes prereleases to the
+  `next` tag, and verifies the `SKILL.md` pin/stamp against
+  `package.json`. Vault move dry runs now carry the routing-miss
+  invisibility notice; the evaluation fixtures are frozen by content
+  hash, and the former "held-out" set is relabelled **validation**
+  (no longer blind after aggregate tuning checks).
 
 ## [1.0.0] — 2026-12-08
 

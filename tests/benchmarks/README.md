@@ -13,7 +13,7 @@ typescript-apis, kotlin-android, ui-ux, security, debugging, performance,
 databases, linux-packaging, ci-cd, architecture), each with the expected
 skill id(s) from the shared 28-skill synthetic corpus in
 `tests/eval/skills/` — the same fixtures the fix-plan eval and the
-held-out set use, so all three sets are directly comparable. Prompts are
+validation set (formerly "held-out") use, so all sets are directly comparable. Prompts are
 written the way users phrase requests (short, sometimes messy), with raw
 ranking measured separately from the production score floor.
 
@@ -56,19 +56,19 @@ stays at 55. In the separate development set the expected selection rose
 from 7/28 to 19/28, and all 24 negative controls still selected nothing.
 On the curated benchmark, Recall@5 and Hit@3 stayed at 99% and 100%, with
 zero false activations. Cases returning nothing dropped from 18/50 to 14/50.
-The tuning set stayed at 48/50 and held-out top-3 reached 15/30 (50%).
-The remaining 15 held-out cases returned nothing. The calibration used the
-development set and checked held-out prompts only in aggregate afterward.
+The tuning set stayed at 48/50 and validation top-3 reached 15/30 (50%).
+The remaining 15 validation cases returned nothing. The calibration used the
+development set and checked validation prompts only in aggregate afterward.
 
 ## Conditional scaling upgrades — evaluated, deferred
 
 - **Local semantic embeddings:** the benchmark's curated prompts score
   Recall@5 99% with the keyword scorer, so recall does not lag there.
-  The known gap is messy-phrasing *coverage* (held-out set 50%, with
+  The known gap is messy-phrasing *coverage* (validation set 50%, with
   empty results under the score floor), which embeddings could narrow —
   at the cost of a model download/runtime dependency that conflicts
   with the zero-native-dependency and no-network-on-its-own invariants.
-  **Decision (2026-12-08): not adopted.** Revisit trigger: held-out
+  **Decision (2026-12-08): not adopted.** Revisit trigger: validation
   top-3 still below 50% after keyword-side tuning, or inventories where
   curated-prompt Recall@5 drops below 85%.
 - **`node:sqlite` cache:** the trigger is inventories over ~1,000 skills;

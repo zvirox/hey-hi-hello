@@ -218,9 +218,10 @@ Working today, verified on Linux:
   `status` reports each agent's routing capabilities and configured hooks.
 - `scan` and `rank` leave skill files and agent settings untouched.
 - `npm run eval` scores **96% top-3** on the 50-prompt tuning set and
-  **50%** on the separate 30-prompt held-out set, below the **85%** target.
-  After calibration, the held-out rate rose from 36.7% and the remaining
-  misses all returned no skill. `rank --json` and `explain` show near misses.
+  **50%** on the separate 30-prompt validation set (formerly "held-out":
+  written blind, since checked in aggregate during tuning, so no longer
+  blind), below the **85%** target. After calibration, the validation
+  rate rose from 36.7% and the remaining misses all returned no skill. `rank --json` and `explain` show near misses.
   See the [benchmark notes](tests/benchmarks/README.md) for the methodology.
 
 Still manual: Cursor keeps using the entry skill — its `beforeSubmitPrompt`

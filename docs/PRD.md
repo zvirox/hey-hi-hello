@@ -540,8 +540,8 @@ A single "< 50ms" number conflates two different measurements and cannot be met 
 - **Done:** the shared `AgentAdapter` contract (`src/adapters/types.ts` + registry) and session-scoped recursion guards — per-session prompt-hash dedupe, a 50-injection cap, unique routing event ids, and 7-day state pruning (prompt hashes only, never prompt text).
 
 ### Phase 3 — Evaluation, Optimization & Expansion
-- **Done:** the tuning and held-out evaluations, the 50-prompt benchmark dataset across 11 domains, and benchmark-driven calibration. See [benchmark results](../tests/benchmarks/README.md) for raw ranking, production selections, false activations, and latency.
-- **Evaluated, deferred:** local semantic embeddings (curated recall is 99% with keywords; revisit if held-out top-3 stays below 50%) and `node:sqlite` (reference inventory 275 skills, far below the ~1,000 trigger).
+- **Done:** the tuning and validation evaluations (validation formerly "held-out"), the 50-prompt benchmark dataset across 11 domains, and benchmark-driven calibration. See [benchmark results](../tests/benchmarks/README.md) for raw ranking, production selections, false activations, and latency.
+- **Evaluated, deferred:** local semantic embeddings (curated recall is 99% with keywords; revisit if validation top-3 stays below 50%) and `node:sqlite` (reference inventory 275 skills, far below the ~1,000 trigger).
 - **Done:** Automatic hooks for Codex and Antigravity. Cursor uses the manual entry skill because its prompt hook cannot inject context.
 
 ### Phase 4 — Distribution
