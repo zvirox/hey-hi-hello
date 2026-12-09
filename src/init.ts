@@ -129,8 +129,13 @@ function defaultSourceSkillFile(): string {
 
 const INVOCATION_PLACEHOLDER = "{{HEY_HI_HELLO_COMMAND}}";
 const VERSION_PLACEHOLDER = "{{HEY_HI_HELLO_VERSION}}";
-/** The verbatim-safe default in the packaged template; init replaces it. */
-const DEFAULT_INVOCATION = "npx -y hey-hi-hello";
+/**
+ * The verbatim-safe default invocation in the packaged template: an
+ * exact-version `npx -y hey-hi-hello@<version>` (pinned at release time,
+ * CI-checked against package.json). `init` replaces the whole pinned
+ * form with the local command so installed copies run offline.
+ */
+const DEFAULT_INVOCATION_PATTERN = /npx -y hey-hi-hello(?:@[^\s]+)?/g;
 
 let cachedPackageVersion: string | undefined;
 
@@ -170,8 +175,9 @@ export interface InvocationOptions {
 /**
  * The command an installed entry skill should run. A globally installed
  * `hey-hi-hello` wins; otherwise this package's own CLI by absolute path
- * (the from-a-checkout install). The packaged template defaults to
- * `npx -y hey-hi-hello` so a verbatim copy works on a clean machine;
+ * (the from-a-checkout install). The packaged template defaults to a
+ * pinned `npx -y hey-hi-hello@<version>` so a verbatim copy works on a
+ * clean machine (downloading that exact version on first use);
  * `init`/`init --refresh` replace that default with this local command so
  * installed copies run the already-installed package offline instead of
  * fetching per invocation. If the checkout moves, the absolute path goes
@@ -203,8 +209,7 @@ export function renderEntrySkill(
   return template
     .split(INVOCATION_PLACEHOLDER)
     .join(command)
-    .split(DEFAULT_INVOCATION)
-    .join(command)
+    .replace(DEFAULT_INVOCATION_PATTERN, command)
     .split(VERSION_PLACEHOLDER)
     .join(version);
 }

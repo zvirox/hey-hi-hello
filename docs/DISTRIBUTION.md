@@ -22,8 +22,10 @@ npx skills add zvirox/hey-hi-hello -g
 
 * Installs the root `SKILL.md` into the user's global agent skills directory.
 * Inside `SKILL.md`, the agent is instructed to invoke
-  `npx -y hey-hi-hello rank "<prompt>" --json --top 3` — that default works
-  on a clean machine with no prior install, so a verbatim copy is runnable.
+  `npx -y hey-hi-hello@<pinned version> rank --stdin --json --top 3` with
+  the task fed through a quoted heredoc — that default works on a clean
+  machine with no prior install (downloading the exact pinned version on
+  first use), so a verbatim copy is runnable.
   `init` (Path B) replaces the default with the faster already-installed
   command (`hey-hi-hello` on PATH, else the absolute `dist/cli.js` path) so
   installed copies run offline. See the [clean Linux install check](VERIFICATION.md#clean-linux-installs-from-github-and-npm).

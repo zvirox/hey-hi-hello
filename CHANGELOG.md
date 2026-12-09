@@ -16,6 +16,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `init --refresh` no longer silently overwrites a stamped hand-edited
   entry skill: any differing file is backed up first (mode `0600`,
   atomic replace, newest 3 backups kept).
+- Verbatim entry-skill fallback is pinned (V2-P0 hotfix b): the packaged
+  `SKILL.md` now carries the exact released version in both its stamp
+  and its `npx -y hey-hi-hello@<version>` default (CI/test-checked
+  against `package.json`, no unresolved placeholders), and the network
+  statements disclose that first-use download.
 
 ## [1.0.0] — 2026-12-08
 

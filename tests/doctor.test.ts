@@ -91,6 +91,9 @@ describe("doctor entry skill version", () => {
     expect(renderEntrySkill('npx -y hey-hi-hello rank "x"', "hey-hi-hello")).toBe(
       'hey-hi-hello rank "x"',
     );
+    expect(renderEntrySkill('npx -y hey-hi-hello@9.9.9 rank "x"', "hey-hi-hello")).toBe(
+      'hey-hi-hello rank "x"',
+    );
   });
 
   it("is ok when the installed copy carries the current stamp", () => {

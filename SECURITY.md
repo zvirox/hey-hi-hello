@@ -45,6 +45,10 @@ to somewhere off-machine. There is no server, no account, and no telemetry.
   nothing.
 - **No network on its own.** hey-hi-hello never uses the network on its
   own. Only `hey-hi-hello update` talks to npm, and only when you run it.
+  One exception: the verbatim-copied entry skill on a machine without
+  hey-hi-hello installed falls back to a pinned
+  `npx -y hey-hi-hello@<version>`, which downloads that exact version on
+  first use.
   Ranking is a local coverage-based keyword scorer over skill frontmatter
   — no embeddings. Prompt text is never written to disk and never leaves
   the machine through ranking.

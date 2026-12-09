@@ -655,7 +655,7 @@ describe("init command", () => {
     expect(bashBlock).not.toBeNull();
     const command = bashBlock?.[1]?.trim() ?? "";
     expect(command).not.toContain("{{");
-    expect(command).toContain("npx -y hey-hi-hello rank --stdin");
+    expect(command).toMatch(/npx -y hey-hi-hello@\d+\.\d+\.\d+ rank --stdin/);
     expect(command).toContain("<<'HEYHIHELLO_TASK'");
     expect(command).toContain("HEYHIHELLO_TASK");
   });
@@ -666,7 +666,7 @@ describe("init command", () => {
     // 23 = 20 original + 1 stamp line (fix3 §1) + 2 heredoc lines (V2-P0
     // hotfix: quoted heredoc so task text cannot execute shell syntax).
     expect(template.split("\n").length).toBeLessThanOrEqual(23);
-    const stampLine = template.split("\n").find((line) => line.includes("hey-hi-hello v{{"));
+    const stampLine = template.split("\n").find((line) => line.includes("<!-- hey-hi-hello v"));
     expect(stampLine).toBeDefined();
     expect(stampLine?.length).toBeLessThanOrEqual(48);
     expect(template).toMatch(
@@ -972,9 +972,14 @@ describe("packaging", () => {
     const pkgRoot = path.resolve();
     expect(fs.existsSync(path.join(pkgRoot, "SKILL.md"))).toBe(true);
     const template = fs.readFileSync(path.join(pkgRoot, "SKILL.md"), "utf8");
-    // Verbatim-safe npx default for the command (fix3 §5); init replaces it.
-    expect(template).toContain("npx -y hey-hi-hello rank --stdin");
-    expect(template).toContain("{{HEY_HI_HELLO_VERSION}}");
+    const pkg = JSON.parse(fs.readFileSync(path.join(pkgRoot, "package.json"), "utf8")) as {
+      version: string;
+    };
+    // Verbatim-safe pinned npx default (V2-P0 hotfix b): the pin and the
+    // stamp must equal the package version, with no unresolved tokens.
+    expect(template).toContain(`npx -y hey-hi-hello@${pkg.version} rank --stdin`);
+    expect(template).toContain(`<!-- hey-hi-hello v${pkg.version} -->`);
+    expect(template).not.toContain("{{");
   });
 });
 

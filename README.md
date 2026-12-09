@@ -181,7 +181,10 @@ Using `npx`? You always get the newest version. Installed from a clone?
 `git pull && npm ci && npm run build`, then `hey-hi-hello init --refresh`.
 
 hey-hi-hello never uses the network on its own. Only `hey-hi-hello update`
-talks to npm, and only when you run it.
+talks to npm, and only when you run it. One exception: the verbatim-copied
+entry skill on a machine without hey-hi-hello installed uses a pinned
+`npx -y hey-hi-hello@<version>` fallback, which downloads that exact
+version on first use.
 
 ## Status
 
