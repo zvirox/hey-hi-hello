@@ -374,6 +374,9 @@ export interface InitRefreshResult {
   warnings: string[];
 }
 
+/** Most entry-skill backups kept per installed copy; older ones are pruned. */
+export const MAX_ENTRY_SKILL_BACKUPS = 3;
+
 /** Timestamped sibling backup path for an entry skill we are about to replace. */
 function backupEntrySkillPath(file: string): string {
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
@@ -386,13 +389,45 @@ function backupEntrySkillPath(file: string): string {
   return candidate;
 }
 
+/** Keep only the newest MAX_ENTRY_SKILL_BACKUPS backups next to the entry file. */
+function pruneEntrySkillBackups(file: string): void {
+  try {
+    const dir = path.dirname(file);
+    const prefix = `${path.basename(file)}.bak-`;
+    const backups = fs
+      .readdirSync(dir)
+      .filter((name) => name.startsWith(prefix))
+      .sort()
+      .reverse();
+    for (const name of backups.slice(MAX_ENTRY_SKILL_BACKUPS)) {
+      fs.rmSync(path.join(dir, name), { force: true });
+    }
+  } catch {
+    // Best-effort cleanup; a racing delete is not a refresh failure.
+  }
+}
+
+/** Atomic replace that keeps the previous file's permissions. */
+function writeEntrySkillAtomically(file: string, content: string): void {
+  let mode = 0o644;
+  try {
+    mode = fs.statSync(file).mode & 0o777;
+  } catch {
+    // Keep the default.
+  }
+  const temporary = `${file}.${process.pid}.tmp`;
+  fs.writeFileSync(temporary, content, { encoding: "utf8", mode });
+  fs.renameSync(temporary, file);
+}
+
 /**
  * Offline refresh of what an upgrade left stale: re-render the entry skill
  * into every agent directory where ours is already installed, and update
  * the command of hooks that are already wired. Never installs into a new
- * agent and never adds a hook. A stamped file is ours and is overwritten
- * directly; an unstamped file (older install or hand-edited) is backed up
- * first so edits are never lost silently.
+ * agent and never adds a hook. Any file whose content differs from the new
+ * render is backed up first (stamped or not — a stamp proves provenance,
+ * not that the user hasn't edited since) and replaced atomically, so
+ * edits are never lost silently. Backups are capped per copy.
  */
 export function runInitRefresh(options: InitRefreshOptions = {}): InitRefreshResult {
   const homeDir = options.homeDir ?? os.homedir();
@@ -423,17 +458,18 @@ export function runInitRefresh(options: InitRefreshOptions = {}): InitRefreshRes
       agents.push({ agent: root.agent, path: file, status: "unchanged" });
       continue;
     }
-    let backupPath: string | undefined;
-    if (parseEntryStamp(existing) === null) {
-      backupPath = backupEntrySkillPath(file);
-      fs.writeFileSync(backupPath, existing, { encoding: "utf8", mode: 0o600 });
-    }
-    fs.writeFileSync(file, entryContent, "utf8");
+    // Any differing file is backed up first — stamped or not. A stamp says
+    // the copy came from us once; the user may have edited it since, and
+    // refresh must never silently destroy those edits (V2-P0 hotfix c).
+    const backupPath = backupEntrySkillPath(file);
+    fs.writeFileSync(backupPath, existing, { encoding: "utf8", mode: 0o600 });
+    writeEntrySkillAtomically(file, entryContent);
+    pruneEntrySkillBackups(file);
     agents.push({
       agent: root.agent,
       path: file,
       status: "updated",
-      ...(backupPath !== undefined ? { backupPath } : {}),
+      backupPath,
     });
   }
 

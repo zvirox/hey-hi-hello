@@ -1465,22 +1465,61 @@ describe("init --refresh", () => {
     hooks: Array<{ status: string; agent?: string }>;
   };
 
-  it("updates a stale stamped copy in place and creates no backup", () => {
-    const file = writeEntry(
-      ".claude/skills",
-      renderEntrySkill(templateContent(), "old-command", "0.0.0"),
-    );
+  it("updates a stale stamped copy and backs the previous content up first", () => {
+    const stale = renderEntrySkill(templateContent(), "old-command", "0.0.0");
+    const file = writeEntry(".claude/skills", stale);
 
     const result = run(["init", "--refresh", "--json"]);
     expectOk(result);
     const output = parseJson(result) as RefreshOutput;
+    const claude = output.agents.find((entry) => entry.agent === "claude");
 
-    expect(output.agents.find((entry) => entry.agent === "claude")?.status).toBe("updated");
+    expect(claude?.status).toBe("updated");
+    expect(claude?.backupPath).toBeDefined();
+    expect(fs.readFileSync(claude?.backupPath ?? "", "utf8")).toBe(stale);
     const refreshed = fs.readFileSync(file, "utf8");
     expect(refreshed).toContain(`v${pkgVersion()}`);
     expect(refreshed).not.toContain("{{");
     expect(refreshed).not.toContain("old-command");
-    expect(fs.readdirSync(path.dirname(file)).filter((f) => f.includes(".bak-"))).toHaveLength(0);
+  });
+
+  it.skipIf(process.platform === "win32")(
+    "preserves a hand edit appended to a stamped copy in the backup",
+    () => {
+      const edited = `${renderEntrySkill(templateContent(), "old-command", "0.0.0")}\nUSER EDIT: always rank security tasks first.\n`;
+      const file = writeEntry(".claude/skills", edited);
+
+      const result = run(["init", "--refresh", "--json"]);
+      expectOk(result);
+      const output = parseJson(result) as RefreshOutput;
+      const claude = output.agents.find((entry) => entry.agent === "claude");
+
+      expect(claude?.status).toBe("updated");
+      expect(fs.readFileSync(claude?.backupPath ?? "", "utf8")).toBe(edited);
+      expect(fs.readFileSync(file, "utf8")).not.toContain("USER EDIT");
+    },
+  );
+
+  it("caps entry-skill backups at the three most recent", () => {
+    const file = writeEntry(
+      ".claude/skills",
+      renderEntrySkill(templateContent(), "old-command", "0.0.0"),
+    );
+    const dir = path.dirname(file);
+    for (let i = 0; i < 5; i++) {
+      fs.writeFileSync(path.join(dir, `SKILL.md.bak-2020-01-0${i + 1}T00-00-00-000Z`), `old ${i}`);
+    }
+
+    const result = run(["init", "--refresh", "--json"]);
+    expectOk(result);
+
+    const backups = fs
+      .readdirSync(dir)
+      .filter((f) => f.includes(".bak-"))
+      .sort();
+    expect(backups).toHaveLength(3);
+    expect(backups[0]).toContain("2020-01-04");
+    expect(backups[2]).not.toContain("2020-");
   });
 
   it("reports unchanged for a same-version copy", () => {

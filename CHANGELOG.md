@@ -6,6 +6,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- `rank --stdin` structured task input (V2-P0 hotfix a): the entry skill now
+  feeds the task through a quoted heredoc instead of double quotes, so
+  shell syntax in task text (`$(...)`, backticks, quotes) is never
+  executed by the caller's shell. Positional prompts keep working for
+  manual use; the hook path (JSON on stdin) was never affected.
+- `init --refresh` no longer silently overwrites a stamped hand-edited
+  entry skill: any differing file is backed up first (mode `0600`,
+  atomic replace, newest 3 backups kept).
+
 ## [1.0.0] — 2026-12-08
 
 The first stable release includes the features below. Held-out top-3 selection
