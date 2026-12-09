@@ -3,7 +3,7 @@
 **Repository:** `https://github.com/zvirox/hey-hi-hello`  
 **Package:** `hey-hi-hello` (TypeScript / Node.js 20+ LTS)  
 **Aligned With:** `docs/PRD.md`, `docs/DISTRIBUTION.md`, `docs/ARCHITECTURE.md`  
-**Status:** v1.0.0 releases with the outstanding performance and manual verification items tracked below. The maintainer deferred real macOS and Windows device installs until after v1.0.0. Cross-platform CI remains in place.
+**Status:** v1.0.0 released (2026-12-08); targeted V2 roadmap added in §7 (first step: the 1.0.1 security hotfix in V2-P0, not yet implemented). Outstanding performance and manual-verification items tracked below. The maintainer deferred real macOS and Windows device installs until after v1.0.0. Cross-platform CI remains in place.
 
 ---
 
@@ -100,7 +100,7 @@ Every phase must preserve these reconciled rules from the core specifications:
 - [x] **OpenCode Adapter (`src/opencode-hook.ts`):** `init --hook opencode` installs the local prompt-admission plugin. It ranks from the session workspace and appends the hint to the admitted prompt. Delivery and session deduplication were verified on installed OpenCode v2.4.5 with a loopback model stub. See [Verification](VERIFICATION.md#opencode-hooks-and-manual-skill-attachment).
 - [x] **Cursor & Antigravity Adapters:**
   - [x] Cursor: investigated 2026-12-07 — its `beforeSubmitPrompt` hook output is `{continue, user_message}` only, with no way to inject context, so automatic routing cannot work through it; Cursor stays on the manual entry skill (documented, not an oversight).
-  - [x] Antigravity: `PreInvocation` adapter built 2026-12-08 against the official hooks contract (`~/.gemini/config/hooks.json`, JSON `injectSteps`); verified end-to-end at CLI level (install, execute, dedupe) and live in a real Antigravity session the same day after an app restart (injected hint block pointing at vault paths; hook-state record written). Since then a first-class agent: entry-skill install/discovery/`doctor` include it, and the vault covers its symlink farm including links dangling after the shared store was vaulted (verified on the maintainer machine 2026-12-08: 216 links vaulted, entry kept). The installed hook currently points at the dev `dist/cli.js` until the next release's binary is installed; `init --refresh` repoints it.
+  - [x] Antigravity: `PreInvocation` adapter built 2026-12-08 against the official hooks contract (`~/.gemini/config/hooks.json`, JSON `injectSteps`); verified end-to-end at CLI level (install, execute, dedupe) and live in a real Antigravity session the same day after an app restart (injected hint block pointing at vault paths; hook-state record written). Since then a first-class agent: entry-skill install/discovery/`doctor` include it, and the vault covers its symlink farm including links dangling after the shared store was vaulted (verified on the maintainer machine 2026-12-08: 216 links vaulted, entry kept). The installed hook initially pointed at the dev `dist/cli.js`; the 1.0.0 `update` refresh repointed it to the PATH binary (`hey-hi-hello hook --agent antigravity`, doctor-verified).
 - [x] **Recursion Prevention & Idempotency:** Add session-scoped routing state, unique routing event IDs, and bounded re-entry guards so injected prompts never loop. (Built 2026-12-08: marker refusal plus per-session prompt-hash dedupe, 50-injection cap, unique routing event ids, and 7-day state pruning in `~/.hey-hi-hello/hook-state/`; installs were already idempotent. See `docs/VERIFICATION.md`.)
 - [x] **Failure Recovery:** Ensure hook or ranking errors report cleanly and allow the host agent to proceed with the user's original task. (The hook is fail-silent: it prints nothing and exits `0` on any error.)
 
@@ -158,7 +158,170 @@ Every phase must preserve these reconciled rules from the core specifications:
 
 ---
 
-## 7. Definition of Done (Per Feature)
+## 7. Targeted V2 Roadmap (post-1.0.0)
+
+**Objective:** Install hundreds of skills, remember none, and reliably activate the right ones without unnecessary context overhead — local-first, explainable hybrid retrieval with truthful activation evidence, within each host's real capabilities.
+
+**Source & analysis verdict (2026-12-09):** Based on the maintainer-supplied V2 engineering plan, reviewed against the shipped v1.0.0 baseline (`628995b`). Verdict: **safe to implement with the amendments below** — no daemon, no mandatory keys/cloud/telemetry/GUI, fail-open routing, explicit approval before models/settings/publishing, temporary HOME in tests. Two corrections are blocking and recorded here so they are not lost: (1) the version line is already at 1.0.0, so V2 milestones run 1.0.x → 1.6.0 with **2.0.0** as the V2 stable; prereleases go on the npm `next` tag, never `latest`; (2) three issues found in shipped 1.0.0 move into a **1.0.1 hotfix before any V2 feature work** (see V2-P0).
+
+### Analysis against the current codebase
+
+**Already shipped — extend, do not rebuild:** the lexical (coverage-based, not BM25) ranker with the 0–100 bands and 55 floor; `AgentAdapter` contract + registry and hook adapters for Claude Code/Codex/OpenCode/Antigravity (Cursor manual by contract); session recursion guards (marker refusal, prompt-hash dedupe, 50-injection cap, unique event IDs); reversible vault with dry-run default, content hashes, and the v0→v1 manifest migration chain; `update` command with install-method detection and exact-version upgrades; entry-skill version stamps + `doctor` freshness check + offline `init --refresh`; tuning/validation/benchmark evaluation harnesses.
+
+**Confirmed gaps — 1.0.1 hotfix first (verified in code 2026-12-09):**
+- Entry skill runs `rank "<task>"` in double quotes: task text containing `$(...)` is executed by the shell mediation of the agent. No `rank --stdin` exists yet. (Hook path unaffected — JSON on stdin.)
+- Root `SKILL.md` runs unpinned `npx -y hey-hi-hello` (newest-on-registry at routing time; a network use the current statements don't cover) and still carries the literal `v{{HEY_HI_HELLO_VERSION}}` stamp placeholder.
+- `init --refresh` overwrites a **stamped** hand-edited entry skill with no backup (`src/init.ts` backs up only unstamped files).
+
+**Absent — build only in the phases below:** task-envelope/intent analysis, fuzzy typo matching, semantic provider/vector cache/model install commands, RRF fusion + contextual reranker, calibrated abstention replacing the 55 floor, project profiles and project-trust recording, token-budget selection beyond current caps, vault transaction journal/`verify`/`recover`/`plan`, `agents` command, `doctor --verbose`, ADR repository, fixture-freeze hash check.
+
+### V2 amendments (design constraints, not optional)
+
+- **Naming:** the current scorer is `lexical`, not BM25. Rename `ranking.strategy` to `lexical` with `bm25` kept as a deprecated alias (+ migration test); true BM25 enters only if an ablation beats the current scorer.
+- **Scores:** RRF yields rank scores, not the 0–100 bands / `minimum_score` 55 floor used by CLI, `explain`, and the hook. Replacing the floor with calibrated abstention is a behaviour change requiring an ADR, a documented mapping, and migration — never a silent swap.
+- **Embeddings are a separate, opt-in install** (own package/command, license/size/native-binary footprint checked per OS), never a dependency of the main package. Model install is a **second network path**: update the network statement, `SECURITY.md`, README, and the CI network-API guard in the same change with a narrow allowlist (update module + model installer only). Routing never downloads; offline mode never fetches. Start hybrid in manual `rank` with a lexical hook — no model loading in the per-prompt hook unless measured latency fits the deadline without a daemon.
+- **Project trust is an explicit local user action**, recorded outside the repository and bound to the canonical project path + profile content hash (editing the file revokes trust). Repository-supplied profiles are untrusted by default and can only narrow, never widen, what is allowed.
+- **Evaluation hygiene:** freeze the 28-fixture corpus (content hash + CI check, changes need a decision record); rename the current "held-out" set to **validation** (it has been inspected in aggregate across revisions and is no longer blind); build a fresh blind set in V2-P2, evaluated only at release gates. Quote four labelled numbers everywhere — tuning set (in-sample), validation set, curated benchmark (in-sample), field test (n=10, maintainer-reported) — never as general accuracy, always with abstention/empty counts beside them.
+- **Vault invisibility warning** lands in Phase 0 docs (below), not Phase 4: with a vault, a routing miss makes a skill invisible to the agent.
+- **Release policy:** stay on the ≥1.0.0 line; refuse to publish a version lower than current `latest`; prereleases on `next` only; publishing/tagging/pushing remain maintainer-approved. Preserve CLI/JSON compatibility where possible; breaking schema/config changes are versioned with migrations.
+- **Out of scope for V2:** GUI, remote marketplace, background daemon, enterprise features — unless separately justified later.
+
+### Tasks by milestone
+
+#### V2-P0 — Baseline freeze, evidence & 1.0.1 security hotfix (blocking; no features)
+
+- [ ] **Baseline freeze record:** commit SHA, Node/OS, test results, package contents; rerun `npm ci`, `npm run check`, `npm run eval`, `npm run benchmark` in isolated fixtures/temp HOME; explain deltas vs the reviewed baseline (tuning 96% top-3; validation 50% top-3, all misses empty; benchmark Hit@3 100% / Recall@5 99% in-sample). Freeze the current benchmark as historical comparison, not a tuning target.
+- [ ] **Release-policy fixes:** refuse publishing below current `latest`; CI check that `package.json` version, entry-skill stamp, and the root `SKILL.md` pin agree.
+- [ ] **Hotfix a — structured task input:** add `rank --stdin` (plain text in, `--json` unchanged) and switch the entry skill to a single-quoted heredoc (`hey-hi-hello rank --stdin --json --top 3 <<'HEYHIHELLO_TASK'`). Adversarial tests: quotes, newlines, `$(...)`, backticks, `$VAR`, `;`, `&&`, Windows quoting — nothing executed, task byte-identical. Keep positional `rank "<task>"` for manual use with documented quoting limits; test the hook JSON path is unaffected.
+- [ ] **Hotfix b — no unpinned npx:** pin the root template to `npx -y hey-hi-hello@<exact version>` (generated at release time, CI-checked against `package.json`), resolve the literal stamp placeholder in the root file, prefer installed/absolute binaries in installed copies, and state the first-run network use plainly in README + `SECURITY.md`.
+- [ ] **Hotfix c — no silent edit loss:** `init --refresh` backs up **any** differing existing file (stamped or not, `SKILL.md.bak-<timestamp>`, `0600`, atomic write, keep only the most recent few); `unchanged` files untouched. Test with a stamped hand-edited file.
+- [ ] **Vault safety notice:** README vault section + `docs/CLI.md` warn that a routing miss leaves a vaulted skill invisible; recommend `--keep <ids...>` / `vault restore <id>`; `vault move` dry run prints the same one-line notice.
+- [ ] **Metrics reconciliation:** apply the four labelled numbers + abstention counts across README/CHANGELOG/benchmark README/VERIFICATION; freeze fixtures with a recorded content hash and CI drift check.
+- [ ] **ADRs + issues:** record decisions for hybrid retrieval, activation evidence, vault transactions, privacy, context budgeting, calibrated abstention vs the 55 floor, optional-embedding packaging + network allowlist, project trust, and the `lexical`/`bm25` rename; open issues with acceptance criteria. (Rename implemented in V2-P2.)
+
+**Exit gate:** reproducible baseline or documented blockers; 1.0.1 tests (a–c) pass in temp HOME; docs/changelog/README agree on versions, agent counts, and the four metric labels.
+
+#### V2-P1 — Security & reliability hardening (1.0.x patches; extends shipped update/refresh/migration)
+
+- [ ] Harden beyond the hotfix: argv-only spawning where supported, executable-identity/PATH validation, no unpinned `npx` in any automatic path.
+- [ ] Entry-skill ownership checks, symlink-target refusal, unsafe-path guards; preserve unrelated hook settings (already the adapter discipline — keep regression tests).
+- [ ] Scanner audit: trust roots, canonical paths, project scope, YAML/file-size limits, duplicate IDs, symlink/path traversal. Third-party skill text stays untrusted data.
+- [ ] Opt-in hook diagnostics (error category, duration, skill IDs — never prompt text; `0600` state), session-state concurrency tests, hashes scoped by agent/project/session, configurable caps with safe bounds, intentional-retry allowance.
+- [ ] Distinguish actionable one-word requests from greetings; keep slash/shell handling.
+
+**Exit gate:** adversarial tests pass; no unexpected writes outside fixture roots; install/remove preserves unrelated settings; routing stays fail-open for prompts and fail-closed for unauthorized activation.
+
+#### V2-P2 — Evaluation & lexical improvements (1.1.0; prereleases on `next`)
+
+- [ ] Extract the ranker behind a provider interface, preserving baseline mode. Add typed task facets (TaskEnvelope: prompt/cwd/agent/explicit requests/technologies/constraints; no raw-prompt persistence by default), deterministic signals (Unicode/camelCase splitting, tech identifiers, abbreviations, phrase patterns, manifest hints), bounded typo matching, negative triggers, bounded project-context boost. Multi-intent facets preserved, not averaged; context-free follow-ups ("do it") abstain.
+- [ ] Build ≥200 labeled prompts (Rust, TypeScript, Kotlin, Python, Linux packaging, UI/UX, security, debugging, performance, CI/CD, documentation, architecture) including informal, multilingual, ambiguous, irrelevant/negative, follow-up, and adversarial-metadata cases. Label required/useful/prohibited; split by intent family to avoid paraphrase leakage.
+- [ ] Add a frozen corpus of real public skill descriptions (hashed, separate from the 28 synthetic fixtures) and a **fresh blind test set** (written without the ranker's synonym/stop-word lists; never tuned against).
+- [ ] Investigate validation empties first (floor vs vocabulary vs thin descriptions); report candidate recall separately from abstention; ablation + per-domain reports (candidate recall, selected precision, recall, Hit@3, false activation, abstention).
+- [ ] Implement the `lexical` strategy name with `bm25` alias + migration test (from V2-P0 ADR).
+
+**Exit gate:** reproducible comparisons; improved development-set recall without excessive irrelevant selections; no safety regression; blind set evaluated only at release gates.
+
+#### V2-P3 — Hybrid semantic ranking (1.2.0, experimental unless gates pass)
+
+- [ ] `SemanticProvider` interface (deterministic fakes in tests; never fake embeddings for real evaluation). First candidate: Transformers.js + pinned all-MiniLM-L6-v2 ONNX (multilingual compared only if evaluation warrants); verify license/revision/runtime/memory/disk before distribution.
+- [ ] Explicit model install command (size/license disclosure + integrity verification; offline never fetches) as a **separate optional install**, not a main-package dependency; record native-binary footprint per OS. Update network statements + CI guard allowlist in the same change.
+- [ ] Embed skill **metadata** (not bodies by default); vector cache keyed by canonical ID + content hash + model revision + tokenizer/pooling + schema; cosine similarity, exact linear search first; atomic index generations, invalidation, concurrent-process safety.
+- [ ] Weighted reciprocal rank fusion (start `k=60`, equal weights — hypotheses, tuned on development data only) + bounded contextual reranker (lexical evidence, semantic similarity, explicit name/trigger, technology compatibility, facet coverage, scope proximity, estimated cost; trust/scope as hard gates; contradiction/redundancy penalties). No calibrated-confidence claims until validated.
+- [ ] Retrieval depth 20–40 candidates/channel (capped by inventory); selection 1–3 primary (+ supporting for distinct facets), max 8/configurable ceiling under token budget; explicit requests never bypass trust/scope; dependencies with cycle detection; near-misses and abstention reasons reported.
+- [ ] CLI strategy controls + `explain` channel ranks/evidence/threshold/fallback; additive JSON fields only. Benchmark cold/warm/RSS/disk/rebuild/concurrent hooks at 134/442/1,000 skills; offline and corrupt/stale-cache tests; lexical hook + bounded deadline fallback.
+
+**Exit gate:** blind Hit@3 ≥85%, selected precision ≥85%, required Recall@5 ≥85%, false activation ≤5% on negatives (proposed targets — if missed, ship experimental and publish numbers, never lower the bar silently).
+
+#### V2-P4 — Native activation & cross-agent verification (1.3.0)
+
+- [ ] Capability records per host (native discovery, native invocation, prompt interception, context injection, tool-event observation, activation verification), validated against current official docs **and installed versions** — never invent a host API. Hosts: Claude Code (verify native invocation/evidence, retain hook fallback), Codex (real-session + trust workflow, native mechanisms), OpenCode (live testing priority, native skill tool where documented), Antigravity (contract + live session, native loading investigation), Cursor (manual unless documented context injection/native invocation appears).
+- [ ] Explicit activation states — `discovered → selected → invocation_requested → loaded_verified | not_verifiable | failed | skipped` — with evidence type + timestamp. Only host evidence justifies `loaded_verified`; file existence, hints, and CLI exit status never do.
+- [ ] Vaulted-skill native visibility: scoped temporary exposure only if the host supports it; otherwise explicit read fallback, plus a documented named-skill vault lookup (`inventory`-style) when routing abstains but the user named a vaulted skill. Never silently move global files per prompt; keep dedupe/recursion guards per host.
+
+**Exit gate:** real-session smoke evidence per advertised integration; unsupported capabilities documented; zero false verified statuses; install/remove/restart/trust/upgrade flows tested.
+
+#### V2-P5 — Project profiles & context budgeting (1.4.0)
+
+- [ ] Project profiles (include/exclude, pinned skills, technology preferences, max skill count, token budget, allowed roots) trusted **only** via explicit local action recorded outside the repo, bound to canonical project path + profile content hash (edits revoke trust). Repo-supplied profiles can only narrow. Precedence: explicit safe CLI options > trusted project preferences > user config > defaults.
+- [ ] `profile` preview/explain of resolved configuration; bounded manifest detection (no recursive private-repo reads).
+- [ ] Token estimation per skill body/references (host tokenizer when available, otherwise labelled estimates + safety margin), accounting for entry instructions, hints, dependency closure, and already-loaded skills when observable.
+- [ ] Dependency-group selection within budget (coverage + diversity), optional references deferred until requested, every exclusion explained; never silently truncate mandatory instructions. Distinguish estimated reduction from billed savings/cache effects in reporting.
+
+**Exit gate:** deterministic precedence/dependency/budget tests; no project bypasses global trust; budget overflow always produces an explicit decision.
+
+#### V2-P6 — Intelligent vault lifecycle (1.5.0)
+
+- [ ] Transaction journal, operation IDs, mutation locking, staged cross-device copy-verify-remove, crash recovery, conflict reporting (never overwrite restored files), permission/metadata preservation, documented platform limits. Tests: disk-full, permission failures, termination mid-operation, symlink races, duplicate names, concurrent agents.
+- [ ] Pinned skills, groups, profile-aware inventory, duplicate reports (advisory only — never auto-delete), opt-in usage counters, opt-in automatic archival with preview + undo; **no automatic global moves during routing**.
+- [ ] `vault verify`, `vault recover`, `vault plan` (see proposed CLI) with tested reversible migration from existing manifests.
+
+**Exit gate:** byte-identical restoration on a 442+-skill fixture; crash-recovery and conflict tests pass; zero lost files; native-visibility implications verified per host.
+
+#### V2-P7 — Cross-platform validation & release engineering (1.6.0)
+
+- [ ] CI on Linux/macOS/Windows (supported Node versions) **plus** real-machine testing kept separate; cover `XDG_CONFIG_HOME`, `CODEX_HOME`, spaces/Unicode paths, Windows junctions, case sensitivity, permissions, executable discovery.
+- [ ] Clean install/upgrade/offline routing/(model install if V2-P3 ships)/rollback/uninstall/hook-removal drills; packed-artifact verification; provenance + dependency/license inventory where supported.
+- [ ] Host event-schema fixtures, version-compatibility matrix, live-smoke instructions; explicit timeouts and fail-open routing errors.
+- [ ] README metrics generated from versioned benchmark artifacts (methodology + hardware recorded); changelog + migration guide maintained.
+
+**Exit gate:** reproducible package + cross-platform smoke evidence; no unresolved critical/high security issues; limitations and rollback documented.
+
+#### V2-P8 — V2 stable release (2.0.0)
+
+- [ ] Release only after the V2-P0…P7 gates pass. Freeze features; final blind evaluation; vault-recovery verification; host-capability confirmation; provenance-backed artifacts; tag. Breaking CLI/config changes require migration + major versioning. GUI/remote marketplace/daemon/enterprise stay out unless separately justified.
+
+### Proposed CLI additions (design proposals — none exist yet)
+
+```sh
+hey-hi-hello rank --stdin --strategy hybrid --json   # --stdin lands in the 1.0.1 hotfix
+hey-hi-hello model install                          # explicit, disclosed, verified
+hey-hi-hello model status
+hey-hi-hello model remove
+hey-hi-hello index rebuild
+hey-hi-hello agents --json
+hey-hi-hello profile list
+hey-hi-hello profile validate                       # + the explicit trust action from V2-P5
+hey-hi-hello vault verify
+hey-hi-hello vault recover
+hey-hi-hello doctor --verbose
+```
+
+Define exact stdin format, flags, exit codes, and JSON schemas before implementing. Diagnostics go to stderr or opt-in local logs only — never corrupt hook stdout; hooks stay silent on failure by default.
+
+### Proposed configuration direction (merge into existing validated config)
+
+Illustrative only: `schema_version: 2`; `ranking: {strategy: lexical, candidate_limit: 30, max_selected: 8, primary_target: 3, rrf_k: 60}` (with `bm25` as deprecated alias); `semantic: {enabled: false, provider, model, offline: true}`; `activation: {prefer_native, allow_prompt_hint_fallback, require_trusted_skills}`; `context.skill_token_budget`; `hooks: {session_max_injections, diagnostics: false}`; `privacy: {persist_prompt_text: false, telemetry: false}`; `vault: {dry_run_default: true, automatic_archival: false}`. Defaults are hypotheses to benchmark; strict validation, bounded values, migration tests; a project file must never authorize network uploads, new trust roots, or destructive actions.
+
+### Quality gates (proposed V2 targets — not current results)
+
+| Metric | Target |
+| :--- | :--- |
+| Blind Hit@3 | ≥85% |
+| Selected precision | ≥85% |
+| Required-skill Recall@5 | ≥85% |
+| False activation on negative tasks | ≤5% |
+| Lexical warm p95 at 442 skills | ≤300 ms (reference hardware) |
+| Hybrid warm p95 | ≤1 s; lexical fallback within host deadline |
+| Truthful activation status | 100% in tested cases |
+| Vault recovery | Zero lost files in tested failure scenarios |
+| External prompt uploads by default | Zero |
+
+Denominators are defined per metric (Hit@3 over positive tasks; precision = relevant selected / selected; recall = retrieved required / labelled required; false activation over negative tasks); report empty selections separately, p50/p95/p99 with hardware, cold/warm state, inventory size, and model revision. Track verified activation separately from invocation success and verification coverage; never require impossible verification on hosts without evidence APIs.
+
+### Maintainer-only checklist
+
+- [x] GitHub private vulnerability reporting enabled (verified via GitHub API 2026-12-09); 72-hour acknowledgment / 30-day decision promises confirmed by the maintainer (2026-12-07) and kept in `SECURITY.md`.
+- [ ] Approve or decline the 1.0.1 hotfix release and its npm publish (publishing/tagging/pushing stay maintainer-approved).
+- [ ] Approve (or decline) the model-install network path + CI guard allowlist change before V2-P3.
+- [ ] Refresh `overview.md` and any marketing material: `update` exists, four hook adapters (+ manual Cursor), the precise network statement (+ model-install path if V2-P3 ships), and the four labelled accuracy numbers instead of a single figure.
+
+### Execution rules for V2 work
+
+Inspect current code/tests before editing; small written plan with exact files + acceptance tests per phase; reuse existing modules, no unrelated refactors, preserve CLI compatibility; failing regression tests first where practical; small reviewable commits with `npm run check` green; temp HOME everywhere (never mutate the maintainer's real inventory in tests); **no model installs, real agent-settings changes, npm publishes, or releases without explicit maintainer approval**; at each phase report changed files, tests actually run, benchmark deltas, remaining risks, migrations, and rollback steps; stop at failed gates — never fabricate activation or benchmark numbers.
+
+---
+
+## 8. Definition of Done (Per Feature)
 
 A feature or phase task is complete only when:
 1. TypeScript compiles cleanly under `strict: true` and passes `biome check`.
