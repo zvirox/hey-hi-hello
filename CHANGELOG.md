@@ -6,6 +6,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.0.1] — 2026-12-09
+
+Security hotfix (V2-P0). The entry skill no longer interpolates task
+text into a double-quoted shell command, the verbatim fallback is
+pinned to this exact version, and `init --refresh` can no longer
+silently destroy hand edits to an installed entry skill. Existing
+users: `hey-hi-hello update` (or `npm install -g hey-hi-hello@latest`
+once), then `hey-hi-hello init --refresh`.
+
 ### Fixed
 
 - `rank --stdin` structured task input (V2-P0 hotfix a): the entry skill now

@@ -3,7 +3,7 @@
 **Repository:** `https://github.com/zvirox/hey-hi-hello`  
 **Package:** `hey-hi-hello` (TypeScript / Node.js 20+ LTS)  
 **Aligned With:** `docs/PRD.md`, `docs/DISTRIBUTION.md`, `docs/ARCHITECTURE.md`  
-**Status:** v1.0.0 released (2026-12-08); targeted V2 roadmap added in §7 (first step: the 1.0.1 security hotfix in V2-P0, not yet implemented). Outstanding performance and manual-verification items tracked below. The maintainer deferred real macOS and Windows device installs until after v1.0.0. Cross-platform CI remains in place.
+**Status:** v1.0.0 released (2026-12-08); targeted V2 roadmap in §7 — V2-P0 baseline freeze and the 1.0.1 security hotfix are done (2026-12-09), next is V2-P1 hardening. Outstanding performance and manual-verification items tracked below. The maintainer deferred real macOS and Windows device installs until after v1.0.0. Cross-platform CI remains in place.
 
 ---
 
@@ -198,7 +198,7 @@ Every phase must preserve these reconciled rules from the core specifications:
 - [x] **Vault safety notice (done 2026-12-09):** README vault section + `docs/CLI.md` warn that a routing miss leaves a vaulted skill invisible; recommend `--keep <ids...>` / `vault restore <id>`; `vault move` dry run prints the same one-line notice.
 - [x] **Metrics reconciliation (done 2026-12-09; validation relabel + fixture freeze):** apply the four labelled numbers + abstention counts across README/CHANGELOG/benchmark README/VERIFICATION; freeze fixtures with a recorded content hash and CI drift check.
 - [x] **ADRs recorded (done 2026-12-09; nine ADRs in `docs/adr/`):** hybrid retrieval, activation evidence, vault transactions, privacy, context budgeting, calibrated abstention vs the 55 floor, optional-embedding packaging + network allowlist, project trust, and the `lexical`/`bm25` rename. (Rename implemented in V2-P2.)
-  - [ ] Open GitHub issues from the ADRs with acceptance criteria (maintainer action).
+  - [x] Open GitHub issues from the ADRs with acceptance criteria (done 2026-12-09: #2–#10).
 
 **Exit gate:** reproducible baseline or documented blockers; 1.0.1 tests (a–c) pass in temp HOME; docs/changelog/README agree on versions, agent counts, and the four metric labels.
 
@@ -312,9 +312,9 @@ Denominators are defined per metric (Hit@3 over positive tasks; precision = rele
 ### Maintainer-only checklist
 
 - [x] GitHub private vulnerability reporting enabled (verified via GitHub API 2026-12-09); 72-hour acknowledgment / 30-day decision promises confirmed by the maintainer (2026-12-07) and kept in `SECURITY.md`.
-- [ ] Approve or decline the 1.0.1 hotfix release and its npm publish (publishing/tagging/pushing stay maintainer-approved).
+- [x] Approve or decline the 1.0.1 hotfix release and its npm publish (approved by the maintainer 2026-12-09; released as v1.0.1).
 - [ ] Approve (or decline) the model-install network path + CI guard allowlist change before V2-P3.
-- [ ] Refresh `overview.md` and any marketing material: `update` exists, four hook adapters (+ manual Cursor), the precise network statement (+ model-install path if V2-P3 ships), and the four labelled accuracy numbers instead of a single figure.
+- [x] Refresh `overview.md` and any marketing material (done 2026-12-09): `update` exists, four hook adapters (+ manual Cursor), the precise network statement (+ model-install path if V2-P3 ships), and the four labelled accuracy numbers instead of a single figure.
 
 ### Execution rules for V2 work
 
