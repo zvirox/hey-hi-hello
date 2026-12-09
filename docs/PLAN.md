@@ -197,7 +197,8 @@ Every phase must preserve these reconciled rules from the core specifications:
 - [x] **Hotfix c — no silent edit loss (done 2026-12-09):** `init --refresh` backs up **any** differing existing file (stamped or not, `SKILL.md.bak-<timestamp>`, `0600`, atomic write, keep only the most recent few); `unchanged` files untouched. Test with a stamped hand-edited file.
 - [x] **Vault safety notice (done 2026-12-09):** README vault section + `docs/CLI.md` warn that a routing miss leaves a vaulted skill invisible; recommend `--keep <ids...>` / `vault restore <id>`; `vault move` dry run prints the same one-line notice.
 - [x] **Metrics reconciliation (done 2026-12-09; validation relabel + fixture freeze):** apply the four labelled numbers + abstention counts across README/CHANGELOG/benchmark README/VERIFICATION; freeze fixtures with a recorded content hash and CI drift check.
-- [ ] **ADRs + issues:** record decisions for hybrid retrieval, activation evidence, vault transactions, privacy, context budgeting, calibrated abstention vs the 55 floor, optional-embedding packaging + network allowlist, project trust, and the `lexical`/`bm25` rename; open issues with acceptance criteria. (Rename implemented in V2-P2.)
+- [x] **ADRs recorded (done 2026-12-09; nine ADRs in `docs/adr/`):** hybrid retrieval, activation evidence, vault transactions, privacy, context budgeting, calibrated abstention vs the 55 floor, optional-embedding packaging + network allowlist, project trust, and the `lexical`/`bm25` rename. (Rename implemented in V2-P2.)
+  - [ ] Open GitHub issues from the ADRs with acceptance criteria (maintainer action).
 
 **Exit gate:** reproducible baseline or documented blockers; 1.0.1 tests (a–c) pass in temp HOME; docs/changelog/README agree on versions, agent counts, and the four metric labels.
 
