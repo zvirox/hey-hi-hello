@@ -59,7 +59,53 @@ jobs:
       # Suite, lint, and a build; a red gate here stops the publish.
       - run: npm run check
 
+      - name: Fail if the SKILL.md pin or stamp disagree with package.json
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if ! grep -Fq "hey-hi-hello@${version}" SKILL.md; then
+            echo "SKILL.md npx pin does not match package.json version ${version}."
+            exit 1
+          fi
+          if ! grep -Fq "<!-- hey-hi-hello v${version} -->" SKILL.md; then
+            echo "SKILL.md version stamp does not match package.json version ${version}."
+            exit 1
+          fi
+
+      - name: Refuse a stable publish at or below the current latest
+        # Prereleases go to the next tag and skip this guard; a stable
+        # publish must always move latest forward, never backwards.
+        env:
+          PRERELEASE: ${{ github.event.release.prerelease }}
+        run: |
+          if [ "$PRERELEASE" = "true" ]; then
+            echo "Prerelease release; publishing to the next tag, latest guard skipped."
+            exit 0
+          fi
+          version=$(node -p "require('./package.json').version")
+          latest=$(npm view hey-hi-hello version 2>/dev/null || true)
+          if [ -z "$latest" ]; then
+            echo "No published version yet; nothing to guard against."
+            exit 0
+          fi
+          if [ "$version" = "$latest" ]; then
+            echo "Refusing: ${version} is already the published latest."
+            exit 1
+          fi
+          if [ "$(printf '%s\n%s\n' "$version" "$latest" | sort -V | head -n 1)" != "$latest" ]; then
+            echo "Refusing: ${version} is not greater than current latest ${latest} (would downgrade latest)."
+            exit 1
+          fi
+          echo "Latest guard ok: ${latest} -> ${version}"
+
       - name: Show what will ship
         run: npm pack --dry-run --ignore-scripts
 
-      - run: npm publish --provenance --access public
+      - name: Publish to npm
+        env:
+          PRERELEASE: ${{ github.event.release.prerelease }}
+        run: |
+          if [ "$PRERELEASE" = "true" ]; then
+            npm publish --provenance --access public --tag next
+          else
+            npm publish --provenance --access public
+          fi

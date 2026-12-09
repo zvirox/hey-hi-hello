@@ -244,6 +244,11 @@ public repository.
 - **GitHub-hosted runners only.** Self-hosted runners are unsupported.
 - npm does not validate the publisher config when you save it; a wrong
   workflow filename only shows up as `ENEEDAUTH` at publish time.
+- **Version guards (V2-P0):** the release workflow refuses a stable publish
+  that is not greater than the current npm `latest`, and verifies the
+  `SKILL.md` npx pin and version stamp equal `package.json`. Mark a GitHub
+  Release as prerelease to publish to the npm `next` tag instead; prereleases
+  never touch `latest`.
 
 ### CI Pipeline (GitHub Actions)
 
