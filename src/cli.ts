@@ -387,6 +387,36 @@ function usageError(message: string): CliError {
   return new CliError("USAGE", message);
 }
 
+/** Hard cap for `rank --stdin`: a task prompt is a few paragraphs, not a file. */
+const MAX_RANK_STDIN_BYTES = 1024 * 1024;
+
+/**
+ * Read the whole task from stdin (the safe path for shell metacharacters:
+ * the entry skill feeds it through a quoted heredoc). Exactly one trailing
+ * line terminator is stripped — heredocs add one — everything else,
+ * including internal newlines and quotes, arrives byte-identical.
+ */
+async function readRankStdin(): Promise<string> {
+  if (process.stdin.isTTY) {
+    throw usageError(
+      "--stdin expects the task on stdin (for example a quoted heredoc); no input was piped.",
+    );
+  }
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of process.stdin) {
+    const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk));
+    size += buffer.length;
+    if (size > MAX_RANK_STDIN_BYTES) {
+      throw usageError(`--stdin input exceeds ${MAX_RANK_STDIN_BYTES} bytes.`);
+    }
+    chunks.push(buffer);
+  }
+  return Buffer.concat(chunks)
+    .toString("utf8")
+    .replace(/\r\n$|\n$|\r$/, "");
+}
+
 interface InventoryEntry {
   id: string;
   scope: string;
@@ -572,6 +602,7 @@ export function normalizeArgv(argv: string[]): string[] {
     "--json",
     "--pretty",
     "--strict-trust",
+    "--stdin",
     "--help",
     "-h",
     "--top",
@@ -684,7 +715,12 @@ program
 program
   .command("rank")
   .description("Rank installed skills for a task prompt")
-  .argument("<prompt>", "Task prompt to analyze")
+  .argument("[prompt]", "Task prompt to analyze (or use --stdin)")
+  .option(
+    "--stdin",
+    "Read the task prompt from stdin instead of a positional argument (safe for shell metacharacters; use a quoted heredoc)",
+    false,
+  )
   .option("-k, --top <number>", "Maximum skills to return (default: config ranking.primary_limit)")
   .option("--min-score <number>", "Minimum score 0-100 (default: config ranking.minimum_score)")
   .option("--cwd <dir>", "Project directory to scan", process.cwd())
@@ -696,9 +732,10 @@ program
   .option("--json", "Output machine-readable JSON", false)
   .option("--pretty", "Pretty-print JSON output", false)
   .action(
-    (
-      prompt: string,
+    async (
+      prompt: string | undefined,
       opts: {
+        stdin: boolean;
         top?: string;
         minScore?: string;
         cwd: string;
@@ -710,8 +747,12 @@ program
         pretty: boolean;
       },
     ) => {
-      if (prompt.trim().length === 0) {
-        throw usageError("The task prompt must not be empty.");
+      if (opts.stdin && prompt !== undefined) {
+        throw usageError("Pass either a prompt argument or --stdin, not both.");
+      }
+      const task = opts.stdin ? await readRankStdin() : prompt;
+      if (task === undefined || task.trim().length === 0) {
+        throw usageError("The task prompt must not be empty. Pass a prompt argument or --stdin.");
       }
 
       const cwd = resolveCwd(opts.cwd);
@@ -734,7 +775,7 @@ program
         useCache: opts.cache,
       });
 
-      const ranked = rankSkills(prompt, scan.skills, {
+      const ranked = rankSkills(task, scan.skills, {
         topK,
         minScore,
         strictTrust,
@@ -745,7 +786,7 @@ program
 
       const output: RankOutput = {
         ok: true,
-        query: prompt,
+        query: task,
         discoveredCount: scan.skills.length,
         eligibleCount: ranked.eligibleCount,
         selected: ranked.selected,

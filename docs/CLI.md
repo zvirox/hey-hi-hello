@@ -14,7 +14,7 @@ into your agent skill directories, can merge a hook into
 | :--- | :--- |
 | `scan` | Discovers and validates every `SKILL.md` across configured roots, then reports issues, duplicate collisions, and per-skill scope and trust. Read-only. |
 | `config` | Shows the resolved configuration (defaults plus your file), the path it was read from, and the expanded vault path. Read-only. |
-| `rank "<prompt>"` | Ranks the discovered inventory against a task prompt and returns scored, banded selections with match reasons and absolute file paths. Required dependencies are included; skills that clear the score floor but not a budget or dependency are returned as `deferred` with a reason. |
+| `rank "<prompt>"` | Ranks the discovered inventory against a task prompt and returns scored, banded selections with match reasons and absolute file paths. Required dependencies are included; skills that clear the score floor but not a budget or dependency are returned as `deferred` with a reason. Prefer `--stdin` (below) for agent-driven calls: a positional prompt is shell-quoted by the caller, so `$(...)` and friends in task text can be interpreted by that shell before we ever see it. |
 | `vault move <skill> \| --all` | Moves skill folders from the native agent directories into the configured vault (default `~/.hey-hi-hello/vault/`), recording each move in `vault/manifest.json`. Dry run unless `--yes`. |
 | `vault restore <skill> \| --all` | Puts vaulted skills back exactly where they were after verifying their content hashes. Dry run unless `--yes`. |
 | `status` | Native and vaulted skill counts, estimated tokens per turn, per-agent routing capabilities and hook configuration, and resolved settings. Read-only. |
@@ -36,6 +36,7 @@ into your agent skill directories, can merge a hook into
 | `--config <file>` | `scan`, `config`, `rank`, `explain`, `inventory`, `status`, `doctor`, `vault` | platform config path | Overrides the config location for this run |
 | `--no-cache` | `scan`, `rank` | cache on | Ignore and rebuild the local index cache for this run |
 | `--top <n>` | `rank` | `ranking.primary_limit` (5) | Overrides the count budgets (`primary_limit`, `supporting_limit`, `max_activated`) for this run; the token budget still applies |
+| `--stdin` | `rank` | off | Read the task prompt from stdin instead of a positional argument (max 1 MiB; exactly one trailing newline stripped). Feed it with a quoted heredoc so shell metacharacters in the task are never executed: `hey-hi-hello rank --stdin --json --top 3 <<'HEYHIHELLO_TASK'` … `HEYHIHELLO_TASK`. Cannot be combined with a positional prompt. The heredoc form needs a POSIX shell (Git Bash on Windows); PowerShell users can pipe a here-string instead |
 | `--min-score <0-100>` | `rank` | `ranking.minimum_score` (55) | Explicit flag beats config |
 | `--strict-trust` | `rank` | `safety.strict_trust` | Keep only explicitly trusted skills |
 | `--yes` | `init`, `vault` | off | Install to all detected agents / apply the vault plan |

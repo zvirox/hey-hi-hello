@@ -203,6 +203,32 @@ describe("rank command", () => {
     expect(output.query).toBe("-debug the failing test");
   });
 
+  it("rank --stdin delivers adversarial text byte-identical and executes nothing", () => {
+    const marker = path.join(root, "pwned-marker");
+    const adversarial = `fix $(touch ${marker}) and \`touch ${marker}\`; echo "dq" 'sq' $HOME && second line`;
+    for (const input of [adversarial, `${adversarial}\n`]) {
+      const result = run(["rank", "--stdin", "--json"], { input });
+      expectOk(result);
+      // One trailing line terminator (the heredoc's) is stripped; the rest
+      // is byte-identical, newlines and metacharacters included.
+      expect((parseJson(result) as { query: string }).query).toBe(adversarial);
+      expect(fs.existsSync(marker), "stdin text must never reach a shell").toBe(false);
+    }
+  });
+
+  it("rejects --stdin together with a positional prompt and empty stdin", () => {
+    const both = run(["rank", "some task", "--stdin", "--json"], { input: "other task" });
+    expect(both.status).toBe(2);
+    expect((parseJson(both) as { error: { code: string } }).error.code).toBe("USAGE");
+
+    const empty = run(["rank", "--stdin", "--json"], { input: "  \n" });
+    expect(empty.status).toBe(2);
+    expect((parseJson(empty) as { error: { code: string } }).error.code).toBe("USAGE");
+
+    const missing = run(["rank", "--json"]);
+    expect(missing.status).toBe(2);
+  });
+
   it("resolves a relative custom path against --cwd", () => {
     writeSkill(project, "custom-skills/custom-a", "name: custom-a\ndescription: custom skill");
 
@@ -605,16 +631,22 @@ describe("init command", () => {
       "utf8",
     );
     expect(installed).not.toContain("{{HEY_HI_HELLO_COMMAND}}");
-    // The package is unpublished, so an npx fallback would 404.
+    // Installed copies use the local command, never the npx default.
     expect(installed).not.toContain("npx");
 
     const bashBlock = installed.match(/```bash\n([\s\S]*?)```/);
     expect(bashBlock).not.toBeNull();
     const command = bashBlock?.[1]?.trim() ?? "";
-    expect(command).toMatch(/rank "<the user's task in their own words>" --json --top 3$/);
+    expect(command).toMatch(
+      /rank --stdin --json --top 3 <<'HEYHIHELLO_TASK'\n\s*<the user's task in their own words>\n\s*HEYHIHELLO_TASK$/,
+    );
 
-    const executed = spawnSync(command, { encoding: "utf8", shell: true, timeout: 30_000 });
-    expect(executed.status).toBe(0);
+    // cmd.exe has no heredocs; the bash block targets POSIX shells (and
+    // Git Bash on Windows). Execute it where the shell supports it.
+    if (process.platform !== "win32") {
+      const executed = spawnSync(command, { encoding: "utf8", shell: true, timeout: 30_000 });
+      expect(executed.status, executed.stderr).toBe(0);
+    }
   });
 
   it("the packaged SKILL.md works verbatim: runnable npx default, no placeholders in the command", () => {
@@ -623,15 +655,17 @@ describe("init command", () => {
     expect(bashBlock).not.toBeNull();
     const command = bashBlock?.[1]?.trim() ?? "";
     expect(command).not.toContain("{{");
-    expect(command).toContain("npx -y hey-hi-hello rank");
+    expect(command).toContain("npx -y hey-hi-hello rank --stdin");
+    expect(command).toContain("<<'HEYHIHELLO_TASK'");
+    expect(command).toContain("HEYHIHELLO_TASK");
   });
 
   it("keeps the installed entry skill small because it costs tokens every turn", () => {
     const template = fs.readFileSync(path.resolve("SKILL.md"), "utf8");
 
-    // 21 not 20: the version stamp line (fix3 §1) is one short comment line;
-    // everything else must still fit the original budget.
-    expect(template.split("\n").length).toBeLessThanOrEqual(21);
+    // 23 = 20 original + 1 stamp line (fix3 §1) + 2 heredoc lines (V2-P0
+    // hotfix: quoted heredoc so task text cannot execute shell syntax).
+    expect(template.split("\n").length).toBeLessThanOrEqual(23);
     const stampLine = template.split("\n").find((line) => line.includes("hey-hi-hello v{{"));
     expect(stampLine).toBeDefined();
     expect(stampLine?.length).toBeLessThanOrEqual(48);
@@ -939,7 +973,7 @@ describe("packaging", () => {
     expect(fs.existsSync(path.join(pkgRoot, "SKILL.md"))).toBe(true);
     const template = fs.readFileSync(path.join(pkgRoot, "SKILL.md"), "utf8");
     // Verbatim-safe npx default for the command (fix3 §5); init replaces it.
-    expect(template).toContain("npx -y hey-hi-hello rank");
+    expect(template).toContain("npx -y hey-hi-hello rank --stdin");
     expect(template).toContain("{{HEY_HI_HELLO_VERSION}}");
   });
 });
@@ -968,6 +1002,23 @@ describe("hook command", () => {
     expect(result.stdout).toContain("- frontend-ui — ");
     expect(result.stdout).toContain(path.join(realHome(), ".agents/skills/frontend-ui/SKILL.md"));
     expect(result.stdout.trim().split("\n")).toHaveLength(2);
+  });
+
+  it("never executes shell syntax in a hook prompt; it only ranks it", () => {
+    writeSkill(
+      home,
+      ".agents/skills/frontend-ui",
+      "name: frontend-ui\ndescription: design accessible dashboards and settings screens",
+    );
+    const marker = path.join(root, "hook-pwned-marker");
+
+    const result = run(["hook"], {
+      input: event(`design an accessible settings dashboard $(touch ${marker})`),
+    });
+
+    expect(result.status).toBe(0);
+    expect(fs.existsSync(marker)).toBe(false);
+    expect(result.stdout).toContain("frontend-ui");
   });
 
   it("stays silent for greetings, unmatched prompts, foreign events, bad JSON and its own output", () => {

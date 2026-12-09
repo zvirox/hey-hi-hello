@@ -8,7 +8,9 @@ description: Use at the start of any coding, design, writing or analysis task to
 
 1. Run:
    ```bash
-   npx -y hey-hi-hello rank "<the user's task in their own words>" --json --top 3
+   npx -y hey-hi-hello rank --stdin --json --top 3 <<'HEYHIHELLO_TASK'
+   <the user's task in their own words>
+   HEYHIHELLO_TASK
    ```
 2. For each entry in `selected`, read the file at its absolute `skillFile`
    path and follow it for this task. Never invent skills that are not in the
