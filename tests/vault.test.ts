@@ -98,6 +98,8 @@ describe("vaultMove", () => {
     expect(result.mode).toBe("dry-run");
     expect(result.action).toBe("move");
     expect(result.items.filter((item) => item.status === "planned")).toHaveLength(2);
+    expect(result.warnings.join(" ")).toContain("not visible to the agent");
+    expect(result.warnings.join(" ")).toContain("--keep");
     expect(exists(resolveVaultDir(home))).toBe(false);
     expect(exists(path.join(home, ".claude/skills/alpha"))).toBe(true);
   });

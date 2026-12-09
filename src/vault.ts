@@ -37,6 +37,13 @@ export interface VaultManifest {
 
 export type VaultItemStatus = "planned" | "moved" | "restored" | "skipped" | "failed";
 
+/**
+ * Fixed one-line notice on move dry runs (V2-P0): with a vault, a routing
+ * miss does not merely demote a skill, it makes it invisible to the agent.
+ */
+export const VAULT_DRY_RUN_NOTICE =
+  "If routing finds no match, a vaulted skill is not visible to the agent. Keep skills you depend on with --keep <ids...>, or bring one back with vault restore <id>.";
+
 export interface VaultItem {
   skillId: string;
   agent: AgentType;
@@ -519,7 +526,10 @@ export function vaultMove(options: VaultMoveOptions = {}): VaultResult {
     manifestPath,
     items,
     changed: items.filter((item) => item.status === "moved").length,
-    warnings: [],
+    warnings:
+      mode === "dry-run" && items.some((item) => item.status === "planned")
+        ? [VAULT_DRY_RUN_NOTICE]
+        : [],
   };
 }
 

@@ -76,6 +76,13 @@ hey-hi-hello vault move --all --yes
 hey-hi-hello vault restore --all --yes
 ```
 
+One consequence to know before you vault: when routing finds no match for a
+task, it returns nothing — and a vaulted skill is then not visible to the
+agent at all. Keep skills you depend on in place with
+`vault move --all --keep <ids...>`, and bring any single skill back with
+`vault restore <id>`. Results depend on how clearly your skills are
+described.
+
 The `status` command shows your own before-and-after numbers — we do not
 quote a saving figure in this README.
 

@@ -132,6 +132,12 @@ agent stops paying for them. Nothing is deleted: files move into the vault
 (`~/.hey-hi-hello/vault/` unless `vault.path` says otherwise) and every move is
 recorded.
 
+If routing finds no match for a task it returns nothing, and a vaulted skill
+is then **not visible to the agent** — vaulting trades a small chance of a
+routing miss for the token saving. Protect skills you depend on with
+`--keep <ids...>`, and bring one back any time with `vault restore <id>`.
+Move dry runs print this notice as a one-line warning.
+
 ```sh
 hey-hi-hello vault move --all                 # dry run: prints exactly what would move
 hey-hi-hello vault move --all --keep brag --yes
