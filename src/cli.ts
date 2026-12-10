@@ -225,7 +225,10 @@ function printInit(result: ReturnType<typeof runInit>): void {
     writeText("No agent entry-point skills were installed.");
   } else {
     for (const entry of result.installed) {
-      writeText(`  ${entry.status.padEnd(9)} ${entry.agent}: ${sanitizeDisplay(entry.path)}`);
+      const backup = entry.backupPath ? ` (backup: ${sanitizeDisplay(entry.backupPath)})` : "";
+      writeText(
+        `  ${entry.status.padEnd(9)} ${entry.agent}: ${sanitizeDisplay(entry.path)}${backup}`,
+      );
     }
   }
   if (result.vaultPath !== undefined) {
@@ -249,11 +252,10 @@ function printInit(result: ReturnType<typeof runInit>): void {
 function printRefresh(result: ReturnType<typeof runInitRefresh>): void {
   writeText("Hey-Hi-Hello — Refresh\n");
   for (const entry of result.agents) {
-    const note = entry.status === "skipped" ? " (not installed)" : "";
     const backup =
       entry.backupPath !== undefined ? ` (backup: ${sanitizeDisplay(entry.backupPath)})` : "";
     writeText(
-      `  ${entry.status.padEnd(9)} ${entry.agent}: ${sanitizeDisplay(entry.path)}${note}${backup}`,
+      `  ${entry.status.padEnd(9)} ${entry.agent}: ${sanitizeDisplay(entry.path)}${backup}`,
     );
   }
   for (const hook of result.hooks) {
@@ -995,10 +997,11 @@ program
   )
   .option(
     "--agent <agent>",
-    "Contract to speak: antigravity (PreInvocation JSON in/out); default is the Claude Code/Codex shape",
+    "Hook host: claude, codex, opencode, or antigravity (PreInvocation JSON in/out)",
   )
-  .action(async (opts: { agent?: string }) => {
-    await runHook(opts.agent);
+  .option("--retry", "Allow an explicit retry of a prompt while keeping the session cap", false)
+  .action(async (opts: { agent?: string; retry: boolean }) => {
+    await runHook(opts.agent, opts.retry);
   });
 
 program

@@ -31,6 +31,9 @@ visibility:
 privacy:
   external_embedding_api: false
   store_prompt_content: false
+hooks:
+  session_max_injections: 50
+  diagnostics: false
 dependencies:
   rust-development:           # skill id -> required skill ids
     - testing-strategy
@@ -53,7 +56,7 @@ ranking:
 | Key | Default | Enforced? | What it changes |
 | :--- | :--- | :---: | :--- |
 | `safety.default_trust` | `unknown` | Yes | Trust assigned to skills outside every listed directory |
-| `safety.strict_trust` | `false` | Yes | When true, ranking keeps only explicitly trusted skills |
+| `safety.strict_trust` | `false` | Yes | When true, CLI and hook ranking keep only trusted skills |
 | `safety.trusted_directories` | `[]` | Yes | Directories (and everything nested under them) marked trusted |
 | `safety.disabled_directories` | `[]` | Yes | Directories excluded from ranking; beats `trusted_directories` |
 | `ranking.minimum_score` | `55` | Yes | Score floor for a selection |
@@ -69,6 +72,8 @@ ranking:
 | `visibility.show_*` | see above | Yes | Individual switches for human `rank`, `explain`, and `inventory` output; JSON is always complete |
 | `mode` | `manual` | Parsed only | Phase 2 automatic routing |
 | `privacy.*` | `false` | Parsed only | `doctor` warns when enabled; prompts are never stored and ranking stays local |
+| `hooks.session_max_injections` | `50` | Yes | Limits hints to 1–200 per host, workspace, and session |
+| `hooks.diagnostics` | `false` | Yes | Saves the most recent hook outcome, duration, selected skill IDs, and any error category in a private local file |
 
 `rank` and `explain` enforce the four ranking budgets. Skills that clear
 `minimum_score` but do not fit are reported as `deferred` with a reason:

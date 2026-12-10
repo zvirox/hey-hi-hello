@@ -7,6 +7,32 @@ hardware: Windows and macOS run in CI on every push, but nobody has installed
 the package on a real Mac or Windows machine yet. The maintainer deferred
 those real-device checks until after v1.0.0.
 
+## V2-P1 hardening checks on Linux
+
+On 2026-12-10, `npm run check` passed type checking, lint, the build, and
+372 tests, with 2 platform skips, on Linux with Node 26.14.0.
+
+The executable tests cover absolute installed launch paths, rejection of
+relative or project-local `PATH` targets, literal argument passing, and the
+standard Windows npm shim layout in a fixture. The automatic hook installers
+still preserve unrelated settings. `doctor` uses a synthetic prompt for its
+probe and excludes it from the latest diagnostic record.
+
+Scanner tests cover configured roots, external project links, final duplicate
+winners, YAML and file limits, trust rules for directories whose names begin
+with two dots, and cache invalidation. The linked-cache fixture's target stays
+unchanged. The existing tuning and validation evaluations still report 48/50
+and 15/30 top-3 hits respectively.
+
+Hook tests launch parallel CLI processes against temporary profiles. They
+check that a duplicate admission produces one hint, that a limit of two
+admits two distinct hints, and that an explicit retry still counts toward the
+cap. Diagnostics are absent by default. When enabled, the latest result has
+`0600` permissions on Linux and contains no prompt or session text.
+The same tests exercise inactive session expiry, preservation of locked state,
+and empty responses when session state is unsafe or unavailable. Prompt
+fingerprints use a private key kept separately from the session records.
+
 Measured numbers quoted in the README/PLAN/PRD (latency, token estimates,
 eval hit rates) follow the rule in `CONTRIBUTING.md`: no number enters a doc
 without naming how and where it was measured.

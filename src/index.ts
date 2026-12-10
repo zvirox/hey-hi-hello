@@ -2,10 +2,27 @@ import { createHash, randomUUID } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import {
+  MAX_CATEGORY_LENGTH,
+  MAX_DESCRIPTION_LENGTH,
+  MAX_EXTRA_DEPTH,
+  MAX_EXTRA_ENTRIES,
+  MAX_EXTRA_VALUES,
+  MAX_NAME_LENGTH,
+  MAX_SKILL_BYTES,
+  MAX_SKILL_ID_LENGTH,
+  MAX_TAGS,
+  MAX_TAG_LENGTH,
+  isSafeFrontmatterKey,
+} from "./parser.js";
 import type { DiscoveryRoot } from "./types.js";
 
 /** The compatible on-disk envelope shared with older installed hooks. */
 export const INDEX_VERSION = 2;
+
+// Invalidate parsed metadata when parser rules change without changing the
+// envelope that older hooks and diagnostics can read.
+const PARSER_REVISION = 1;
 
 /** State directory name under the user's home. */
 export const STATE_DIR_NAME = ".hey-hi-hello";
@@ -66,8 +83,30 @@ export function computeScanSignature(roots: DiscoveryRoot[]): string {
     }))
     .sort((left, right) => left.path.localeCompare(right.path));
   return `sha256:${createHash("sha256")
-    .update(JSON.stringify({ version: INDEX_VERSION, shape }))
+    .update(JSON.stringify({ version: INDEX_VERSION, parserRevision: PARSER_REVISION, shape }))
     .digest("hex")}`;
+}
+
+function hasBoundedExtraFrontmatter(value: object): boolean {
+  let remainingValues = MAX_EXTRA_VALUES;
+  function check(item: unknown, depth: number): boolean {
+    if (--remainingValues < 0) return false;
+    if (typeof item === "number") return Number.isFinite(item);
+    if (item === null || typeof item === "string" || typeof item === "boolean") return true;
+    if (typeof item !== "object" || depth >= MAX_EXTRA_DEPTH) return false;
+    if (Array.isArray(item)) {
+      return item.length <= MAX_EXTRA_ENTRIES && item.every((child) => check(child, depth + 1));
+    }
+    const keys = Object.keys(item);
+    return (
+      keys.length <= MAX_EXTRA_ENTRIES &&
+      keys.every(
+        (key) =>
+          isSafeFrontmatterKey(key) && check((item as Record<string, unknown>)[key], depth + 1),
+      )
+    );
+  }
+  return check(value, 0);
 }
 
 function isCachedEntry(value: unknown): value is CachedEntry {
@@ -77,30 +116,91 @@ function isCachedEntry(value: unknown): value is CachedEntry {
     typeof entry.file === "string" &&
     typeof entry.sourcePath === "string" &&
     typeof entry.rootPath === "string" &&
-    Number.isFinite(entry.size) &&
+    typeof entry.size === "number" &&
+    Number.isInteger(entry.size) &&
+    entry.size >= 0 &&
+    entry.size <= MAX_SKILL_BYTES &&
     Number.isFinite(entry.mtimeMs) &&
     (entry.ctimeMs === undefined || Number.isFinite(entry.ctimeMs)) &&
     (entry.dev === undefined || Number.isFinite(entry.dev)) &&
     (entry.ino === undefined || Number.isFinite(entry.ino)) &&
     typeof entry.contentHash === "string" &&
     typeof entry.id === "string" &&
+    entry.id.length <= MAX_SKILL_ID_LENGTH &&
+    /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(entry.id) &&
     typeof entry.name === "string" &&
+    entry.name.length > 0 &&
+    entry.name.length <= MAX_NAME_LENGTH &&
     typeof entry.description === "string" &&
-    (entry.category === undefined || typeof entry.category === "string") &&
-    Number.isFinite(entry.estimatedTokens) &&
+    entry.description.length > 0 &&
+    entry.description.length <= MAX_DESCRIPTION_LENGTH &&
+    (entry.category === undefined ||
+      (typeof entry.category === "string" && entry.category.length <= MAX_CATEGORY_LENGTH)) &&
+    typeof entry.estimatedTokens === "number" &&
+    Number.isInteger(entry.estimatedTokens) &&
+    entry.estimatedTokens >= 0 &&
+    entry.estimatedTokens <= MAX_SKILL_BYTES &&
     Array.isArray(entry.tags) &&
-    entry.tags.every((tag) => typeof tag === "string") &&
+    entry.tags.length <= MAX_TAGS &&
+    entry.tags.every((tag) => typeof tag === "string" && tag.length <= MAX_TAG_LENGTH) &&
     typeof entry.extraFrontmatter === "object" &&
     entry.extraFrontmatter !== null &&
-    !Array.isArray(entry.extraFrontmatter)
+    !Array.isArray(entry.extraFrontmatter) &&
+    hasBoundedExtraFrontmatter(entry.extraFrontmatter)
   );
+}
+
+const READ_FLAGS = fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK;
+
+function cacheDirectoryStat(directory: string): fs.Stats | undefined {
+  const stat = fs.lstatSync(directory, { throwIfNoEntry: false });
+  if (stat && !stat.isDirectory()) throw new Error("Unsafe index directory");
+  return stat;
+}
+
+function readIndex(indexPath: string): string | null {
+  if (!cacheDirectoryStat(path.dirname(indexPath))) return null;
+  const stat = fs.lstatSync(indexPath, { throwIfNoEntry: false });
+  if (!stat?.isFile() || stat.size > MAX_INDEX_BYTES) return null;
+
+  const fd = fs.openSync(indexPath, READ_FLAGS);
+  try {
+    const opened = fs.fstatSync(fd);
+    if (
+      !opened.isFile() ||
+      opened.size > MAX_INDEX_BYTES ||
+      opened.dev !== stat.dev ||
+      opened.ino !== stat.ino
+    ) {
+      return null;
+    }
+
+    const buffer = Buffer.allocUnsafe(opened.size);
+    let length = 0;
+    while (length < buffer.length) {
+      const read = fs.readSync(fd, buffer, length, buffer.length - length, null);
+      if (read === 0) return null;
+      length += read;
+    }
+    const after = fs.fstatSync(fd);
+    if (
+      after.size !== opened.size ||
+      after.mtimeMs !== opened.mtimeMs ||
+      after.ctimeMs !== opened.ctimeMs
+    ) {
+      return null;
+    }
+    return buffer.toString("utf8");
+  } finally {
+    fs.closeSync(fd);
+  }
 }
 
 export function loadIndex(indexPath: string): IndexDocument | null {
   try {
-    const stat = fs.statSync(indexPath, { throwIfNoEntry: false });
-    if (!stat?.isFile() || stat.size > MAX_INDEX_BYTES) return null;
-    const parsed: unknown = JSON.parse(fs.readFileSync(indexPath, "utf8"));
+    const content = readIndex(indexPath);
+    if (content === null) return null;
+    const parsed: unknown = JSON.parse(content);
     if (typeof parsed !== "object" || parsed === null) return null;
 
     const candidate = parsed as Partial<IndexDocument>;
@@ -131,8 +231,23 @@ export function saveIndex(indexPath: string, document: IndexDocument): void {
   const serialized = `${JSON.stringify(document)}\n`;
   if (Buffer.byteLength(serialized) > MAX_INDEX_BYTES) return;
 
-  fs.mkdirSync(path.dirname(indexPath), { recursive: true });
-  const temporary = `${indexPath}.${randomUUID()}.tmp`;
+  const directory = path.dirname(path.resolve(indexPath));
+  let expected = cacheDirectoryStat(directory);
+  if (!expected) {
+    fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
+    expected = cacheDirectoryStat(directory);
+  }
+  if (!expected) return;
+  const { dev, ino } = expected;
+
+  function directoryUnchanged(): boolean {
+    const current = fs.lstatSync(directory, { throwIfNoEntry: false });
+    return current?.isDirectory() === true && current.dev === dev && current.ino === ino;
+  }
+
+  const destination = path.join(directory, path.basename(indexPath));
+  const temporary = `${destination}.${randomUUID()}.tmp`;
+  if (!directoryUnchanged()) return;
   const fd = fs.openSync(temporary, "wx", 0o600);
   try {
     try {
@@ -140,8 +255,8 @@ export function saveIndex(indexPath: string, document: IndexDocument): void {
     } finally {
       fs.closeSync(fd);
     }
-    fs.renameSync(temporary, indexPath);
+    if (directoryUnchanged()) fs.renameSync(temporary, destination);
   } finally {
-    fs.rmSync(temporary, { force: true });
+    if (directoryUnchanged()) fs.rmSync(temporary, { force: true });
   }
 }

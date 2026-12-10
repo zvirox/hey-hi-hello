@@ -97,6 +97,11 @@ reports `{ok:true,action,current,latest,tag,installMethod,updateAvailable,refres
 `init --refresh --json` returns per-agent `updated|unchanged|skipped`
 results plus any already-wired hooks it refreshed.
 
+Both `init` and `init --refresh` skip unrecognized entries and paths that
+contain symbolic links. They also skip hard-linked or non-regular entry files.
+Check `warnings` for the reason. When a recognized entry changes, the command
+saves its previous contents beside it and reports `backupPath`.
+
 ## init examples
 
 ```sh
@@ -195,14 +200,38 @@ Relevant skills for this task (read before starting):
 ```
 
 Plain stdout at exit `0` is added to Claude's context. The hook skips
-greetings and one-word prompts, skips prompts with no result above
-`ranking.minimum_score`, is guarded against ranking its own output, and on any
-error prints nothing and exits `0` so it can never block a prompt.
+greetings, vague replies, shell and slash commands, and its own output.
+Standalone actions such as `review` can route when a skill matches. The hook
+honors `ranking.minimum_score` and `safety.strict_trust`. Errors leave the
+host's prompt submission intact.
+
+Hooks deduplicate admissions and cap hints within the host, workspace, and
+session. Working directories in the same Git checkout share one workspace.
+`hooks.session_max_injections` defaults to 50. For an
+explicit rerun, pass `--retry` when invoking the hook with an event on stdin.
+The retry still counts toward the cap. `init --refresh` adds the host name to
+existing hook commands. Older commands without `--agent` use an `unknown`
+host namespace. Codex may ask you to trust the refreshed command via `/hooks`.
+If session state cannot be read or reserved, the hook emits no hint and the
+host continues. An interruption during a state write can leave that session
+locked. A fresh host session has its own state.
+
+Set `hooks.diagnostics: true` to save the latest outcome to
+`~/.hey-hi-hello/hook-diagnostics.json`. The file records elapsed milliseconds,
+skill IDs, and an error category when applicable. Prompt text, session IDs,
+and workspace paths are excluded. POSIX permissions are `0600`.
 
 ## The command inside the installed entry skill
 
-`init` detects how the CLI is runnable on your machine and writes that into the
-installed `SKILL.md`: the `hey-hi-hello` binary when it is on `PATH`, otherwise
-`node <absolute path to dist/cli.js>`. The hook uses the same resolved command
-plus ` hook`. There is no `npx` fallback until the package is published — a
-pinned `npx` command would 404 today.
+`init` writes the absolute paths to the running Node executable and the local
+`hey-hi-hello` CLI into installed entry skills and hooks. The root `SKILL.md`
+keeps an exact version of `npx` for manual installation from the repository.
+Running `init --refresh` updates previously generated commands to the local
+paths. If you move the Node installation or the package, `doctor` can report
+the stale paths and `init --refresh` can repair them.
+
+`doctor` checks registered commands against the local runtime and recognized
+package entry points. It starts a verified hook with literal arguments.
+`update` invokes the verified npm JavaScript entry point the same way, including
+for supported Windows npm shims. Relative and project-local `PATH` entries
+are excluded from executable discovery.

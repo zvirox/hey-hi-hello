@@ -3,7 +3,7 @@
 **Repository:** `https://github.com/zvirox/hey-hi-hello`  
 **Package:** `hey-hi-hello` (TypeScript / Node.js 20+ LTS)  
 **Aligned With:** `docs/PRD.md`, `docs/DISTRIBUTION.md`, `docs/ARCHITECTURE.md`  
-**Status:** v1.0.0 released (2026-12-08); targeted V2 roadmap in §7 — V2-P0 baseline freeze and the 1.0.1 security hotfix are done (2026-12-09), next is V2-P1 hardening. Outstanding performance and manual-verification items tracked below. The maintainer deferred real macOS and Windows device installs until after v1.0.0. Cross-platform CI remains in place.
+**Status:** V2-P0 shipped in v1.0.1 (2026-12-09). V2-P1 hardening is included in v1.0.9 (2026-12-10). V2-P2 covers evaluation and lexical ranking. The performance and manual verification items remain tracked below.
 
 ---
 
@@ -204,11 +204,11 @@ Every phase must preserve these reconciled rules from the core specifications:
 
 #### V2-P1 — Security & reliability hardening (1.0.x patches; extends shipped update/refresh/migration)
 
-- [ ] Harden beyond the hotfix: argv-only spawning where supported, executable-identity/PATH validation, no unpinned `npx` in any automatic path.
-- [ ] Entry-skill ownership checks, symlink-target refusal, unsafe-path guards; preserve unrelated hook settings (already the adapter discipline — keep regression tests).
-- [ ] Scanner audit: trust roots, canonical paths, project scope, YAML/file-size limits, duplicate IDs, symlink/path traversal. Third-party skill text stays untrusted data.
-- [ ] Opt-in hook diagnostics (error category, duration, skill IDs — never prompt text; `0600` state), session-state concurrency tests, hashes scoped by agent/project/session, configurable caps with safe bounds, intentional-retry allowance.
-- [ ] Distinguish actionable one-word requests from greetings; keep slash/shell handling.
+- [x] Bind generated commands to the local Node executable and CLI. Validate package entry points and exclude project paths from executable lookup. `doctor` and `update` launch verified scripts with literal arguments. Automatic routing uses the installed binary.
+- [x] Entry skill ownership and path checks for `init` and `init --refresh`. Foreign entries, symbolic links, and hard links are skipped with warnings. Recognized entries are backed up before replacement. Existing hook settings preservation tests remain in the suite.
+- [x] Audit discovery boundaries, trust provenance, YAML and byte limits, duplicate selection, and cache writes. Project links cannot widen discovery roots, collision reports use the final winner, and stale or invalid cached metadata is reparsed.
+- [x] Scope deduplication by host, workspace, and session. Serialize admission and expiry across processes. Support configurable limits (1–200), explicit `--retry` under the same cap, and opt-in private diagnostics with fixed error categories, elapsed time, and skill IDs.
+- [x] Distinguish standalone actions (`debug`, `lint`, `refactor`, `review`, `test`) from greetings and vague replies. Slash and shell commands still bypass the hook.
 
 **Exit gate:** adversarial tests pass; no unexpected writes outside fixture roots; install/remove preserves unrelated settings; routing stays fail-open for prompts and fail-closed for unauthorized activation.
 

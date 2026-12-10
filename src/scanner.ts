@@ -9,6 +9,7 @@ import {
   computeScanSignature,
   loadIndex,
   resolveIndexPath,
+  resolveStateDir,
   saveIndex,
 } from "./index.js";
 import { MAX_SKILL_BYTES, parseSkillContent } from "./parser.js";
@@ -37,6 +38,14 @@ const MAX_SCAN_DEPTH = 4;
 // Match the trust resolver's path form on Windows, where native realpath
 // expands short directory names differently from fs.realpathSync.
 const realpath = process.platform === "win32" ? fs.realpathSync : fs.realpathSync.native;
+
+function tryRealpath(file: string): string | undefined {
+  try {
+    return realpath(file);
+  } catch {
+    return undefined;
+  }
+}
 
 const TRUST_PRECEDENCE: Record<TrustState, number> = {
   trusted: 1,
@@ -149,25 +158,59 @@ export function getDefaultDiscoveryRoots(
  * canonical, the higher-precedence scope wins, then the lexicographically
  * smaller path makes the result deterministic.
  */
-function resolveRoots(roots: DiscoveryRoot[]): ResolvedRoot[] {
-  const byRealPath = new Map<string, ResolvedRoot>();
+function resolveRoots(
+  roots: DiscoveryRoot[],
+  cwd: string,
+  homeDir: string,
+  issues: ScanIssue[],
+): ResolvedRoot[] {
+  const projectPath = path.resolve(cwd);
+  const homePath = path.resolve(homeDir);
+  const realProject = tryRealpath(projectPath);
+  const realHome = tryRealpath(homePath);
+  const candidates: ResolvedRoot[] = [];
 
   for (const root of roots) {
-    let realPath: string;
+    const realPath = tryRealpath(root.path);
+    if (!realPath) continue;
+
     try {
-      realPath = realpath(root.path);
+      if (!fs.statSync(realPath).isDirectory()) {
+        issues.push({ path: root.path, reason: "Discovery root is not a directory" });
+        continue;
+      }
+      let isSymlink: boolean;
+      if (root.scope === "project" && realProject) {
+        isSymlink = path.resolve(realProject, path.relative(projectPath, root.path)) !== realPath;
+      } else if ((root.scope === "agent" || root.scope === "shared") && realHome) {
+        isSymlink = path.resolve(realHome, path.relative(homePath, root.path)) !== realPath;
+      } else {
+        isSymlink = fs.lstatSync(root.path).isSymbolicLink();
+      }
+      candidates.push({ root, realPath, isSymlink });
     } catch {
+      // Skip a root that disappears during discovery.
+    }
+  }
+
+  // Project-controlled directory entries cannot add an external scan root.
+  // A link to an independently discovered root still works as an alias.
+  const projectBoundaries = candidates
+    .filter(({ root }) => root.scope !== "project")
+    .map(({ realPath }) => realPath);
+  if (realProject) projectBoundaries.push(realProject);
+
+  const byRealPath = new Map<string, ResolvedRoot>();
+  for (const candidate of candidates) {
+    const { root, realPath } = candidate;
+    if (root.scope === "project" && !isPathInsideAnyRoot(projectBoundaries, realPath)) {
+      issues.push({
+        path: root.path,
+        reason: `Project root escapes discovery boundaries (${realPath})`,
+      });
       continue;
     }
 
-    let isSymlink = false;
-    try {
-      isSymlink = fs.lstatSync(root.path).isSymbolicLink();
-    } catch {
-      // The path exists (realpath succeeded), so this is only a transient race.
-    }
-
-    const candidate: ResolvedRoot = { root, realPath, isSymlink };
     const existing = byRealPath.get(realPath);
     if (!existing) {
       byRealPath.set(realPath, candidate);
@@ -436,6 +479,23 @@ function preferHit(candidate: SkillHit, existing: SkillHit): boolean {
   return candidate.filePath.localeCompare(existing.filePath) < 0;
 }
 
+function isSafeCustomIndexPath(indexPath: string, homeDir: string): boolean {
+  const stateDir = path.resolve(resolveStateDir(homeDir));
+  let directory = path.dirname(path.resolve(indexPath));
+  try {
+    // An override nested in the app state dir must respect the same boundary
+    // as the default cache. Other overrides retain their explicit base path.
+    while (isPathInsideAnyRoot([stateDir], directory)) {
+      const stat = fs.lstatSync(directory, { throwIfNoEntry: false });
+      if (stat && !stat.isDirectory()) return false;
+      directory = path.dirname(directory);
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function scanSkills(
   options: {
     cwd?: string;
@@ -468,10 +528,12 @@ export function scanSkills(
     }
   }
 
-  const resolvedRoots = resolveRoots(roots);
+  const resolvedRoots = resolveRoots(roots, cwd, homeDir, issues);
   const allowedRoots = resolvedRoots.map((entry) => entry.realPath);
 
-  const useCache = options.useCache ?? true;
+  const useCache =
+    (options.useCache ?? true) &&
+    (options.indexPath === undefined || isSafeCustomIndexPath(options.indexPath, homeDir));
   const indexPath = options.indexPath ?? resolveIndexPath(homeDir);
   const scanSignature = useCache
     ? computeScanSignature(resolvedRoots.map((entry) => entry.root))
@@ -495,7 +557,7 @@ export function scanSkills(
   );
 
   const byId = new Map<string, SkillRecord>();
-  const collisions: ScanCollision[] = [];
+  const droppedRecords: SkillRecord[] = [];
   const { disabled_directories, trusted_directories, default_trust } = config.safety;
   const resolveTrust =
     disabled_directories.length === 0 && trusted_directories.length === 0
@@ -521,22 +583,10 @@ export function scanSkills(
     }
 
     if (compareRecords(record, existing) < 0) {
-      collisions.push({
-        skillId: record.id,
-        keptPath: record.skillFile,
-        keptScope: record.scope,
-        droppedPath: existing.skillFile,
-        droppedScope: existing.scope,
-      });
+      droppedRecords.push(existing);
       byId.set(record.id, record);
     } else {
-      collisions.push({
-        skillId: record.id,
-        keptPath: existing.skillFile,
-        keptScope: existing.scope,
-        droppedPath: record.skillFile,
-        droppedScope: record.scope,
-      });
+      droppedRecords.push(record);
     }
   }
 
@@ -547,13 +597,15 @@ export function scanSkills(
       freshEntries.some((entry) => cachedEntries.get(entry.file) !== entry))
   ) {
     try {
-      saveIndex(indexPath, {
-        version: INDEX_VERSION,
-        updatedAt: new Date().toISOString(),
-        scanSignature,
-        roots: [],
-        entries: freshEntries,
-      });
+      if (options.indexPath === undefined || isSafeCustomIndexPath(indexPath, homeDir)) {
+        saveIndex(indexPath, {
+          version: INDEX_VERSION,
+          updatedAt: new Date().toISOString(),
+          scanSignature,
+          roots: [],
+          entries: freshEntries,
+        });
+      }
     } catch {
       // A cache that cannot be written is a performance problem, never a
       // correctness one: the next run rebuilds it.
@@ -561,6 +613,18 @@ export function scanSkills(
   }
 
   const skills = Array.from(byId.values()).sort((left, right) => left.id.localeCompare(right.id));
+  const collisions: ScanCollision[] = [];
+  for (const dropped of droppedRecords) {
+    const kept = byId.get(dropped.id);
+    if (!kept) continue;
+    collisions.push({
+      skillId: kept.id,
+      keptPath: kept.skillFile,
+      keptScope: kept.scope,
+      droppedPath: dropped.skillFile,
+      droppedScope: dropped.scope,
+    });
+  }
 
   return {
     ok: true,

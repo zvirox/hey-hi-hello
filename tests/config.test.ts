@@ -73,6 +73,13 @@ describe("loadConfig", () => {
     expect(loaded.config.safety.default_trust).toBe("unknown");
   });
 
+  it.each([0, 201, 1.5])("rejects an out-of-range hook session cap of %s", (limit) => {
+    const filePath = writeConfig(`hooks:\n  session_max_injections: ${limit}\n`);
+    expect(() => loadConfig({ path: filePath, homeDir: home })).toThrow(
+      /hooks.session_max_injections/,
+    );
+  });
+
   it("parses declared dependencies", () => {
     const filePath = writeConfig(
       "dependencies:\n  rust-development:\n    - testing-strategy\n    - error-handling\n",
@@ -135,6 +142,22 @@ describe("loadConfig", () => {
 
     expect(() => loadConfig({ path: filePath, homeDir: home })).toThrow(/exceeds/);
   });
+
+  it("reports a recursive YAML structure as a config error", () => {
+    const filePath = writeConfig("example: &group\n  same_group: *group\n");
+    expect(() => loadConfig({ path: filePath, homeDir: home })).toThrow(/recursive YAML alias/);
+  });
+});
+
+it("applies disabled directory rules below a component beginning with two dots", () => {
+  const parent = path.join(home, "skills");
+  const child = path.join(parent, "..notes", "skill");
+  fs.mkdirSync(child, { recursive: true });
+  const config = {
+    ...DEFAULT_CONFIG,
+    safety: { ...DEFAULT_CONFIG.safety, disabled_directories: [parent] },
+  };
+  expect(resolveTrust(config, { sourcePath: child }, { homeDir: home })).toBe("disabled");
 });
 
 describe("resolveConfigPath", () => {

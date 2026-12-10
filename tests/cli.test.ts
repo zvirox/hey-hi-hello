@@ -2,7 +2,7 @@ import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { renderEntrySkill, resolveInvocationCommand } from "../src/init.js";
+import { renderEntrySkill, resolveInvocationArgv, resolveInvocationCommand } from "../src/init.js";
 import { cleanup, makeTempDir, writeSkill } from "./helpers.js";
 
 const CLI = path.resolve("dist/cli.js");
@@ -631,12 +631,10 @@ describe("init command", () => {
       "utf8",
     );
     expect(installed).not.toContain("{{HEY_HI_HELLO_COMMAND}}");
-    // Installed copies use the local command, never the npx default.
-    expect(installed).not.toContain("npx");
-
     const bashBlock = installed.match(/```bash\n([\s\S]*?)```/);
     expect(bashBlock).not.toBeNull();
     const command = bashBlock?.[1]?.trim() ?? "";
+    expect(command).toMatch(/^".+" ".+" rank /);
     expect(command).toMatch(
       /rank --stdin --json --top 3 <<'HEYHIHELLO_TASK'\n\s*<the user's task in their own words>\n\s*HEYHIHELLO_TASK$/,
     );
@@ -676,25 +674,11 @@ describe("init command", () => {
     expect(template).toContain("Run this once per task, not once per step.");
   });
 
-  it("resolves the invocation to hey-hi-hello when it is on PATH", () => {
-    const binDir = makeTempDir("hhh-bin-");
-    const fake = path.join(binDir, "hey-hi-hello");
-    fs.writeFileSync(fake, "#!/bin/sh\n");
-    fs.chmodSync(fake, 0o755);
-
-    try {
-      expect(resolveInvocationCommand({ pathEnv: binDir })).toBe("hey-hi-hello");
-    } finally {
-      cleanup(binDir);
-    }
-  });
-
-  it("falls back to node with an absolute path when hey-hi-hello is not on PATH", () => {
-    const command = resolveInvocationCommand({ pathEnv: "" });
-
-    expect(command).toMatch(/^node ".+"$/);
-    const cliPath = command.slice(6, -1);
-    expect(fs.existsSync(cliPath)).toBe(true);
+  it("binds the invocation to this Node runtime and CLI", () => {
+    expect(resolveInvocationArgv()).toEqual([
+      fs.realpathSync.native(process.execPath),
+      fs.realpathSync.native(CLI),
+    ]);
   });
 
   it("marks a second init as unchanged when the entry skill is current", () => {
@@ -946,6 +930,35 @@ describe("doctor command", () => {
     expect(vault?.detail).toContain("missing from vault: alpha");
   });
 
+  it("preserves the latest opt-in hook diagnostics when probing the hook", () => {
+    writeSkill(
+      home,
+      ".claude/skills/frontend-ui",
+      "name: frontend-ui\ndescription: design accessible dashboards and settings screens",
+    );
+    const config = path.join(root, "diagnostics.yaml");
+    fs.writeFileSync(config, "hooks:\n  diagnostics: true\n");
+    const env = { HEY_HI_HELLO_CONFIG: config };
+    expectOk(run(["init", "--hook", "claude", "--json"], { env }));
+    expectOk(
+      run(["hook", "--agent", "claude"], {
+        env,
+        input: JSON.stringify({
+          hook_event_name: "UserPromptSubmit",
+          cwd: project,
+          prompt: "hello",
+        }),
+      }),
+    );
+    const diagnostic = path.join(home, ".hey-hi-hello", "hook-diagnostics.json");
+    const recorded = fs.readFileSync(diagnostic, "utf8");
+
+    const report = run(["doctor", "--json"], { env });
+    expectOk(report);
+    expect(parseJson(report).ok).toBe(true);
+    expect(fs.readFileSync(diagnostic, "utf8")).toBe(recorded);
+  });
+
   it("prints a readable report in text mode", () => {
     const result = run(["doctor"]);
     expect(result.status).toBe(0);
@@ -1104,7 +1117,7 @@ describe("init hook wiring", () => {
 
     const commands = hookCommands();
     expect(commands).toHaveLength(1);
-    expect(commands[0]).toMatch(/ hook$/);
+    expect(commands[0]).toMatch(/ hook --agent claude$/);
 
     // The command Claude Code would run must produce the hint block.
     const executed = spawnSync(commands[0] ?? "", {
@@ -1167,7 +1180,7 @@ describe("init hook wiring", () => {
       (group.hooks ?? []).map((hook) => hook.command ?? ""),
     );
     expect(commands).toHaveLength(1);
-    expect(commands[0]).toMatch(/ hook$/);
+    expect(commands[0]).toMatch(/ hook --agent codex$/);
 
     // Codex sends the same event JSON shape as Claude Code, plus its own
     // session/turn fields; the wired command must produce the hint block.
@@ -1216,6 +1229,10 @@ describe("init hook wiring", () => {
     const index = fs.readFileSync(path.join(dir, "index.ts"), "utf8");
     expect(index).toContain('id: "hey-hi-hello"');
     expect(index).toContain('ctx.session.hook("prompt"');
+    expect(index).toContain(
+      `const COMMAND: string[] = ${JSON.stringify(resolveInvocationArgv())};`,
+    );
+    expect(index).toContain('"hook", "--agent", "opencode"');
     expect(fs.existsSync(path.join(dir, "package.json"))).toBe(true);
 
     const removed = run(["init", "--hook", "opencode", "--remove", "--json"]);
@@ -1241,23 +1258,7 @@ describe("init hook wiring", () => {
       "name: frontend-ui\ndescription: design accessible dashboards and settings screens",
     );
 
-    // A PATH shim to the freshly built CLI: a globally installed older
-    // hey-hi-hello on this machine's PATH would shadow it and reject
-    // --agent (CI machines have no global binary, so this is a no-op there).
-    const shimDir = path.join(root, "bin");
-    fs.mkdirSync(shimDir, { recursive: true });
-    const shim = path.join(shimDir, "hey-hi-hello");
-    const cliJs = path.resolve("dist/cli.js");
-    fs.writeFileSync(shim, `#!/bin/sh\nexec node ${JSON.stringify(cliJs)} "$@"\n`);
-    fs.chmodSync(shim, 0o755);
-    // Windows executes via cmd/PATHEXT, which needs the .cmd twin.
-    fs.writeFileSync(
-      path.join(shimDir, "hey-hi-hello.cmd"),
-      `@echo off\r\nnode ${JSON.stringify(cliJs)} %*\r\n`,
-    );
-    const shimPath = `${shimDir}${path.delimiter}${process.env.PATH ?? ""}`;
-
-    const first = run(["init", "--hook", "antigravity", "--json"], { env: { PATH: shimPath } });
+    const first = run(["init", "--hook", "antigravity", "--json"], { env: { PATH: "" } });
     expectOk(first);
     const firstOutput = parseJson(first) as {
       hooks: Array<{ status: string; agent: string }>;
@@ -1295,7 +1296,7 @@ describe("init hook wiring", () => {
       }),
       env: {
         ...process.env,
-        PATH: shimPath,
+        PATH: "",
         HOME: home,
         USERPROFILE: home,
         VITEST: "",
@@ -1311,7 +1312,7 @@ describe("init hook wiring", () => {
     );
     expect(output.injectSteps?.[0]?.systemMessage.systemMessage).toContain("frontend-ui");
 
-    const doctor = run(["doctor", "--json"], { env: { PATH: shimPath } });
+    const doctor = run(["doctor", "--json"], { env: { PATH: "" } });
     const doctorOutput = parseJson(doctor) as {
       checks: Array<{ name: string; status: string }>;
     };
@@ -1320,7 +1321,7 @@ describe("init hook wiring", () => {
     );
 
     const removed = run(["init", "--hook", "antigravity", "--remove", "--json"], {
-      env: { PATH: shimPath },
+      env: { PATH: "" },
     });
     expectOk(removed);
     expect((parseJson(removed) as { hooks: Array<{ status: string }> }).hooks[0]?.status).toBe(
@@ -1346,7 +1347,10 @@ describe("init hook wiring", () => {
 
     expect(result.status).toBe(0);
     expect(readSettings().model).toBe("opus");
-    expect(hookCommands()).toEqual(["other-tool run", expect.stringMatching(/ hook$/)]);
+    expect(hookCommands()).toEqual([
+      "other-tool run",
+      expect.stringMatching(/ hook --agent claude$/),
+    ]);
 
     const backups = fs
       .readdirSync(path.join(home, ".claude"))
@@ -1470,6 +1474,85 @@ describe("init --refresh", () => {
     hooks: Array<{ status: string; agent?: string }>;
   };
 
+  const installArgs = ["init", "--agents", "claude", "--json"];
+  const refreshArgs = ["init", "--refresh", "--json"];
+
+  it.each([installArgs, refreshArgs].map((args) => ({ args, command: args.join(" ") })))(
+    "$command preserves a foreign entry skill even with the same name",
+    ({ args }) => {
+      const foreign = "---\nname: hey-hi-hello\ndescription: My own entry skill\n---\n";
+      const file = writeEntry(".claude/skills", foreign);
+
+      const result = run(args);
+      expectOk(result);
+      expect(parseJson(result).warnings).toEqual([
+        expect.stringContaining("unrecognized entry skill"),
+      ]);
+      expect(fs.readFileSync(file, "utf8")).toBe(foreign);
+      expect(fs.readdirSync(path.dirname(file))).toEqual(["SKILL.md"]);
+    },
+  );
+
+  it.skipIf(process.platform === "win32")("leaves a file symlink and its target untouched", () => {
+    const file = entryPath(".claude/skills");
+    const external = path.join(root, "outside.md");
+    const stale = renderEntrySkill(templateContent(), "old-command", "0.0.0");
+    fs.writeFileSync(external, stale);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.symlinkSync(external, file);
+
+    for (const args of [installArgs, refreshArgs]) {
+      const result = run(args);
+      expectOk(result);
+      expect(parseJson(result).warnings).toEqual([expect.stringContaining("symbolic link")]);
+      expect(fs.lstatSync(file).isSymbolicLink()).toBe(true);
+      expect(fs.readFileSync(external, "utf8")).toBe(stale);
+      expect(fs.readdirSync(path.dirname(file))).toEqual(["SKILL.md"]);
+    }
+  });
+
+  it("leaves a linked parent directory and an absent external file untouched", () => {
+    const external = path.join(root, "outside");
+    fs.mkdirSync(external);
+    fs.symlinkSync(external, path.join(home, ".claude"), "junction");
+
+    for (const args of [installArgs, refreshArgs]) {
+      const result = run(args);
+      expectOk(result);
+      expect(parseJson(result).warnings).toEqual([expect.stringContaining("symbolic link")]);
+      expect(fs.readdirSync(external)).toEqual([]);
+    }
+  });
+
+  it("leaves a hard-linked entry and its other name untouched", () => {
+    const stale = renderEntrySkill(templateContent(), "old-command", "0.0.0");
+    const external = path.join(root, "outside.md");
+    const file = entryPath(".claude/skills");
+    fs.writeFileSync(external, stale);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.linkSync(external, file);
+
+    for (const args of [installArgs, refreshArgs]) {
+      const result = run(args);
+      expectOk(result);
+      expect(parseJson(result).warnings).toEqual([expect.stringContaining("unlinked file")]);
+      expect(fs.lstatSync(file).nlink).toBe(2);
+      expect(fs.readFileSync(external, "utf8")).toBe(stale);
+      expect(fs.readdirSync(path.dirname(file))).toEqual(["SKILL.md"]);
+    }
+  });
+
+  it("backs up a recognized entry when explicitly installing over it", () => {
+    const stale = renderEntrySkill(templateContent(), "old-command", "0.0.0");
+    const file = writeEntry(".claude/skills", stale);
+    const result = run(installArgs);
+    expectOk(result);
+    const data = parseJson(result) as { installed: Array<{ status: string; backupPath: string }> };
+    expect(data.installed[0]?.status).toBe("updated");
+    expect(fs.readFileSync(data.installed[0]?.backupPath ?? "", "utf8")).toBe(stale);
+    expect(fs.readFileSync(file, "utf8")).toContain(`v${pkgVersion()}`);
+  });
+
   it("updates a stale stamped copy and backs the previous content up first", () => {
     const stale = renderEntrySkill(templateContent(), "old-command", "0.0.0");
     const file = writeEntry(".claude/skills", stale);
@@ -1554,9 +1637,10 @@ describe("init --refresh", () => {
   });
 
   it.skipIf(process.platform === "win32")(
-    "backs up an unstamped (hand-edited) copy before updating it",
+    "backs up an unstamped legacy entry skill before updating it",
     () => {
-      const file = writeEntry(".claude/skills", "# hand edited\n");
+      const legacy = templateContent().replace(/^<!-- hey-hi-hello v[^\n]+\n/m, "");
+      const file = writeEntry(".claude/skills", legacy);
 
       const result = run(["init", "--refresh", "--json"]);
       expectOk(result);
@@ -1565,7 +1649,7 @@ describe("init --refresh", () => {
 
       expect(claude?.status).toBe("updated");
       expect(claude?.backupPath).toBeDefined();
-      expect(fs.readFileSync(claude?.backupPath ?? "", "utf8")).toBe("# hand edited\n");
+      expect(fs.readFileSync(claude?.backupPath ?? "", "utf8")).toBe(legacy);
       expect(fs.statSync(claude?.backupPath ?? "").mode & 0o777).toBe(0o600);
       expect(fs.readFileSync(file, "utf8")).toContain(`v${pkgVersion()}`);
     },
@@ -1581,7 +1665,7 @@ describe("init --refresh", () => {
           hooks: {
             UserPromptSubmit: [
               { hooks: [{ type: "command", command: "other-tool run" }] },
-              { hooks: [{ type: "command", command: "old-path/hey-hi-hello hook" }] },
+              { hooks: [{ type: "command", command: "npx -y hey-hi-hello hook" }] },
             ],
           },
         },
@@ -1600,11 +1684,10 @@ describe("init --refresh", () => {
     const commands = (parsed.hooks.UserPromptSubmit ?? []).flatMap((group) =>
       (group.hooks ?? []).map((hook) => hook.command ?? ""),
     );
-    expect(commands).toContain("other-tool run");
-    const ours = commands.filter((command) => command.includes("hey-hi-hello"));
-    expect(ours).toHaveLength(1);
-    expect(ours[0]).not.toBe("old-path/hey-hi-hello hook");
-    expect(ours[0]).toMatch(/ hook$/);
+    expect(commands).toEqual([
+      "other-tool run",
+      `${resolveInvocationCommand()} hook --agent claude`,
+    ]);
   });
 
   it("updates a stale Codex hook command in place too", () => {
@@ -1634,7 +1717,7 @@ describe("init --refresh", () => {
     );
     expect(commands).toHaveLength(1);
     expect(commands[0]).not.toBe("old/hey-hi-hello hook");
-    expect(commands[0]).toMatch(/ hook$/);
+    expect(commands[0]).toMatch(/ hook --agent codex$/);
   });
 
   it("adds no hook when none was installed", () => {

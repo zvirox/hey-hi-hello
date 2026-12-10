@@ -5,6 +5,7 @@ import { type AppConfig, DEFAULT_CONFIG } from "../src/config.js";
 import {
   INDEX_VERSION,
   type IndexDocument,
+  MAX_INDEX_BYTES,
   computeScanSignature,
   loadIndex,
   resolveIndexPath,
@@ -61,6 +62,27 @@ describe("index document", () => {
       JSON.stringify({ version: 9, scanSignature: "x", roots: [], entries: [] }),
     );
     expect(loadIndex(wrongVersion)).toBeNull();
+
+    const oversized = path.join(root, "oversized.json");
+    fs.writeFileSync(oversized, "{}");
+    fs.truncateSync(oversized, MAX_INDEX_BYTES + 1);
+    expect(loadIndex(oversized)).toBeNull();
+  });
+
+  it("treats a linked index as a cache miss", () => {
+    const saved = path.join(root, "saved-index.json");
+    saveIndex(saved, {
+      version: INDEX_VERSION,
+      updatedAt: new Date().toISOString(),
+      scanSignature: "sha256:test",
+      roots: [],
+      entries: [],
+    });
+    fs.mkdirSync(stateDir(), { recursive: true });
+    fs.symlinkSync(saved, indexPath(), "file");
+
+    expect(loadIndex(indexPath())).toBeNull();
+    expect(loadIndex(saved)?.scanSignature).toBe("sha256:test");
   });
 
   it("round-trips a written document", () => {
@@ -94,6 +116,24 @@ describe("index document", () => {
 });
 
 describe("scanSkills cache behaviour", () => {
+  it("leaves the target of a linked state directory untouched", () => {
+    const archive = path.join(root, "archived-state");
+    fs.mkdirSync(archive);
+    const archivedIndex = path.join(archive, "index.json");
+    fs.writeFileSync(archivedIndex, "{}\n");
+    fs.symlinkSync(archive, stateDir(), "dir");
+    writeSkill(home, ".agents/skills/notes", "name: notes\ndescription: Notes");
+
+    const options = { cwd: project, homeDir: home };
+    for (const override of [undefined, path.join(stateDir(), "alternate", "index.json")]) {
+      const result = scanSkills(override ? { ...options, indexPath: override } : options);
+      expect(result.skills.map((skill) => skill.id)).toEqual(["notes"]);
+    }
+    expect(fs.readFileSync(archivedIndex, "utf8")).toBe("{}\n");
+    expect(fs.readdirSync(archive)).toEqual(["index.json"]);
+    expect(fs.lstatSync(stateDir()).isSymbolicLink()).toBe(true);
+  });
+
   it("produces identical records on a cold and a warm run", () => {
     writeSkill(home, ".agents/skills/alpha", "name: alpha\ndescription: alpha skill");
     writeSkill(home, ".agents/skills/beta", "name: beta\ndescription: beta skill\ntags: one, two");
@@ -125,6 +165,21 @@ describe("scanSkills cache behaviour", () => {
     expect(warm.skills.map((skill) => skill.extraFrontmatter)).toEqual(
       cold.skills.map((skill) => skill.extraFrontmatter),
     );
+  });
+
+  it("reparses unchanged files when the index contains invalid skill metadata", () => {
+    writeSkill(home, ".agents/skills/notes", "name: Notes\ndescription: Notes");
+    const options = { cwd: project, homeDir: home };
+    const cold = scanSkills(options);
+    const saved = loadIndex(indexPath());
+    if (!saved) throw new Error("Expected a populated index");
+    for (const invalidMetadata of [{ id: "Notes Folder" }, { estimatedTokens: -1 }]) {
+      saveIndex(indexPath(), {
+        ...saved,
+        entries: saved.entries.map((entry) => ({ ...entry, ...invalidMetadata })),
+      });
+      expect(scanSkills(options).skills).toEqual(cold.skills);
+    }
   });
 
   it("recognizes a version 2 index for diagnostics and reparses its unstamped metadata", () => {

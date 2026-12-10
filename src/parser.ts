@@ -1,25 +1,16 @@
 import { hash } from "node:crypto";
 import { createRequire } from "node:module";
 
-// Load the full YAML parser only when an index entry must be rebuilt.
-const require = createRequire(import.meta.url);
-let cachedYamlParse: typeof import("yaml").parse | undefined;
-
-function parseYaml(text: string): unknown {
-  cachedYamlParse ??= (require("yaml") as typeof import("yaml")).parse;
-  return cachedYamlParse(text, {
-    strict: true,
-    uniqueKeys: true,
-    maxAliasCount: 100,
-    prettyErrors: false,
-  });
-}
-
 /** Hard cap on a single SKILL.md file. Larger files are rejected before reading. */
 export const MAX_SKILL_BYTES = 256 * 1024;
 
 /** Hard cap on the YAML frontmatter block. */
 export const MAX_FRONTMATTER_BYTES = 64 * 1024;
+
+export const MAX_NAME_LENGTH = 256;
+export const MAX_DESCRIPTION_LENGTH = 4096;
+export const MAX_CATEGORY_LENGTH = 64;
+export const MAX_SKILL_ID_LENGTH = 64;
 
 /** Maximum number of tags accepted from frontmatter. */
 export const MAX_TAGS = 32;
@@ -33,11 +24,44 @@ export const MAX_EXTRA_DEPTH = 6;
 /** Maximum number of entries kept per array/object in unknown frontmatter. */
 export const MAX_EXTRA_ENTRIES = 64;
 
+const MAX_YAML_DEPTH = 64;
+const MAX_YAML_ALIASES = 100;
+
+// Load the full YAML parser only when an index entry must be rebuilt.
+const require = createRequire(import.meta.url);
+let cachedYaml: typeof import("yaml") | undefined;
+
+function parseYaml(text: string): unknown {
+  cachedYaml ??= require("yaml") as typeof import("yaml");
+  const yaml = cachedYaml;
+  const document = yaml.parseDocument(text, {
+    strict: true,
+    uniqueKeys: true,
+    prettyErrors: false,
+  });
+  if (document.errors.length > 0) throw document.errors[0];
+
+  function checkDepth(node: unknown, depth: number): void {
+    if (yaml.isCollection(node)) {
+      if (depth >= MAX_YAML_DEPTH) throw new Error(`YAML nesting exceeds ${MAX_YAML_DEPTH}`);
+      for (const item of node.items) checkDepth(item, depth + 1);
+    } else if (yaml.isPair(node)) {
+      checkDepth(node.key, depth);
+      checkDepth(node.value, depth);
+    }
+  }
+
+  // Inspect the syntax tree without expanding aliases or emitting warnings
+  // that contain third-party metadata.
+  checkDepth(document.contents, 0);
+  return document.toJS({ maxAliasCount: MAX_YAML_ALIASES });
+}
+
 function parseTags(input: unknown): string[] | null {
   if (input === undefined || input === null) return [];
   if (typeof input === "string") {
     const tags = input
-      .split(",", MAX_TAGS + 1)
+      .split(",")
       .map((tag) => tag.trim())
       .filter(Boolean);
     return tags.length <= MAX_TAGS && tags.every((tag) => tag.length <= MAX_TAG_LENGTH)
@@ -84,8 +108,12 @@ export function extractFrontmatter(content: string): {
 }
 
 const UNSAFE_FRONTMATTER_KEYS = new Set(["__proto__", "constructor", "prototype"]);
-const MAX_EXTRA_VALUES = 4096;
+export const MAX_EXTRA_VALUES = 4096;
 const MAX_EXTRA_CHARACTERS = MAX_FRONTMATTER_BYTES * 2;
+
+export function isSafeFrontmatterKey(key: string): boolean {
+  return !UNSAFE_FRONTMATTER_KEYS.has(key);
+}
 
 /** Convert unknown fields into bounded, JSON-safe data, including YAML aliases. */
 export function sanitizeExtraFrontmatter(input: unknown): unknown {
@@ -122,7 +150,7 @@ export function sanitizeExtraFrontmatter(input: unknown): unknown {
     } else {
       const entries: Record<string, unknown> = {};
       for (const key of Object.keys(value).slice(0, MAX_EXTRA_ENTRIES)) {
-        if (UNSAFE_FRONTMATTER_KEYS.has(key)) continue;
+        if (!isSafeFrontmatterKey(key)) continue;
         remainingCharacters -= key.length;
         if (remainingCharacters < 0) break;
         const sanitized = sanitize((value as Record<string, unknown>)[key], depth + 1);
@@ -145,7 +173,7 @@ export function slugifySkillId(name: string): string | null {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
-    .slice(0, 64)
+    .slice(0, MAX_SKILL_ID_LENGTH)
     .replace(/-+$/g, "");
 
   if (slug.length === 0 || slug === "." || slug === "..") return null;
@@ -204,9 +232,14 @@ export function parseSkillContent(content: string): ParseResult {
   const tags = parseTags(rawTags);
 
   const invalid: string[] = [];
-  if (cleanName.length === 0 || cleanName.length > 256) invalid.push("name");
-  if (cleanDescription.length === 0 || cleanDescription.length > 4096) invalid.push("description");
-  if (category !== undefined && (cleanCategory === undefined || cleanCategory.length > 64)) {
+  if (cleanName.length === 0 || cleanName.length > MAX_NAME_LENGTH) invalid.push("name");
+  if (cleanDescription.length === 0 || cleanDescription.length > MAX_DESCRIPTION_LENGTH) {
+    invalid.push("description");
+  }
+  if (
+    category !== undefined &&
+    (cleanCategory === undefined || cleanCategory.length > MAX_CATEGORY_LENGTH)
+  ) {
     invalid.push("category");
   }
   if (tags === null) invalid.push("tags");

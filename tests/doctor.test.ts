@@ -2,8 +2,14 @@ import fs from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { resolveConfigPath } from "../src/config.js";
-import { runDoctor } from "../src/doctor.js";
-import { packageVersion, parseEntryStamp, renderEntrySkill } from "../src/init.js";
+import { checkRunnable, runDoctor } from "../src/doctor.js";
+import { parseInvocation } from "../src/executable.js";
+import {
+  packageVersion,
+  parseEntryStamp,
+  renderEntrySkill,
+  resolveInvocationCommand,
+} from "../src/init.js";
 import { vaultMove } from "../src/vault.js";
 import { cleanup, makeTempDir, withoutConfigEnv, writeSkill } from "./helpers.js";
 
@@ -15,6 +21,58 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup(home);
+});
+
+describe("doctor launch checks", () => {
+  it("accepts the installed entry invocation without PATH", () => {
+    expect(checkRunnable(`${resolveInvocationCommand()} rank --stdin`, "")).toMatchObject({
+      ok: true,
+    });
+  });
+
+  it("accepts the legacy quoted Node invocation of this CLI", () => {
+    const cli = path.resolve("dist/cli.js");
+    const pathEnv = path.dirname(process.execPath);
+    expect(checkRunnable(`node ${JSON.stringify(cli)} hook`, pathEnv, home)).toMatchObject({
+      ok: true,
+      argv: [fs.realpathSync.native(process.execPath), fs.realpathSync.native(cli), "hook"],
+    });
+  });
+
+  it("parses both JSON-escaped and native backslashes in legacy Windows entries", () => {
+    const cli = "C:\\Program Files\\hey-hi-hello\\dist\\cli.js";
+    for (const quoted of [JSON.stringify(cli), `"${cli}"`]) {
+      expect(parseInvocation(`node ${quoted} rank --stdin`)).toMatchObject({
+        launcher: "node",
+        operand: cli,
+        action: "rank",
+      });
+    }
+  });
+
+  it("refuses an unrelated Node script even when the file exists", () => {
+    const script = path.join(home, "hey-hi-hello-notes.js");
+    fs.writeFileSync(script, "export const title = 'Notes';\n");
+
+    expect(checkRunnable(`node ${JSON.stringify(script)} hook`)).toMatchObject({ ok: false });
+  });
+
+  it("reports an unpinned legacy hook and directs the user to refresh", () => {
+    const settings = path.join(home, ".claude", "settings.json");
+    fs.mkdirSync(path.dirname(settings));
+    fs.writeFileSync(
+      settings,
+      JSON.stringify({
+        hooks: { UserPromptSubmit: [{ hooks: [{ command: "npx -y hey-hi-hello hook" }] }] },
+      }),
+    );
+
+    const report = runDoctor({ homeDir: home, pathEnv: "" });
+    expect(report.checks.find((check) => check.name === "hook")).toMatchObject({
+      status: "fail",
+      detail: expect.stringContaining("init --refresh"),
+    });
+  });
 });
 
 describe("doctor vault check", () => {

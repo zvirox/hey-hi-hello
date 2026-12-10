@@ -1,5 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
+import {
+  isLegacyNpx,
+  isNodeLauncher,
+  parseInvocation,
+  resolvePackageScript,
+} from "./executable.js";
 
 /** The prompt-submit event both Claude Code and Codex hooks use. */
 export const COMMAND_HOOK_EVENT = "UserPromptSubmit";
@@ -58,13 +64,18 @@ export function codexHooksPath(homeDir: string, codexHome?: string): string {
 }
 
 /**
- * Whether a hook command is one of ours. The command is `<invocation> hook`,
- * where the invocation is either the `hey-hi-hello` binary or this package's
- * cli.js, so the package name is the reliable marker across reinstalls and
- * moved checkouts.
+ * Match recognized launch forms, including stale paths that refresh can replace.
+ * Ownership of a setting is separate from permission to execute its command.
  */
 export function isOurHookCommand(command: string): boolean {
-  return /\bhook(?:\s+--agent\s+\S+)?\s*$/.test(command) && command.includes("hey-hi-hello");
+  const invocation = parseInvocation(command);
+  if (invocation?.action !== "hook") return false;
+  if (isLegacyNpx(invocation.launcher) || !isNodeLauncher(invocation.launcher)) return true;
+  const script = invocation.operand ?? "";
+  return (
+    /(?:^|[/\\])hey-hi-hello[/\\]dist[/\\]cli\.js$/i.test(script) ||
+    resolvePackageScript(script, "hey-hi-hello") !== undefined
+  );
 }
 
 function isOurHookEntry(hook: CommandHook): boolean {

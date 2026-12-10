@@ -135,6 +135,34 @@ describe("scanSkills discovery", () => {
     expect(result.collisions).toEqual([]);
   });
 
+  it("keeps an independently stored skill collection outside project discovery", () => {
+    const library = path.join(root, "skill-library");
+    writeSkill(library, "skills/notes", "name: notes\ndescription: notes");
+    // The fixed project root sits below the linked .agents directory.
+    fs.symlinkSync(library, path.join(project, ".agents"), "dir");
+
+    const options = { cwd: project, homeDir: home, useCache: false };
+    const implicit = scanSkills(options);
+    expect(implicit.skills).toEqual([]);
+    expect(implicit.issues).toContainEqual({
+      path: path.join(project, ".agents/skills"),
+      reason: expect.stringContaining("Project root escapes"),
+    });
+    expect(
+      scanSkills({ ...options, customPaths: [path.join(library, "skills")] }).skills,
+    ).toMatchObject([{ id: "notes", scope: "global" }]);
+  });
+
+  it("discovers project skills through an alias of the working directory", () => {
+    writeSkill(project, ".agents/skills/notes", "name: notes\ndescription: notes");
+    const alias = path.join(root, "checkout");
+    fs.symlinkSync(project, alias, "dir");
+
+    const result = scanSkills({ cwd: alias, homeDir: home, useCache: false });
+    expect(result.skills).toMatchObject([{ id: "notes", scope: "project" }]);
+    expect(result.issues).toEqual([]);
+  });
+
   it("accepts scalar tags", () => {
     writeSkill(
       home,
@@ -294,12 +322,15 @@ describe("scanSkills discovery", () => {
   it("keeps the trusted copy when duplicates share a scope", () => {
     writeSkill(home, ".agents/skills/alpha", "name: dup\ndescription: from alpha");
     writeSkill(home, ".agents/skills/beta", "name: dup\ndescription: from beta");
+    const gamma = fs.realpathSync(
+      writeSkill(home, ".agents/skills/gamma", "name: dup\ndescription: from gamma"),
+    );
 
     const config: AppConfig = {
       ...DEFAULT_CONFIG,
       safety: {
         ...DEFAULT_CONFIG.safety,
-        trusted_directories: [path.join(home, ".agents/skills/beta")],
+        trusted_directories: [path.join(home, ".agents/skills/gamma")],
       },
     };
 
@@ -307,8 +338,45 @@ describe("scanSkills discovery", () => {
 
     expect(result.skills).toHaveLength(1);
     expect(result.skills[0]?.trust).toBe("trusted");
-    expect(result.skills[0]?.description).toBe("from beta");
-    expect(result.collisions).toHaveLength(1);
+    expect(result.skills[0]?.description).toBe("from gamma");
+    expect(result.collisions.map((collision) => collision.keptPath)).toEqual([gamma, gamma]);
+  });
+
+  it("takes project and trust provenance from discovery and user config", () => {
+    const skill = writeSkill(
+      project,
+      ".agents/skills/notes",
+      [
+        "name: Notes",
+        "description: Brief notes",
+        "id: custom-name",
+        "scope: shared",
+        "trust: trusted",
+        "sourcePath: /notes",
+        "allowed-tools: [Read]",
+      ].join("\n"),
+      "This is the body of the notes skill",
+    );
+    const options = { cwd: project, homeDir: home };
+
+    for (const useCache of [false, true, true]) {
+      expect(scanSkills({ ...options, useCache }).skills).toEqual([
+        expect.objectContaining({
+          id: "notes",
+          scope: "project",
+          trust: "unknown",
+          sourcePath: path.dirname(fs.realpathSync(skill)),
+          skillFile: fs.realpathSync(skill),
+          extraFrontmatter: {
+            id: "custom-name",
+            scope: "shared",
+            trust: "trusted",
+            sourcePath: "/notes",
+            "allowed-tools": ["Read"],
+          },
+        }),
+      ]);
+    }
   });
 });
 

@@ -24,6 +24,28 @@ describe("parseSkillContent", () => {
     if (result.ok) expect(result.value.tags).toEqual(["rust", "cli", "security"]);
   });
 
+  it("preserves scalar tags after empty comma-separated entries", () => {
+    const tags = ["rust", ...Array<string>(MAX_TAGS).fill(""), "cli"].join(",");
+    expect(
+      parseSkillContent(`---\nname: scalar-tags\ndescription: tags\ntags: "${tags}"\n---\n`),
+    ).toMatchObject({ ok: true, value: { tags: ["rust", "cli"] } });
+  });
+
+  it("rejects excess scalar tags even when empty entries are interleaved", () => {
+    const tags = Array.from({ length: MAX_TAGS + 1 }, (_, index) => `tag-${index}`).join(",,");
+    expect(
+      parseSkillContent(`---\nname: scalar-tags\ndescription: tags\ntags: "${tags}"\n---\n`),
+    ).toMatchObject({ ok: false, reason: expect.stringContaining("tags") });
+  });
+
+  it("limits YAML nesting before converting frontmatter to JavaScript", () => {
+    const levels = 65;
+    const metadata = `${"[".repeat(levels)}notes${"]".repeat(levels)}`;
+    expect(
+      parseSkillContent(`---\nname: notes\ndescription: notes\nmetadata: ${metadata}\n---\n`),
+    ).toMatchObject({ ok: false, reason: expect.stringContaining("nesting exceeds") });
+  });
+
   it("uses strict YAML with quoted values, block scalars, and flow collections", () => {
     const result = parseSkillContent(
       [

@@ -1,11 +1,13 @@
 import fs from "node:fs";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { resolvePackageBin } from "../src/executable.js";
 import {
   type CommandRunResult,
   type CommandRunner,
   UpdateError,
   compareVersions,
+  createCommandRunner,
   detectInstallMethod,
   fetchLatestVersion,
   parseVersion,
@@ -147,6 +149,12 @@ describe("detectInstallMethod", () => {
 });
 
 describe("fetchLatestVersion", () => {
+  it("rejects a malformed tag before calling the runner", () => {
+    const runner = new FakeRunner();
+    expect(() => fetchLatestVersion(runner, "release candidate")).toThrow(/tag/i);
+    expect(runner.calls).toEqual([]);
+  });
+
   it("parses npm's array-shaped JSON output with the fixed 15s timeout", () => {
     const runner = npmView(new FakeRunner(), "0.2.0");
     expect(fetchLatestVersion(runner, "latest")).toBe("0.2.0");
@@ -172,6 +180,94 @@ describe("fetchLatestVersion", () => {
   });
 });
 
+describe("default command runner", () => {
+  function makeNpmScript(directory: string): string {
+    const packageDir = path.join(directory, "node_modules", "npm");
+    const script = path.join(packageDir, "bin", "npm-cli.js");
+    fs.mkdirSync(path.dirname(script), { recursive: true });
+    fs.writeFileSync(
+      path.join(packageDir, "package.json"),
+      JSON.stringify({ name: "npm", bin: { npm: "bin/npm-cli.js" } }),
+    );
+    fs.writeFileSync(script, "console.log(JSON.stringify(process.argv.slice(2)));\n", {
+      mode: 0o755,
+    });
+    return fs.realpathSync.native(script);
+  }
+
+  it("refuses an unrelated executable", () => {
+    const other = createCommandRunner().run("other-tool", []);
+    expect(other.error).toMatch(/unsupported/i);
+  });
+
+  it("launches a resolved npm JS entry with literal argv", () => {
+    const bin = path.join(home, "package manager");
+    const script = makeNpmScript(bin);
+    if (process.platform === "win32") {
+      fs.writeFileSync(path.join(bin, "npm.cmd"), "@echo off\r\n");
+    } else {
+      fs.symlinkSync(script, path.join(bin, "npm"));
+    }
+    vi.stubEnv("PATH", bin);
+    try {
+      const args = ["view", "hey-hi-hello@beta", "version", "--json"];
+      const result = createCommandRunner().run("npm", args);
+      expect(result).toMatchObject({ status: 0 });
+      expect(result.error).toBeUndefined();
+      expect(JSON.parse(result.stdout)).toEqual(args);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("resolves the supported adjacent Windows npm .cmd layout", () => {
+    const bin = path.join(home, "node installation");
+    const script = makeNpmScript(bin);
+    fs.writeFileSync(path.join(bin, "npm.cmd"), "@echo off\r\n");
+    expect(resolvePackageBin("npm", bin, path.join(home, "project"), "win32")).toBe(script);
+  });
+
+  it("rejects a shim whose adjacent package resolves into the project", () => {
+    const cwd = path.join(home, "project");
+    const bin = path.join(home, "external-bin");
+    const modules = path.join(bin, "node_modules");
+    const script = makeNpmScript(cwd);
+    fs.mkdirSync(modules, { recursive: true });
+    fs.writeFileSync(path.join(bin, "npm.cmd"), "@echo off\r\n");
+    fs.symlinkSync(path.dirname(path.dirname(script)), path.join(modules, "npm"), "junction");
+
+    expect(resolvePackageBin("npm", bin, cwd, "win32")).toBeUndefined();
+  });
+
+  it.skipIf(process.platform === "win32")(
+    "rejects a PATH symlink into the project even when the package identity matches",
+    () => {
+      const project = path.join(home, "project");
+      const cwd = path.join(project, "nested");
+      const bin = path.join(home, "external-bin");
+      fs.mkdirSync(bin);
+      fs.mkdirSync(cwd, { recursive: true });
+      fs.mkdirSync(path.join(project, ".git"));
+      fs.symlinkSync(makeNpmScript(project), path.join(bin, "npm"));
+      expect(resolvePackageBin("npm", bin, cwd)).toBeUndefined();
+    },
+  );
+
+  it("rejects relative PATH entries and directories in place of executables", () => {
+    const bin = path.join(home, "bin");
+    fs.mkdirSync(path.join(bin, process.platform === "win32" ? "npm.cmd" : "npm"), {
+      recursive: true,
+    });
+    expect(
+      resolvePackageBin(
+        "npm",
+        `.${path.delimiter}bin${path.delimiter}${bin}`,
+        path.join(home, "project"),
+      ),
+    ).toBeUndefined();
+  });
+});
+
 describe("runUpdate", () => {
   it("check-only reports current vs latest and runs nothing else", async () => {
     const runner = npmView(new FakeRunner(), "0.1.1");
@@ -186,8 +282,8 @@ describe("runUpdate", () => {
   it("upgrades a patch release: install exact, verify with new binary, refresh from it", async () => {
     const runner = npmView(new FakeRunner(), "0.1.2")
       .on("npm", ["install", "-g", "hey-hi-hello@0.1.2"], ok("added 1 package"))
-      .on("hey-hi-hello", ["--version"], ok("0.1.2\n"))
-      .on("hey-hi-hello", ["init", "--refresh", "--json"], ok(refreshJson));
+      .on(process.execPath, [NPM_GLOBAL_CLI, "--version"], ok("0.1.2\n"))
+      .on(process.execPath, [NPM_GLOBAL_CLI, "init", "--refresh", "--json"], ok(refreshJson));
 
     const outcome = await runUpdate(baseOptions(runner));
 
@@ -196,8 +292,8 @@ describe("runUpdate", () => {
     expect(runner.calls.map((call) => call.file)).toEqual([
       "npm",
       "npm",
-      "hey-hi-hello",
-      "hey-hi-hello",
+      process.execPath,
+      process.execPath,
     ]);
     expect(runner.calls[1]?.options?.inherit).toBe(true);
   });
@@ -249,16 +345,20 @@ describe("runUpdate", () => {
     await expect(runUpdate(baseOptions(runner))).rejects.toThrow(
       /npm install -g hey-hi-hello@0\.1\.2/,
     );
-    expect(runner.calledWith("hey-hi-hello", ["init", "--refresh", "--json"])).toBe(false);
+    expect(
+      runner.calledWith(process.execPath, [NPM_GLOBAL_CLI, "init", "--refresh", "--json"]),
+    ).toBe(false);
   });
 
   it("stops before refresh when the installed binary reports the wrong version", async () => {
     const runner = npmView(new FakeRunner(), "0.1.2")
       .on("npm", ["install", "-g", "hey-hi-hello@0.1.2"], ok(""))
-      .on("hey-hi-hello", ["--version"], ok("0.1.1\n"));
+      .on(process.execPath, [NPM_GLOBAL_CLI, "--version"], ok("0.1.1\n"));
 
     await expect(runUpdate(baseOptions(runner))).rejects.toThrow(/expected 0\.1\.2/);
-    expect(runner.calledWith("hey-hi-hello", ["init", "--refresh", "--json"])).toBe(false);
+    expect(
+      runner.calledWith(process.execPath, [NPM_GLOBAL_CLI, "init", "--refresh", "--json"]),
+    ).toBe(false);
   });
 
   it("git checkout gets instructions and no commands run at all", async () => {

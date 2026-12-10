@@ -38,22 +38,32 @@ function parseYaml(text: string): unknown {
 
 const RESERVED_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 
-function findReservedKey(value: unknown, path: string): string | undefined {
-  if (Array.isArray(value)) {
-    for (let index = 0; index < value.length; index++) {
-      const found = findReservedKey(value[index], `${path}[${index}]`);
-      if (found !== undefined) return found;
-    }
-    return undefined;
-  }
-  if (value === null || typeof value !== "object") return undefined;
+export const DEFAULT_HOOK_SESSION_LIMIT = 50;
+export const MAX_HOOK_SESSION_LIMIT = 200;
+const HOOK_DEFAULTS = { session_max_injections: DEFAULT_HOOK_SESSION_LIMIT, diagnostics: false };
 
-  for (const key of Object.keys(value)) {
-    if (RESERVED_KEYS.has(key)) return `${path}.${key}`;
-    const found = findReservedKey((value as Record<string, unknown>)[key], `${path}.${key}`);
-    if (found !== undefined) return found;
+function validateConfigTree(root: unknown, filePath: string): void {
+  const ancestors = new Set<object>();
+  let remainingValues = MAX_CONFIG_BYTES;
+  function visit(value: unknown, field: string, depth: number): void {
+    if (--remainingValues < 0 || depth > 64) {
+      throw new ConfigError(`Invalid config in ${filePath}: nesting or value limit exceeded`);
+    }
+    if (value === null || typeof value !== "object") return;
+    if (ancestors.has(value)) {
+      throw new ConfigError(`Invalid config in ${filePath}: recursive YAML alias at ${field}`);
+    }
+    ancestors.add(value);
+    for (const [key, child] of Object.entries(value)) {
+      const childField = `${field}.${key}`;
+      if (RESERVED_KEYS.has(key)) {
+        throw new ConfigError(`Invalid config in ${filePath}: reserved key at ${childField}`);
+      }
+      visit(child, childField, depth + 1);
+    }
+    ancestors.delete(value);
   }
-  return undefined;
+  visit(root, "config", 0);
 }
 
 function buildConfigSchema() {
@@ -125,6 +135,18 @@ function buildConfigSchema() {
     ranking: RankingSectionSchema.default(RANKING_DEFAULTS),
     safety: SafetySectionSchema.default(SAFETY_DEFAULTS),
     privacy: PrivacySectionSchema.default(PRIVACY_DEFAULTS),
+    hooks: z
+      .object({
+        session_max_injections: z
+          .number()
+          .int()
+          .min(1)
+          .max(MAX_HOOK_SESSION_LIMIT)
+          .default(DEFAULT_HOOK_SESSION_LIMIT),
+        diagnostics: z.boolean().default(false),
+      })
+      .strict()
+      .default(HOOK_DEFAULTS),
     dependencies: DependenciesSectionSchema.default(DEPENDENCIES_DEFAULTS),
   });
 }
@@ -193,6 +215,7 @@ export const DEFAULT_CONFIG: AppConfig = {
     disabled_directories: [...SAFETY_DEFAULTS.disabled_directories],
   },
   privacy: { ...PRIVACY_DEFAULTS },
+  hooks: { ...HOOK_DEFAULTS },
   dependencies: {},
 };
 
@@ -322,7 +345,9 @@ function canonicalizeSkillDirectory(value: string): string {
 export function isInsideOrEqual(parent: string, candidate: string): boolean {
   if (parent === candidate) return true;
   const rel = path.relative(parent, candidate);
-  return !rel.startsWith("..") && !path.isAbsolute(rel) && rel.length > 0;
+  return (
+    rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel) && rel.length > 0
+  );
 }
 
 /**
@@ -406,14 +431,23 @@ export function loadConfig(options: LoadConfigOptions = {}): LoadedConfig {
 
   let raw: string;
   try {
-    const stat = fs.statSync(filePath);
-    if (!stat.isFile()) {
-      throw new Error(`not a regular file (${stat.size} bytes)`);
+    const fd = fs.openSync(filePath, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK);
+    try {
+      const stat = fs.fstatSync(fd);
+      if (!stat.isFile()) throw new Error("not a regular file");
+      if (stat.size > MAX_CONFIG_BYTES) throw new Error(`exceeds ${MAX_CONFIG_BYTES} bytes`);
+      const bytes = Buffer.alloc(MAX_CONFIG_BYTES + 1);
+      let length = 0;
+      while (length < bytes.length) {
+        const count = fs.readSync(fd, bytes, length, bytes.length - length, null);
+        if (count === 0) break;
+        length += count;
+      }
+      if (length > MAX_CONFIG_BYTES) throw new Error(`exceeds ${MAX_CONFIG_BYTES} bytes`);
+      raw = bytes.toString("utf8", 0, length);
+    } finally {
+      fs.closeSync(fd);
     }
-    if (stat.size > MAX_CONFIG_BYTES) {
-      throw new Error(`exceeds ${MAX_CONFIG_BYTES} bytes`);
-    }
-    raw = fs.readFileSync(filePath, "utf8");
   } catch (err) {
     throw new ConfigError(
       `Cannot read config at ${filePath}: ${err instanceof Error ? err.message : String(err)}`,
@@ -429,10 +463,7 @@ export function loadConfig(options: LoadConfigOptions = {}): LoadedConfig {
     );
   }
 
-  const reserved = findReservedKey(parsedYaml, "config");
-  if (reserved !== undefined) {
-    throw new ConfigError(`Invalid config in ${filePath}: reserved key at ${reserved}`);
-  }
+  validateConfigTree(parsedYaml, filePath);
 
   const validated = getConfigSchema().safeParse(parsedYaml ?? {});
   if (!validated.success) {

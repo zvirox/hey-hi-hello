@@ -1,9 +1,12 @@
+import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { type AgentAdapter, getAgentAdapter } from "./adapters/index.js";
+import { bundledCliPath, currentNodePath, formatLocalInvocation, realFile } from "./executable.js";
 import { type HookChange, HookSettingsError } from "./hook-settings.js";
+import { MAX_SKILL_BYTES } from "./parser.js";
 import type { AgentType } from "./types.js";
 
 import type { HookAgent } from "./adapters/types.js";
@@ -92,10 +95,6 @@ export interface InitOptions {
   hookRemove?: boolean;
   /** Set false to only touch hooks, not the entry-point skill. */
   installSkills?: boolean;
-  /** Override the command written into the hook (tests). */
-  invocationCommand?: string;
-  /** Override argv form of the invocation, for the OpenCode plugin (tests). */
-  invocationArgv?: string[];
   /** Codex home override; defaults to $CODEX_HOME or ~/.codex (tests). */
   codexHome?: string;
   /** XDG config home override for the OpenCode plugin path (tests). */
@@ -109,6 +108,7 @@ export interface InitResult {
     agent: AgentType;
     path: string;
     status: "installed" | "updated" | "unchanged";
+    backupPath?: string;
   }>;
   vaultPath?: string;
   vaultStatus?: "created" | "exists";
@@ -135,7 +135,8 @@ const VERSION_PLACEHOLDER = "{{HEY_HI_HELLO_VERSION}}";
  * CI-checked against package.json). `init` replaces the whole pinned
  * form with the local command so installed copies run offline.
  */
-const DEFAULT_INVOCATION_PATTERN = /npx -y hey-hi-hello(?:@[^\s]+)?/g;
+const DEFAULT_INVOCATION_PATTERN =
+  /\bnpx(?:\.cmd)?[ \t]+(?:(?:-y|--yes)[ \t]+)?hey-hi-hello(?:@[^\s]+)?(?=\s|$)/g;
 
 let cachedPackageVersion: string | undefined;
 
@@ -152,53 +153,19 @@ export function packageVersion(): string {
   return cachedPackageVersion;
 }
 
-export function executableOnPath(name: string, pathEnv: string): boolean {
-  for (const dir of pathEnv.split(path.delimiter)) {
-    if (dir.length === 0) continue;
-    try {
-      fs.accessSync(path.join(dir, name), fs.constants.X_OK);
-      return true;
-    } catch {
-      // Not here; keep looking.
-    }
-  }
-  return false;
-}
-
-export interface InvocationOptions {
-  /** PATH to search; defaults to process.env.PATH. Empty disables the PATH branch. */
-  pathEnv?: string;
-  /** Absolute path to this package's CLI; defaults to the compiled dist/cli.js. */
-  cliPath?: string;
-}
-
 /**
- * The command an installed entry skill should run. A globally installed
- * `hey-hi-hello` wins; otherwise this package's own CLI by absolute path
- * (the from-a-checkout install). The packaged template defaults to a
- * pinned `npx -y hey-hi-hello@<version>` so a verbatim copy works on a
- * clean machine (downloading that exact version on first use);
- * `init`/`init --refresh` replace that default with this local command so
- * installed copies run the already-installed package offline instead of
- * fetching per invocation. If the checkout moves, the absolute path goes
- * stale — `hey-hi-hello doctor` reports that.
+ * Bind generated installs to this Node runtime and this package. The host
+ * may run a command hook with a different working directory and PATH.
  */
-export function resolveInvocationArgv(options: InvocationOptions = {}): string[] {
-  const pathEnv = options.pathEnv ?? process.env.PATH ?? "";
-  const cliPath = options.cliPath ?? fileURLToPath(new URL("../dist/cli.js", import.meta.url));
-  if (executableOnPath("hey-hi-hello", pathEnv)) return ["hey-hi-hello"];
-  return ["node", cliPath];
+export function resolveInvocationArgv(): string[] {
+  const cli = realFile(bundledCliPath());
+  if (cli === undefined)
+    throw new Error("The local CLI is missing. Build or reinstall hey-hi-hello.");
+  return [currentNodePath(), cli];
 }
 
-/** Shell-string form of an invocation argv (entry skill and hook commands). */
-function formatInvocationCommand(argv: readonly string[]): string {
-  if (argv.length === 1 && argv[0] === "hey-hi-hello") return "hey-hi-hello";
-  // JSON.stringify quotes the path, which matters when the checkout path has spaces.
-  return `node ${JSON.stringify(argv[1] ?? "")}`;
-}
-
-export function resolveInvocationCommand(options: InvocationOptions = {}): string {
-  return formatInvocationCommand(resolveInvocationArgv(options));
+export function resolveInvocationCommand(): string {
+  return formatLocalInvocation(resolveInvocationArgv());
 }
 
 export function renderEntrySkill(
@@ -207,9 +174,9 @@ export function renderEntrySkill(
   version: string = packageVersion(),
 ): string {
   return template
+    .replace(DEFAULT_INVOCATION_PATTERN, () => command)
     .split(INVOCATION_PLACEHOLDER)
     .join(command)
-    .replace(DEFAULT_INVOCATION_PATTERN, command)
     .split(VERSION_PLACEHOLDER)
     .join(version);
 }
@@ -252,8 +219,9 @@ export function runInit(options: InitOptions = {}): InitResult {
       `Cannot read the packaged SKILL.md at ${sourceFile}: ${err instanceof Error ? err.message : String(err)}`,
     );
   }
-  const invocationArgv = options.invocationArgv ?? resolveInvocationArgv();
-  const invocation = options.invocationCommand ?? formatInvocationCommand(invocationArgv);
+  const invocationArgv =
+    options.hookRemove && options.installSkills === false ? [] : resolveInvocationArgv();
+  const invocation = formatLocalInvocation(invocationArgv);
   const entryContent = renderEntrySkill(sourceContent, invocation);
 
   const targets: AgentTarget[] =
@@ -279,22 +247,11 @@ export function runInit(options: InitOptions = {}): InitResult {
 
   const installed: InitResult["installed"] = [];
   for (const target of targets) {
-    const targetDir = path.join(target.skillsDir, "hey-hi-hello");
-    const targetFile = path.join(targetDir, "SKILL.md");
-    let status: "installed" | "updated" | "unchanged" = "installed";
-
-    if (fs.existsSync(targetFile)) {
-      const existing = fs.readFileSync(targetFile, "utf8");
-      if (existing === entryContent) {
-        installed.push({ agent: target.agent, path: targetFile, status: "unchanged" });
-        continue;
-      }
-      status = "updated";
+    const file = path.join(target.skillsDir, "hey-hi-hello", "SKILL.md");
+    const outcome = applyEntrySkill(homeDir, file, entryContent, true, warnings);
+    if (outcome.status !== "skipped") {
+      installed.push({ agent: target.agent, path: file, ...outcome });
     }
-
-    fs.mkdirSync(targetDir, { recursive: true });
-    fs.writeFileSync(targetFile, entryContent, "utf8");
-    installed.push({ agent: target.agent, path: targetFile, status });
   }
 
   let vaultPath: string | undefined;
@@ -349,10 +306,6 @@ export function runInit(options: InitOptions = {}): InitResult {
 export interface InitRefreshOptions {
   homeDir?: string;
   sourceSkillFile?: string;
-  /** Override the command rendered into refreshed entry skills (tests). */
-  invocationCommand?: string;
-  /** Override argv form of the invocation, for the OpenCode plugin (tests). */
-  invocationArgv?: string[];
   /** Codex home override; defaults to $CODEX_HOME or ~/.codex (tests). */
   codexHome?: string;
   /** XDG config home override for the OpenCode plugin path (tests). */
@@ -387,7 +340,7 @@ function backupEntrySkillPath(file: string): string {
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
   let candidate = `${file}.bak-${stamp}`;
   let counter = 1;
-  while (fs.existsSync(candidate)) {
+  while (fs.lstatSync(candidate, { throwIfNoEntry: false }) !== undefined) {
     candidate = `${file}.bak-${stamp}-${counter}`;
     counter++;
   }
@@ -398,10 +351,14 @@ function backupEntrySkillPath(file: string): string {
 function pruneEntrySkillBackups(file: string): void {
   try {
     const dir = path.dirname(file);
-    const prefix = `${path.basename(file)}.bak-`;
     const backups = fs
-      .readdirSync(dir)
-      .filter((name) => name.startsWith(prefix))
+      .readdirSync(dir, { withFileTypes: true })
+      .filter(
+        (entry) =>
+          entry.isFile() &&
+          /^SKILL\.md\.bak-\d{4}(?:-\d{2}){2}T\d{2}(?:-\d{2}){2}-\d{3}Z(?:-\d+)?$/.test(entry.name),
+      )
+      .map((entry) => entry.name)
       .sort()
       .reverse();
     for (const name of backups.slice(MAX_ENTRY_SKILL_BACKUPS)) {
@@ -412,27 +369,166 @@ function pruneEntrySkillBackups(file: string): void {
   }
 }
 
-/** Atomic replace that keeps the previous file's permissions. */
-function writeEntrySkillAtomically(file: string, content: string): void {
-  let mode = 0o644;
-  try {
-    mode = fs.statSync(file).mode & 0o777;
-  } catch {
-    // Keep the default.
+class EntrySkillRefused extends Error {}
+
+/** Treat the home directory as the boundary and refuse links below it. */
+function checkEntrySkillPath(homeDir: string, file: string): fs.Stats | undefined {
+  const resolvedFile = path.resolve(file);
+  const relative = path.relative(homeDir, resolvedFile);
+  if (
+    relative === "" ||
+    relative === ".." ||
+    relative.startsWith(`..${path.sep}`) ||
+    path.isAbsolute(relative)
+  ) {
+    throw new EntrySkillRefused("entry skill is outside the home directory");
   }
-  const temporary = `${file}.${process.pid}.tmp`;
-  fs.writeFileSync(temporary, content, { encoding: "utf8", mode });
-  fs.renameSync(temporary, file);
+  let component = path.resolve(homeDir);
+  for (const part of relative.split(path.sep)) {
+    component = path.join(component, part);
+    const stat = fs.lstatSync(component, { throwIfNoEntry: false });
+    if (!stat) return undefined;
+    if (stat.isSymbolicLink()) throw new EntrySkillRefused(`symbolic link at ${component}`);
+    if (component === resolvedFile) {
+      if (!stat.isFile() || stat.nlink !== 1 || stat.size > MAX_SKILL_BYTES) {
+        throw new EntrySkillRefused(
+          "entry skill must be a regular, unlinked file within the size limit",
+        );
+      }
+      const uid = process.getuid?.();
+      if (uid !== undefined && stat.uid !== uid) {
+        throw new EntrySkillRefused("entry skill is owned by another user");
+      }
+      return stat;
+    }
+    if (!stat.isDirectory()) throw new EntrySkillRefused(`${component} is not a directory`);
+  }
+  return undefined;
+}
+
+function sameEntryFile(left: fs.Stats, right: fs.Stats): boolean {
+  return (
+    left.dev === right.dev &&
+    left.ino === right.ino &&
+    left.size === right.size &&
+    left.mtimeMs === right.mtimeMs &&
+    left.ctimeMs === right.ctimeMs
+  );
+}
+
+function readEntrySkill(file: string, stat: fs.Stats): Buffer {
+  const fd = fs.openSync(
+    file,
+    fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK,
+  );
+  try {
+    const current = fs.fstatSync(fd);
+    if (!current.isFile() || !sameEntryFile(stat, current)) {
+      throw new EntrySkillRefused("entry skill changed during inspection");
+    }
+    const bytes = Buffer.alloc(stat.size);
+    let read = 0;
+    while (read < bytes.length) {
+      const count = fs.readSync(fd, bytes, read, bytes.length - read, null);
+      if (count === 0) throw new EntrySkillRefused("entry skill changed during inspection");
+      read += count;
+    }
+    return bytes;
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
+function isRecognizedEntrySkill(content: string): boolean {
+  const frontmatter = content.match(/^\uFEFF?---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/)?.[1];
+  if (!frontmatter?.match(/^name: hey-hi-hello\s*$/m)) return false;
+  return (
+    parseEntryStamp(content) !== null ||
+    (/^# Hey-Hi-Hello\s*$/m.test(content) &&
+      /Never invent skills that are not in the\s+output\./.test(content))
+  );
+}
+
+type EntryOutcome =
+  | { status: "installed" }
+  | { status: "unchanged" }
+  | { status: "skipped" }
+  | { status: "updated"; backupPath: string };
+
+function applyEntrySkill(
+  homeDir: string,
+  file: string,
+  content: string,
+  installMissing: false,
+  warnings: string[],
+): Exclude<EntryOutcome, { status: "installed" }>;
+function applyEntrySkill(
+  homeDir: string,
+  file: string,
+  content: string,
+  installMissing: true,
+  warnings: string[],
+): EntryOutcome;
+function applyEntrySkill(
+  homeDir: string,
+  file: string,
+  content: string,
+  installMissing: boolean,
+  warnings: string[],
+): EntryOutcome {
+  try {
+    const stat = checkEntrySkillPath(homeDir, file);
+    if (!stat) {
+      if (!installMissing) return { status: "skipped" };
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      checkEntrySkillPath(homeDir, file);
+      fs.writeFileSync(file, content, { flag: "wx", mode: 0o644 });
+      return { status: "installed" };
+    }
+
+    const existing = readEntrySkill(file, stat);
+    const existingText = existing.toString("utf8");
+    if (existingText === content) return { status: "unchanged" };
+    if (!isRecognizedEntrySkill(existingText))
+      throw new EntrySkillRefused("unrecognized entry skill");
+
+    const temporary = `${file}.${randomUUID()}.tmp`;
+    const backupPath = backupEntrySkillPath(file);
+    const current = checkEntrySkillPath(homeDir, file);
+    if (!current || !sameEntryFile(stat, current)) {
+      throw new EntrySkillRefused("entry skill changed during inspection");
+    }
+    const fd = fs.openSync(temporary, "wx", stat.mode & 0o777);
+    try {
+      try {
+        fs.writeFileSync(fd, content);
+      } finally {
+        fs.closeSync(fd);
+      }
+      fs.writeFileSync(backupPath, existing, { flag: "wx", mode: 0o600 });
+      const beforeReplace = checkEntrySkillPath(homeDir, file);
+      if (!beforeReplace || !sameEntryFile(stat, beforeReplace)) {
+        throw new EntrySkillRefused("entry skill changed before replacement");
+      }
+      fs.renameSync(temporary, file);
+    } finally {
+      fs.rmSync(temporary, { force: true });
+    }
+    pruneEntrySkillBackups(file);
+    return { status: "updated", backupPath };
+  } catch (err) {
+    if (!(err instanceof EntrySkillRefused)) throw err;
+    warnings.push(`Skipped ${file}: ${err.message}`);
+    return { status: "skipped" };
+  }
 }
 
 /**
  * Offline refresh of what an upgrade left stale: re-render the entry skill
  * into every agent directory where ours is already installed, and update
  * the command of hooks that are already wired. Never installs into a new
- * agent and never adds a hook. Any file whose content differs from the new
- * render is backed up first (stamped or not — a stamp proves provenance,
- * not that the user hasn't edited since) and replaced atomically, so
- * edits are never lost silently. Backups are capped per copy.
+ * agent and never adds a hook. Recognized entries are backed up before
+ * replacement, including legacy unstamped copies and user edits.
  */
 export function runInitRefresh(options: InitRefreshOptions = {}): InitRefreshResult {
   const homeDir = options.homeDir ?? os.homedir();
@@ -447,34 +543,17 @@ export function runInitRefresh(options: InitRefreshOptions = {}): InitRefreshRes
       `Cannot read the packaged SKILL.md at ${sourceFile}: ${err instanceof Error ? err.message : String(err)}`,
     );
   }
-  const invocationArgv = options.invocationArgv ?? resolveInvocationArgv();
-  const invocation = options.invocationCommand ?? formatInvocationCommand(invocationArgv);
+  const invocationArgv = resolveInvocationArgv();
+  const invocation = formatLocalInvocation(invocationArgv);
   const entryContent = renderEntrySkill(sourceContent, invocation);
 
   const agents: RefreshAgentResult[] = [];
   for (const root of agentSkillRoots(homeDir)) {
     const file = path.join(root.skillsDir, "hey-hi-hello", "SKILL.md");
-    if (!fs.existsSync(file)) {
-      agents.push({ agent: root.agent, path: file, status: "skipped" });
-      continue;
-    }
-    const existing = fs.readFileSync(file, "utf8");
-    if (existing === entryContent) {
-      agents.push({ agent: root.agent, path: file, status: "unchanged" });
-      continue;
-    }
-    // Any differing file is backed up first — stamped or not. A stamp says
-    // the copy came from us once; the user may have edited it since, and
-    // refresh must never silently destroy those edits (V2-P0 hotfix c).
-    const backupPath = backupEntrySkillPath(file);
-    fs.writeFileSync(backupPath, existing, { encoding: "utf8", mode: 0o600 });
-    writeEntrySkillAtomically(file, entryContent);
-    pruneEntrySkillBackups(file);
     agents.push({
       agent: root.agent,
       path: file,
-      status: "updated",
-      backupPath,
+      ...applyEntrySkill(homeDir, file, entryContent, false, warnings),
     });
   }
 

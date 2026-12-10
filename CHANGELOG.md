@@ -6,6 +6,33 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.0.9] — 2026-12-10
+
+V2-P1 hardens executable lookup, skill discovery, and concurrent hook routing.
+After upgrading, run `hey-hi-hello init --refresh` if you need to update an
+older hook command. Codex may ask you to review the new command via `/hooks`.
+
+### Fixed
+
+- `init` and `init --refresh` preserve unrecognized entry skills and skip
+  linked paths. Both commands back up recognized entries before updating them.
+- Prompt hooks accept standalone actions such as `review` and `refactor` when
+  they match an installed skill. Greetings, vague replies, and shell or slash
+  commands still bypass routing.
+- Generated commands use absolute local Node and CLI paths. `doctor` and
+  `update` validate executable paths and launch package scripts with literal
+  arguments.
+- Discovery rejects project links that would add an external root, validates
+  cached metadata, and bounds YAML reads. Duplicate reports identify the
+  final selected copy.
+- Concurrent hook calls share session deduplication and a configurable cap
+  scoped to the host and workspace. An explicit retry counts toward the cap.
+
+### Added
+
+- Opt-in hook diagnostics record the latest outcome, duration, skill IDs, and
+  error category in a private local file.
+
 ## [1.0.1] — 2026-12-09
 
 Security hotfix (V2-P0). The entry skill no longer interpolates task

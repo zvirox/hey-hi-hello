@@ -54,7 +54,7 @@ const claudeAdapter: AgentAdapter = {
   isInstalled: (homeDir) => listOurHookCommands(claudeSettingsPath(homeDir)).length > 0,
   hasExistingHook: (homeDir) => listOurHookCommands(claudeSettingsPath(homeDir)).length > 0,
   install: (_homeDir, invocation) =>
-    installClaudeHook(claudeSettingsPath(_homeDir), `${invocation} hook`),
+    installClaudeHook(claudeSettingsPath(_homeDir), `${invocation} hook --agent claude`),
   remove: (homeDir) => removeClaudeHook(claudeSettingsPath(homeDir)),
 };
 
@@ -83,7 +83,10 @@ const codexAdapter: AgentAdapter = {
   hasExistingHook: (homeDir, options) =>
     listOurHookCommands(codexHooksPath(homeDir, options?.codexHome)).length > 0,
   install: (homeDir, invocation, _argv, options) =>
-    installCodexHook(codexHooksPath(homeDir, options?.codexHome), `${invocation} hook`),
+    installCodexHook(
+      codexHooksPath(homeDir, options?.codexHome),
+      `${invocation} hook --agent codex`,
+    ),
   remove: (homeDir, options) => removeCodexHook(codexHooksPath(homeDir, options?.codexHome)),
 };
 

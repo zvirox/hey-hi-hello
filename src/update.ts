@@ -2,7 +2,13 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import {
+  bundledCliPath,
+  currentNodePath,
+  formatLocalInvocation,
+  resolvePackageBin,
+  resolvePackageScript,
+} from "./executable.js";
 import {
   type InitRefreshResult,
   agentSkillRoots,
@@ -48,46 +54,53 @@ export interface CommandRunner {
   ): CommandRunResult;
 }
 
-function shellQuote(value: string): string {
-  return /[\s"&|<>^%]/.test(value) ? `"${value.replace(/"/g, '\\"')}"` : value;
+export function createCommandRunner(): CommandRunner {
+  const node = currentNodePath();
+  let npmCli: string | undefined;
+  return {
+    run(file, args, options = {}) {
+      let script: string | undefined;
+      let scriptArgs: string[];
+      if (file === "npm") {
+        npmCli ??= resolvePackageBin("npm");
+        script = npmCli === undefined ? undefined : resolvePackageScript(npmCli, "npm");
+        scriptArgs = args;
+      } else if (file === process.execPath) {
+        script = resolvePackageScript(args[0] ?? "", "hey-hi-hello");
+        scriptArgs = args.slice(1);
+      } else {
+        return { status: null, stdout: "", stderr: "", error: "Unsupported update executable" };
+      }
+      if (script === undefined) {
+        return {
+          status: null,
+          stdout: "",
+          stderr: "",
+          error:
+            file === "npm"
+              ? "Could not resolve the npm package entry on PATH"
+              : "Could not verify the installed hey-hi-hello entry point",
+        };
+      }
+      const result = spawnSync(node, [script, ...scriptArgs], {
+        encoding: "utf8",
+        timeout: options.timeoutMs ?? 30_000,
+        stdio: options.inherit ? "inherit" : "pipe",
+      });
+      return {
+        status: result.status,
+        stdout: result.stdout ?? "",
+        stderr: result.stderr ?? "",
+        ...(result.error ? { error: result.error.message } : {}),
+      };
+    },
+  };
 }
-
-export const defaultCommandRunner: CommandRunner = {
-  run(file, args, options = {}) {
-    const timeout = options.timeoutMs ?? 30_000;
-    const stdio = options.inherit ? "inherit" : "pipe";
-    // Windows refuses to spawn .cmd shims (npm) without a shell; the command
-    // here is constant apart from validated version/tag arguments.
-    const result =
-      process.platform === "win32"
-        ? spawnSync([file, ...args].map(shellQuote).join(" "), {
-            shell: true,
-            encoding: "utf8",
-            timeout,
-            stdio,
-          })
-        : spawnSync(file, args, { encoding: "utf8", timeout, stdio });
-    return {
-      status: result.status,
-      stdout: result.stdout ?? "",
-      stderr: result.stderr ?? "",
-      ...(result.error ? { error: result.error.message } : {}),
-    };
-  },
-};
 
 function describeFailure(result: CommandRunResult): string {
   if (result.error !== undefined) return result.error;
   const tail = (result.stderr || result.stdout || "").trim().split("\n").slice(-3).join(" ");
   return `exit ${result.status ?? "signal"}${tail ? `: ${tail}` : ""}`;
-}
-
-/** Absolute path of the running CLI entry (dist/cli.js in the bundle). */
-function defaultCliPath(): string {
-  const dir = path.dirname(fileURLToPath(import.meta.url));
-  const pkgRoot =
-    path.basename(dir) === "dist" || path.basename(dir) === "src" ? path.dirname(dir) : dir;
-  return path.join(pkgRoot, "dist", "cli.js");
 }
 
 /**
@@ -216,6 +229,9 @@ export function compareVersions(a: string, b: string): number {
 }
 
 export function fetchLatestVersion(runner: CommandRunner, tag: string): string {
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(tag)) {
+    throw new UpdateError("Invalid npm dist-tag or version.");
+  }
   const spec = tag === "latest" ? "hey-hi-hello" : `hey-hi-hello@${tag}`;
   const result = runner.run("npm", ["view", spec, "version", "--json"], { timeoutMs: 15_000 });
   if (result.error !== undefined || result.status !== 0) {
@@ -305,10 +321,10 @@ function parseRefreshOutput(stdout: string, context: string): InitRefreshResult 
 }
 
 export async function runUpdate(options: UpdateOptions = {}): Promise<UpdateOutcome> {
-  const runner = options.runner ?? defaultCommandRunner;
+  const runner = options.runner ?? createCommandRunner();
   const current = options.currentVersion ?? packageVersion();
   const tag = options.tag ?? "latest";
-  const cliPath = options.cliPath ?? defaultCliPath();
+  const cliPath = options.cliPath ?? bundledCliPath();
   const homeDir = options.homeDir ?? os.homedir();
   const installMethod = detectInstallMethod(cliPath);
   const entrySkillStale = isEntrySkillStale(homeDir, current);
@@ -355,8 +371,9 @@ export async function runUpdate(options: UpdateOptions = {}): Promise<UpdateOutc
   }
 
   const installCommand = `npm install -g hey-hi-hello@${latest}`;
-  const verifyCommand = "hey-hi-hello --version";
-  const refreshCommand = "hey-hi-hello init --refresh --json";
+  const invocation = formatLocalInvocation([currentNodePath(), cliPath]);
+  const verifyCommand = `${invocation} --version`;
+  const refreshCommand = `${invocation} init --refresh --json`;
   const plannedCommands = [installCommand, verifyCommand, refreshCommand];
 
   if (options.dryRun) {
@@ -412,7 +429,7 @@ export async function runUpdate(options: UpdateOptions = {}): Promise<UpdateOutc
     );
   }
 
-  const verify = runner.run("hey-hi-hello", ["--version"], { timeoutMs: 30_000 });
+  const verify = runner.run(process.execPath, [cliPath, "--version"], { timeoutMs: 30_000 });
   const reported = (verify.stdout ?? "").trim().split("\n")[0]?.trim();
   if (verify.error !== undefined || verify.status !== 0 || reported !== latest) {
     throw new UpdateError(
@@ -420,7 +437,7 @@ export async function runUpdate(options: UpdateOptions = {}): Promise<UpdateOutc
     );
   }
 
-  const refreshRun = runner.run("hey-hi-hello", ["init", "--refresh", "--json"], {
+  const refreshRun = runner.run(process.execPath, [cliPath, "init", "--refresh", "--json"], {
     timeoutMs: 60_000,
   });
   if (refreshRun.error !== undefined || refreshRun.status !== 0) {
@@ -452,7 +469,7 @@ async function refreshNpxCopy(args: {
 }): Promise<UpdateOutcome> {
   const { runner, cliPath, current, tag, base, options, confirm } = args;
   const latest = fetchLatestVersion(runner, tag);
-  const refreshCommand = `node ${cliPath} init --refresh --json`;
+  const refreshCommand = `${formatLocalInvocation([currentNodePath(), cliPath])} init --refresh --json`;
   const note =
     "npx always fetches the newest hey-hi-hello, so there is nothing to upgrade in place.";
 

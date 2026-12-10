@@ -4,9 +4,20 @@ import os from "node:os";
 import path from "node:path";
 import { type AgentAdapter, HOOK_ADAPTER_LIST, getAgentAdapter } from "./adapters/index.js";
 import { type AppConfig, ConfigError, loadConfig, resolveVaultPath } from "./config.js";
+import {
+  bundledCliPath,
+  currentNodePath,
+  isLegacyNpx,
+  isNodeLauncher,
+  isPinnedNpx,
+  parseInvocation,
+  realFile,
+  resolveNodeOnPath,
+  resolvePackageBin,
+} from "./executable.js";
 import { HOOK_MARKER } from "./hook.js";
 import { INDEX_FILE_NAME, loadIndex, resolveStateDir } from "./index.js";
-import { agentSkillRoots, executableOnPath, packageVersion, parseEntryStamp } from "./init.js";
+import { agentSkillRoots, packageVersion, parseEntryStamp } from "./init.js";
 import type { AgentType } from "./types.js";
 import { hashPath, loadManifest, pathExists, resolveManifestPath } from "./vault.js";
 
@@ -41,28 +52,80 @@ function errorMessage(err: unknown): string {
 
 /** First line of the entry skill's bash block. */
 export function extractInvocation(entrySkillContent: string): string | undefined {
-  const block = entrySkillContent.match(/```bash\n([\s\S]*?)```/);
+  const block = entrySkillContent.match(/```bash\r?\n([\s\S]*?)```/);
   return block?.[1]?.trim().split("\n")[0]?.trim();
 }
 
-/** Whether the executable part of a recorded command can actually run. */
+type LaunchArgv = [executable: string, ...args: string[]];
+type Runnable = { ok: true; detail: string; argv?: LaunchArgv } | { ok: false; detail: string };
+
+/** Resolve a known entry or hook command without executing any recorded shell text. */
 export function checkRunnable(
   command: string,
   pathEnv: string = process.env.PATH ?? "",
-): { ok: boolean; detail: string } {
-  const executable = command.trim().split(/\s+/)[0] ?? "";
-  if (executable === "node") {
-    const match = command.match(/^node\s+(?:"([^"]+)"|'([^']+)'|(\S+))/);
-    const cliPath = match?.[1] ?? match?.[2] ?? match?.[3];
-    if (cliPath === undefined) return { ok: false, detail: "cannot parse the node script path" };
-    return fs.existsSync(cliPath)
-      ? { ok: true, detail: cliPath }
-      : { ok: false, detail: `missing ${cliPath}` };
+  cwd: string = process.cwd(),
+  expectedAction?: "rank" | "hook",
+): Runnable {
+  const invocation = parseInvocation(command);
+  if (
+    invocation === undefined ||
+    (expectedAction !== undefined && invocation.action !== expectedAction)
+  ) {
+    return { ok: false, detail: "unrecognized hey-hi-hello launch command" };
   }
-  if (executable.length === 0) return { ok: false, detail: "empty command" };
-  return executableOnPath(executable, pathEnv)
-    ? { ok: true, detail: executable }
-    : { ok: false, detail: `${executable} is not on PATH` };
+  const { launcher, operand, action, agent } = invocation;
+  if (isLegacyNpx(launcher)) {
+    if (action === "hook" || !isPinnedNpx(invocation)) {
+      return {
+        ok: false,
+        detail: "npx is only supported in the version-pinned manual entry skill",
+      };
+    }
+    return resolvePackageBin("npx", pathEnv, cwd) !== undefined
+      ? { ok: true, detail: "version-pinned npx entry skill" }
+      : { ok: false, detail: "could not resolve the npx package entry on PATH" };
+  }
+
+  const node = currentNodePath();
+  let cli: string | undefined;
+  if (isNodeLauncher(launcher)) {
+    const recordedNode = /^(?:node|node\.exe)$/.test(launcher)
+      ? resolveNodeOnPath(pathEnv, cwd)
+      : realFile(launcher, fs.constants.X_OK);
+    if (recordedNode !== node) {
+      return { ok: false, detail: "the recorded Node launcher does not match this Node runtime" };
+    }
+    cli = realFile(operand ?? "");
+    if (
+      cli !== realFile(bundledCliPath()) &&
+      cli !== resolvePackageBin("hey-hi-hello", pathEnv, cwd)
+    ) {
+      cli = undefined;
+    }
+  } else {
+    const legacy = resolvePackageBin("hey-hi-hello", pathEnv, cwd);
+    if (
+      launcher === "hey-hi-hello" ||
+      (process.platform === "win32" && launcher === "hey-hi-hello.cmd")
+    ) {
+      cli = legacy;
+    } else {
+      const absoluteBin = realFile(launcher, fs.constants.X_OK);
+      if (
+        absoluteBin !== undefined &&
+        (absoluteBin === legacy || absoluteBin === realFile(bundledCliPath()))
+      ) {
+        cli = absoluteBin;
+      }
+    }
+  }
+  if (cli === undefined)
+    return { ok: false, detail: "could not verify the hey-hi-hello entry point" };
+  return {
+    ok: true,
+    detail: cli,
+    argv: [node, cli, action, ...(agent === undefined ? [] : ["--agent", agent])],
+  };
 }
 
 function checkConfig(homeDir: string, configPath?: string): DoctorCheck {
@@ -87,7 +150,7 @@ function checkConfig(homeDir: string, configPath?: string): DoctorCheck {
   }
 }
 
-function checkEntrySkills(homeDir: string, pathEnv: string): DoctorCheck {
+function checkEntrySkills(homeDir: string, cwd: string, pathEnv: string): DoctorCheck {
   const roots = agentSkillRoots(homeDir).filter((root) => fs.existsSync(root.configDir));
   if (roots.length === 0) {
     return { name: "entry skill", status: "warn", detail: "no agent directories detected" };
@@ -112,7 +175,7 @@ function checkEntrySkills(homeDir: string, pathEnv: string): DoctorCheck {
       problems.push(`${root.agent}: no runnable command block`);
       continue;
     }
-    const runnable = checkRunnable(invocation, pathEnv);
+    const runnable = checkRunnable(invocation, pathEnv, cwd, "rank");
     if (!runnable.ok) problems.push(`${root.agent}: ${runnable.detail}`);
   }
 
@@ -190,39 +253,52 @@ function checkCommandHook(
     return { name, status: "warn", detail: adapter.installHint };
   }
 
-  const command = commands[0] ?? "";
-  const runnable = checkRunnable(command, pathEnv);
-  if (!runnable.ok) {
-    return { name, status: "fail", detail: `${command}: ${runnable.detail}` };
+  let launch: { argv: LaunchArgv; command: string } | undefined;
+  for (const command of commands) {
+    const runnable = checkRunnable(command, pathEnv, cwd, "hook");
+    if (!runnable.ok || runnable.argv === undefined) {
+      return {
+        name,
+        status: "fail",
+        detail: `${runnable.detail} (run \`hey-hi-hello init --refresh\`)`,
+      };
+    }
+    launch ??= { argv: runnable.argv, command };
   }
 
-  // It is our own command, so running it with a synthetic event is safe and is
-  // the only way to prove the hook actually works end to end.
-  const executed = spawnSync(command, {
-    shell: true,
+  if (launch === undefined) return { name, status: "fail", detail: "no runnable hook command" };
+  const [node, ...args] = launch.argv;
+  const prompt = "design an accessible settings dashboard";
+  const event =
+    adapter.id === "antigravity"
+      ? { hookEventName: "PreInvocation", invocationNum: 0, cwd, lastUserInput: prompt }
+      : { hook_event_name: "UserPromptSubmit", cwd, prompt };
+  const executed = spawnSync(node, args, {
     encoding: "utf8",
     timeout: 15_000,
     // Diagnose the home we were asked about, not the caller's real one.
-    env: { ...process.env, HOME: homeDir, USERPROFILE: homeDir },
-    input: JSON.stringify({
-      hook_event_name: "UserPromptSubmit",
-      session_id: "ses-doctor",
-      cwd,
-      prompt: "design an accessible settings dashboard",
-    }),
+    env: {
+      ...process.env,
+      HOME: homeDir,
+      USERPROFILE: homeDir,
+      HEY_HI_HELLO_HOOK_PROBE: "1",
+    },
+    input: JSON.stringify(event),
   });
-  if (executed.status !== 0) {
+  if (executed.error !== undefined || executed.status !== 0) {
     return {
       name,
       status: "fail",
-      detail: `exit ${executed.status ?? "signal"}${executed.stderr ? `: ${executed.stderr.trim()}` : ""}`,
+      detail:
+        executed.error?.message ??
+        `exit ${executed.status ?? "signal"}${executed.stderr ? `: ${executed.stderr.trim()}` : ""}`,
     };
   }
   const produced = (executed.stdout ?? "").includes(HOOK_MARKER);
   return {
     name,
     status: "ok",
-    detail: `${command} (exit 0${produced ? ", produced the hint block" : ", no matching skills"})`,
+    detail: `${launch.command} (exit 0${produced ? ", produced the hint block" : ", no matching skills"})`,
   };
 }
 
@@ -344,7 +420,7 @@ export function runDoctor(options: DoctorOptions = {}): DoctorReport {
 
   const checks = [
     checkConfig(homeDir, options.configPath),
-    checkEntrySkills(homeDir, pathEnv),
+    checkEntrySkills(homeDir, cwd, pathEnv),
     checkEntryVersion(homeDir),
     ...HOOK_ADAPTER_LIST.filter((adapter) => adapter.id !== "opencode").map((adapter) =>
       checkCommandHook(adapter, homeDir, cwd, pathEnv),

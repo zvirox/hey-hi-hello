@@ -68,7 +68,7 @@ describe("agent adapter registry", () => {
     const change = adapter.install(home, "hey-hi-hello", ["hey-hi-hello"]);
     expect(change).toMatchObject({ status: "installed", agent: "claude" });
     expect(adapter.isInstalled(home)).toBe(true);
-    expect(adapter.listCommands(home)).toEqual(["hey-hi-hello hook"]);
+    expect(adapter.listCommands(home)).toEqual(["hey-hi-hello hook --agent claude"]);
 
     const removed = adapter.remove(home);
     expect(removed.status).toBe("removed");
@@ -84,7 +84,7 @@ describe("agent adapter registry", () => {
 
     const change = adapter.install(home, "hey-hi-hello", ["hey-hi-hello"]);
     expect(change).toMatchObject({ status: "installed", agent: "codex" });
-    expect(adapter.listCommands(home)).toEqual(["hey-hi-hello hook"]);
+    expect(adapter.listCommands(home)).toEqual(["hey-hi-hello hook --agent codex"]);
     expect(fs.existsSync(adapter.hookPath(home))).toBe(true);
   });
 

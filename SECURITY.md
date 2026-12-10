@@ -38,11 +38,16 @@ to somewhere off-machine. There is no server, no account, and no telemetry.
   directory, or an agent's config directory, and they never delete anything.
 - **Path containment.** Discovery resolves symlinks and canonicalizes roots;
   skills are only accepted inside configured roots, hard links are rejected, and
-  skills over the size cap or with recursive YAML aliases are skipped rather
-  than expanded.
-- **Hooks fail silent.** `hey-hi-hello hook` exits `0` with no output on any
-  error, so a bug cannot break or influence a coding session beyond printing
-  nothing.
+  skill files and YAML metadata have size and nesting limits. A project link
+  cannot add an external discovery root. The index validates cached metadata
+  and refuses a linked state directory.
+- **Executable selection.** Installed entry skills and hooks use absolute local
+  Node and CLI paths. `doctor` and `update` launch verified package entry
+  points with literal arguments. Automatic hooks use the local install.
+- **Hook failures preserve the submitted prompt.** A routing error exits `0`
+  with an empty hint response. When opted in, private diagnostics record the
+  host, outcome, duration, selected skill IDs, and a fixed error category.
+  They exclude prompt text, session IDs, and workspace paths.
 - **No network on its own.** hey-hi-hello never uses the network on its
   own. Only `hey-hi-hello update` talks to npm, and only when you run it.
   One exception: the verbatim-copied entry skill on a machine without
@@ -62,8 +67,9 @@ to somewhere off-machine. There is no server, no account, and no telemetry.
   first (Claude Code `settings.json`, Codex `hooks.json`, and Antigravity
   `hooks.json` are copied before merging; a replaced OpenCode plugin
   directory is renamed aside, never deleted). Hook routing is
-  session-scoped: identical re-admitted prompts are deduplicated by hash
-  and injections are capped per session.
+  scoped by host, workspace, and session. Identical prompts are deduplicated
+  by hash, and concurrently admitted hints share the same cap. The hook also
+  honors the user's strict trust setting.
 - **Config is treated as untrusted input.** It is parsed with `zod`, capped at
   64 KB, and reserved JavaScript object keys are rejected before parsing so a
   config file cannot reach the prototype chain.
