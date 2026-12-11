@@ -6,6 +6,8 @@
 
 <h1 align="center">hey-hi-hello</h1>
 
+[![Reviewed by HOL Guard](https://img.shields.io/badge/HOL_Guard%20|%20hey_hi_hello-2E5AAC?logo=shield&logoColor=white)](https://hol.org/guard/extensions/command.hey-hi-hello)
+
 <p align="center"><strong>Finds the right AI skill for your task, automatically.</strong></p>
 
 <p align="center">
