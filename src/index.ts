@@ -158,17 +158,25 @@ function cacheDirectoryStat(directory: string): fs.Stats | undefined {
   return stat;
 }
 
-function readIndex(indexPath: string): string | null {
+/** Identify an atomic replacement without following a linked state directory. */
+export function cacheGeneration(indexPath: string): string {
+  if (!cacheDirectoryStat(path.dirname(indexPath))) return "missing";
+  const stat = fs.lstatSync(indexPath, { bigint: true, throwIfNoEntry: false });
+  if (stat && (!stat.isFile() || stat.nlink !== 1n)) throw new Error("Unsafe cache file");
+  return stat ? `${stat.dev}:${stat.ino}:${stat.ctimeNs}:${stat.size}` : "missing";
+}
+
+export function readCacheFile(indexPath: string, maxBytes: number): string | null {
   if (!cacheDirectoryStat(path.dirname(indexPath))) return null;
   const stat = fs.lstatSync(indexPath, { throwIfNoEntry: false });
-  if (!stat?.isFile() || stat.size > MAX_INDEX_BYTES) return null;
+  if (!stat?.isFile() || stat.size > maxBytes) return null;
 
   const fd = fs.openSync(indexPath, READ_FLAGS);
   try {
     const opened = fs.fstatSync(fd);
     if (
       !opened.isFile() ||
-      opened.size > MAX_INDEX_BYTES ||
+      opened.size > maxBytes ||
       opened.dev !== stat.dev ||
       opened.ino !== stat.ino
     ) {
@@ -198,7 +206,7 @@ function readIndex(indexPath: string): string | null {
 
 export function loadIndex(indexPath: string): IndexDocument | null {
   try {
-    const content = readIndex(indexPath);
+    const content = readCacheFile(indexPath, MAX_INDEX_BYTES);
     if (content === null) return null;
     const parsed: unknown = JSON.parse(content);
     if (typeof parsed !== "object" || parsed === null) return null;
@@ -226,10 +234,19 @@ export function loadIndex(indexPath: string): IndexDocument | null {
   }
 }
 
-/** Atomic write: a crash leaves the previous index or the new one, never half. */
 export function saveIndex(indexPath: string, document: IndexDocument): void {
+  writeCacheFile(indexPath, document, MAX_INDEX_BYTES);
+}
+
+/** Return true only after publishing a complete generation by atomic rename. */
+export function writeCacheFile(
+  indexPath: string,
+  document: unknown,
+  maxBytes: number,
+  generation?: string,
+): boolean {
   const serialized = `${JSON.stringify(document)}\n`;
-  if (Buffer.byteLength(serialized) > MAX_INDEX_BYTES) return;
+  if (Buffer.byteLength(serialized) > maxBytes) return false;
 
   const directory = path.dirname(path.resolve(indexPath));
   let expected = cacheDirectoryStat(directory);
@@ -237,7 +254,7 @@ export function saveIndex(indexPath: string, document: IndexDocument): void {
     fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
     expected = cacheDirectoryStat(directory);
   }
-  if (!expected) return;
+  if (!expected) return false;
   const { dev, ino } = expected;
 
   function directoryUnchanged(): boolean {
@@ -247,16 +264,21 @@ export function saveIndex(indexPath: string, document: IndexDocument): void {
 
   const destination = path.join(directory, path.basename(indexPath));
   const temporary = `${destination}.${randomUUID()}.tmp`;
-  if (!directoryUnchanged()) return;
+  if (!directoryUnchanged()) return false;
   const fd = fs.openSync(temporary, "wx", 0o600);
+  let published = false;
   try {
     try {
       fs.writeFileSync(fd, serialized, "utf8");
     } finally {
       fs.closeSync(fd);
     }
-    if (directoryUnchanged()) fs.renameSync(temporary, destination);
+    if (!directoryUnchanged()) return false;
+    if (generation !== undefined && cacheGeneration(destination) !== generation) return false;
+    fs.renameSync(temporary, destination);
+    published = true;
+    return true;
   } finally {
-    if (directoryUnchanged()) fs.rmSync(temporary, { force: true });
+    if (!published && directoryUnchanged()) fs.rmSync(temporary, { force: true });
   }
 }
