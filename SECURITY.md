@@ -49,14 +49,19 @@ to somewhere off-machine. There is no server, no account, and no telemetry.
   host, outcome, duration, selected skill IDs, and a fixed error category.
   They exclude prompt text, session IDs, and workspace paths.
 - **No network on its own.** hey-hi-hello never uses the network on its
-  own. Only `hey-hi-hello update` talks to npm, and only when you run it.
-  One exception: the verbatim-copied entry skill on a machine without
+  own. `update` talks to npm. The optional `model install --yes` fetches
+  [seven pinned files](docs/MODEL.md) over HTTPS from huggingface.co,
+  its *.hf.co download hosts and cdn.jsdelivr.net. It verifies byte lengths
+  and SHA-256 before publishing the installation. The loader verifies
+  files again before importing local code. Keep your home directory private.
+  The verbatim-copied entry skill on a machine without
   hey-hi-hello installed falls back to a pinned
   `npx -y hey-hi-hello@<version>`, which downloads that exact version on
   first use.
-  Ranking is a local coverage-based keyword scorer over skill frontmatter
-  — no embeddings. Prompt text is never written to disk and never leaves
-  the machine through ranking.
+  Ranking stays offline. Manual hybrid routing caches vectors of skill
+  metadata, IDs and fingerprints in `~/.hey-hi-hello/vectors.json`.
+  Treat these as sensitive. Query embeddings and prompts stay in memory.
+  `model remove --yes` deletes the model and vector cache.
   `privacy.external_embedding_api` and `privacy.store_prompt_content` exist for
   forward compatibility and are **not implemented**: `doctor` reports them as
   requests, and both are refused rather than silently ignored.

@@ -12,8 +12,8 @@ and diagnostics for fail-silent hooks are currently nonexistent.
 
 ## Decision
 
-hey-hi-hello never uses the network on its own; only `update` (and, if
-V2-P3 ships, the explicit model installer) talks to npm. Prompt text is
+Routing stays offline. Explicit `update` contacts npm and `model install --yes`
+contacts Hugging Face and jsDelivr. Prompt text is
 never persisted by default. Diagnostics are opt-in, local-only, and
 record error category, duration, and skill IDs — never prompt text.
 Session hashes get short retention, restricted permissions, and an

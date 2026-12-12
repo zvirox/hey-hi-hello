@@ -367,7 +367,8 @@ function checkPrivacy(config?: AppConfig): DoctorCheck {
     return {
       name: "privacy",
       status: "ok",
-      detail: "local-only; prompts are not stored; no network use except the opt-in update command",
+      detail:
+        "Ranking runs offline and prompts are not stored. Only update and model install --yes use the network.",
     };
   }
 

@@ -410,13 +410,20 @@ describe("runUpdate", () => {
 });
 
 describe("network guard", () => {
-  it("no src file uses network APIs (update only spawns npm)", () => {
+  it("restricts fetch to model installation and npm invocations to update", () => {
     const srcDir = path.resolve("src");
     const offenders: string[] = [];
-    for (const file of fs.readdirSync(srcDir).filter((name) => name.endsWith(".ts"))) {
+    for (const file of fs
+      .readdirSync(srcDir, { recursive: true, encoding: "utf8" })
+      .filter((name) => name.endsWith(".ts"))) {
       const content = fs.readFileSync(path.join(srcDir, file), "utf8");
       if (
-        /\bfetch\s*\(|from\s+"node:https?"|from\s+"node:net"|https?\.request\s*\(/.test(content)
+        /["'](?:node:)?(?:https?|http2|net|tls|dgram|undici|node-fetch|axios)["']|\b(?:https?\.(?:request|get)|WebSocket|EventSource)\s*\(/.test(
+          content,
+        ) ||
+        (file !== "model-installer.ts" && /\bfetch\s*\(/.test(content)) ||
+        (file !== "update.ts" &&
+          /\b(?:run|spawnSync|spawn|execFileSync|execFile)\s*\(\s*["']npm["']/.test(content))
       ) {
         offenders.push(file);
       }

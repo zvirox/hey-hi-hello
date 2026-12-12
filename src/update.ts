@@ -20,7 +20,7 @@ import {
  * The update mechanism. This module is lazy-loaded by the `update` command
  * only: no other command imports it, and nothing here touches the network
  * directly — the only external process is `npm`, spawned with a fixed
- * argument list. There is deliberately no fetch/http code in src/.
+ * argument list. Only the optional model installer may use fetch.
  */
 
 export type InstallMethod =

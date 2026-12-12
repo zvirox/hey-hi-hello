@@ -91,6 +91,16 @@ describe("doctor vault check", () => {
 });
 
 describe("doctor config reporting", () => {
+  it("distinguishes offline routing from both explicit network commands", () => {
+    withoutConfigEnv(() => {
+      const report = runDoctor({ homeDir: home });
+      const privacy = report.checks.find((check) => check.name === "privacy");
+      expect(privacy?.status).toBe("ok");
+      expect(privacy?.detail).toContain("update");
+      expect(privacy?.detail).toContain("model install --yes");
+    });
+  });
+
   it("reports the config source and warns when privacy switches are on", () => {
     withoutConfigEnv(() => {
       const configPath = resolveConfigPath(home);

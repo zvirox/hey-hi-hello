@@ -1,6 +1,6 @@
 # ADR 0007 — Optional embedding packaging & network allowlist
 
-- **Status:** Proposed (requires maintainer approval before V2-P3)
+- **Status:** Accepted by maintainer on 2026-12-12 for explicit installation, the CI exception and temporary testing
 - **Date:** 2026-12-09
 
 ## Context
@@ -15,14 +15,14 @@ without a daemon, which V2 rules out.
 
 ## Decision
 
-If V2-P3 proceeds: the embedding runtime and model ship as a separate,
+The embedding runtime and model ship as a separate,
 optional install (`model install`, explicit, with size/license
 disclosure and integrity verification), never as a main-package
 dependency and never fetched during routing. Offline mode never
 fetches. The same change updates the network statement in README,
 `SECURITY.md`, and docs, and narrows the CI guard to an allowlist
 naming only the update module and the model installer. Hybrid starts
-in manual `rank`; the hook stays lexical unless measured model
+in manual `rank` and `explain`. The hook stays lexical unless measured model
 latency fits hook deadlines.
 
 ## Consequences
@@ -30,4 +30,8 @@ latency fits hook deadlines.
 - Default installs keep today's four runtime dependencies.
 - The packaging review must record native-binary footprint and disk
   size per supported OS before distribution.
-- Without maintainer approval, V2-P3 does not start.
+- The [implementation](../MODEL.md) uses ONNX Runtime Web and Hugging Face
+  Tokenizers directly. This keeps the same pinned, verifiable payload across
+  platforms and avoids the native runtime dependencies of the initial
+  Transformers.js proposal. Only `model install --yes` can fetch the files.
+  No distribution or release was authorized by this decision.

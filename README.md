@@ -189,11 +189,31 @@ hey-hi-hello init --refresh  # refresh the installed skill only (works offline)
 Using `npx`? You always get the newest version. Installed from a clone?
 `git pull && npm ci && npm run build`, then `hey-hi-hello init --refresh`.
 
-hey-hi-hello never uses the network on its own. Only `hey-hi-hello update`
-talks to npm, and only when you run it. One exception: the verbatim-copied
+Routing runs offline. `update` contacts npm. In the development build,
+`model install --yes` downloads an optional model and runtime from Hugging
+Face and jsDelivr. Both commands require explicit invocation. The verbatim-copied
 entry skill on a machine without hey-hi-hello installed uses a pinned
 `npx -y hey-hi-hello@<version>` fallback, which downloads that exact
 version on first use.
+
+## Experimental offline ranking (source checkout)
+
+After building the development branch, preview the [optional model](docs/MODEL.md)
+and its licenses. Installation downloads about 102 MB. Large inventories can
+take minutes to index, so build the cache before the first query.
+
+```sh
+node dist/cli.js model install
+node dist/cli.js model install --yes
+node dist/cli.js index rebuild
+node dist/cli.js rank "audit keyboard focus" --strategy hybrid --json
+node dist/cli.js model remove --yes  # remove model and cached vectors
+```
+
+Automatic hooks and the default strategy stay lexical. The experimental
+strategy improved retrieval on the [validation set](docs/VERIFICATION.md#v2-p3-hybrid-evaluation-on-linux)
+but missed the selection and false activation targets. See the
+[CLI guide](docs/CLI.md#experimental-hybrid-ranking) for fallback behavior.
 
 ## Status
 
