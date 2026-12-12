@@ -51,6 +51,24 @@ function readCache() {
 }
 
 describe("offline vector index", () => {
+  it("waits for verification before pruning or returning a warm snapshot", async () => {
+    const inventory = [skill("first"), skill("second")];
+    await buildVectorIndex(inventory, provider, { homeDir });
+    const before = readCache();
+    const unavailable = {
+      ...provider,
+      async ready() {
+        throw new Error("Model verification failed");
+      },
+    };
+    for (const subset of [inventory, inventory.slice(0, 1)]) {
+      await expect(buildVectorIndex(subset, unavailable, { homeDir })).rejects.toThrow(
+        "Model verification failed",
+      );
+      expect(readCache()).toBe(before);
+    }
+  });
+
   it("reports successful writes and complete warm hits as persisted", async () => {
     const inventory = [skill("alpha")];
     const cold = await buildVectorIndex(inventory, provider, { homeDir });

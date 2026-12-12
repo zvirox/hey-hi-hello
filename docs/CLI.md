@@ -115,6 +115,10 @@ adjustment. The [selection rule](adr/0006-calibrated-abstention.md) keeps the
 score floor independent of ordering. Empty results report `no_evidence`,
 `below_threshold` or `selection_limits`.
 
+When only explicit skill controls remain, a follow-up has no task text, or
+no skills pass eligibility, the CLI skips the encoder. JSON then reports
+`requested: "hybrid"` and `used: "lexical"` without a fallback error.
+
 A missing or unusable model, inference failure or 10-second worker deadline
 returns enhanced lexical results with `model_unavailable`, `inference_error`
 or `timeout` in `retrieval.fallback`. A large first index can exceed this

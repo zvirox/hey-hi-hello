@@ -160,6 +160,8 @@ export async function buildVectorIndex(
     else pending.push(input);
   }
   const reused = entries.length;
+  await provider.ready?.();
+  signal?.throwIfAborted();
   for (let start = 0; start < pending.length; start += BATCH_SIZE) {
     const batch = pending.slice(start, start + BATCH_SIZE);
     const rows = await provider.embed(batch.map((item) => item.text));

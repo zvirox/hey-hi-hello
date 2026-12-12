@@ -152,31 +152,38 @@ export async function rankHybrid(
   query: string,
   skills: SkillRecord[],
   options: RankOptions,
-  provider: SemanticProvider,
+  source: SemanticProvider | (() => SemanticProvider),
   cache: { homeDir: string; rebuild?: boolean; signal?: AbortSignal },
 ): Promise<HybridResult> {
   const prepared = prepareRanking(query, skills, hybridOptions(options));
   const { task, eligible, minScore } = prepared;
+  const provider =
+    task.facets.length && eligible.length
+      ? typeof source === "function"
+        ? source()
+        : source
+      : undefined;
   const lexical = lexicalProvider.score(task, eligible, {
     baseline: false,
     disabledSignals: new Set(),
   });
-  const report: RetrievalReport = {
-    requested: "hybrid",
-    used: "hybrid",
-    threshold: minScore,
-    model: provider.model,
-    revision: provider.revision,
-  };
-  if (!task.facets.length || !eligible.length)
-    return reportRetrieval(selectRanking(prepared, lexical), report);
+  if (!provider)
+    return reportRetrieval(selectRanking(prepared, lexical), {
+      requested: "hybrid",
+      used: "lexical",
+      threshold: minScore,
+    });
   const index = await buildVectorIndex(eligible, provider, cache);
   cache.signal?.throwIfAborted();
   const queries = await provider.embed(task.facets);
   if (queries.length !== task.facets.length) throw new Error("Missing query vectors");
   const scored = fuse(task, lexical, semanticHits(index, queries));
   return reportRetrieval(selectRanking(prepared, scored), {
-    ...report,
+    requested: "hybrid",
+    used: "hybrid",
+    threshold: minScore,
+    model: provider.model,
+    revision: provider.revision,
     embedded: index.embedded,
     reused: index.reused,
   });

@@ -47,7 +47,7 @@ const skills = () => [skill("latency"), skill("guide"), skill("backup")];
 it("falls back within a deadline and keeps explicit exclusions in force", async () => {
   const result = await manualHybrid(
     {
-      prompt: "use skill guide; do not use skill backup; use skill backup",
+      prompt: "slow; use skill guide; do not use skill backup; use skill backup",
       skills: skills(),
       options: opts(),
       homeDir,
@@ -57,6 +57,32 @@ it("falls back within a deadline and keeps explicit exclusions in force", async 
   );
   expect(result.retrieval).toMatchObject({ used: "lexical", fallback: "timeout" });
   expect(result.selected.map(({ skill }) => skill.id)).toEqual(["guide"]);
+});
+
+it("skips model startup for pure controls and context-free follow-ups", async () => {
+  for (const prompt of ["use skill guide", "go ahead"]) {
+    const result = await manualHybrid(
+      { prompt, skills: skills(), options: opts(), homeDir, rebuild: false },
+      1,
+    );
+    expect(result.retrieval.used).toBe("lexical");
+    expect(result.retrieval.fallback).toBeUndefined();
+    expect(result.selected.length).toBe(prompt === "go ahead" ? 0 : 1);
+  }
+});
+
+it("never starts the encoder when trust excludes the entire inventory", async () => {
+  const start = vi.fn(() => fake);
+  const result = await rankHybrid(
+    "slow",
+    [{ ...skill("private"), trust: "unknown" }],
+    { ...opts(), strictTrust: true },
+    start,
+    { homeDir },
+  );
+  expect(start).not.toHaveBeenCalled();
+  expect(result.retrieval).toMatchObject({ used: "lexical", abstention: "no_evidence" });
+  expect(result.selected).toEqual([]);
 });
 
 it("retrieves semantic matches for independent facets and explains the rank evidence", async () => {

@@ -867,6 +867,13 @@ describe("optional semantic routing", () => {
     ]);
     expectOk(lexical);
     expect(parseJson(lexical).retrieval).toBeUndefined();
+    const control = run(["rank", "use skill docs", "--config", config, "--json"]);
+    expectOk(control);
+    expect(parseJson(control)).toMatchObject({
+      retrieval: { requested: "hybrid", used: "lexical" },
+      selected: [{ skill: { id: "docs" }, score: 100 }],
+    });
+    expect(parseJson(control).retrieval).not.toHaveProperty("fallback");
     expect(run(["rank", "documentation", "--strategy", "invalid", "--json"]).status).toBe(2);
   });
 });

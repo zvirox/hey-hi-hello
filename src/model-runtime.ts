@@ -1,11 +1,21 @@
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { verifiedModel } from "./model-installer.js";
+import { modelPins, verifiedModel } from "./model-installer.js";
 import type { SemanticProvider } from "./semantic.js";
 
 const DIMENSIONS = 384;
 const MAX_TOKENS = 256;
 const BATCH_SIZE = 8;
+
+// The parent may validate a cache snapshot against these pins while the
+// worker verifies the files. Only the worker imports the optional runtime.
+export const miniLMIdentity = {
+  model: modelPins.model,
+  revision: modelPins.revision,
+  tokenizer: `${modelPins.tokenizer}:wordpiece-256`,
+  pooling: `masked-mean-l2:${modelPins.runtime}`,
+  dimensions: DIMENSIONS,
+} as const;
 
 // Only the two pinned ESM bundles supply these APIs. No runtime dependency
 // or package lookup through the project or its parent node_modules.
@@ -75,7 +85,7 @@ async function embedBatch(ort: Runtime, session: Session, rows: number[][]) {
 }
 
 export async function loadProvider(homeDir: string): Promise<SemanticProvider> {
-  const { directory, files, model, revision, runtime, tokenizer } = verifiedModel(homeDir);
+  const { directory, files } = verifiedModel(homeDir);
   const local = (name: string) => pathToFileURL(path.join(directory, name)).href;
   const { Tokenizer } = await import(local("tokenizers.mjs"));
   const encoder: Encoder = new Tokenizer(
@@ -91,11 +101,7 @@ export async function loadProvider(homeDir: string): Promise<SemanticProvider> {
     executionProviders: ["wasm"],
   });
   return {
-    model,
-    revision,
-    tokenizer: `${tokenizer}:wordpiece-256`,
-    pooling: `masked-mean-l2:${runtime}`,
-    dimensions: DIMENSIONS,
+    ...miniLMIdentity,
     async embed(texts) {
       const vectors: number[][] = [];
       for (let i = 0; i < texts.length; i += BATCH_SIZE) {

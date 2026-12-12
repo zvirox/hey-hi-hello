@@ -8,6 +8,7 @@ const revision = "1110a243fdf4706b3f48f1d95db1a4f5529b4d41";
 const hub = `https://huggingface.co/${model}/resolve/${revision}`;
 const runtime = "onnxruntime-web@1.22.0";
 const tokenizer = "@huggingface/tokenizers@0.2.0";
+export const modelPins = { model, revision, runtime, tokenizer } as const;
 const ort = `https://cdn.jsdelivr.net/npm/${runtime}/dist`;
 
 // Pin the individual files from the npm tarballs. No package resolution,
@@ -132,7 +133,7 @@ function checkInstallation(homeDir: string, files?: ModelFiles) {
 export function verifiedModel(homeDir: string) {
   const files = {} as ModelFiles;
   const directory = checkInstallation(homeDir, files);
-  return { directory, model, revision, runtime, tokenizer, files };
+  return { directory, ...modelPins, files };
 }
 
 export function modelStatus(homeDir: string) {

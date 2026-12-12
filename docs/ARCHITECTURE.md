@@ -290,7 +290,7 @@ loading but not shell spawn overhead.
 
 ### Scaling Path (v2+)
 * **Storage:** Upgrade `index.json` to Node's built-in `node:sqlite` only if user inventories exceed ~1,000 skills (preserving the zero-native-dependency guarantee).
-* **Retrieval:** Manual [hybrid ranking](CLI.md#experimental-hybrid-ranking) runs in a disposable worker with a 10-second deadline. Prompts and metadata go over IPC. The parent falls back to enhanced lexical ranking. Hooks stay lexical.
+* **Retrieval:** For manual [hybrid ranking](CLI.md#experimental-hybrid-ranking), the parent filters eligibility, starts a disposable encoder worker and scores lexical candidates while the worker verifies and loads MiniLM. The parent validates cached vectors against the pinned model identity and waits for worker readiness before using or publishing a snapshot. The worker receives a home directory followed by batches of metadata strings for cache misses and query facets over IPC. It returns vectors. The parent handles selection and falls back to enhanced lexical ranking on failure or a 10-second worker timeout. Hooks stay lexical.
 * **UI:** Add an optional `hey-hi-hello ui` local web server (`localhost`) if users request a visual browser—avoiding OS-signed desktop binaries.
 
 ---
