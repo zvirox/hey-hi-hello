@@ -2,9 +2,11 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { rankHybrid } from "../../src/hybrid.js";
 import type { LexicalSignal } from "../../src/lexical-provider.js";
 import { DEFAULT_MIN_SCORE, type RankOptions, rankSkills } from "../../src/ranker.js";
 import { scanSkills } from "../../src/scanner.js";
+import type { SemanticProvider } from "../../src/semantic.js";
 import type { SkillRecord } from "../../src/types.js";
 import { assertV2FixturesFrozen } from "./frozen-fixtures.js";
 
@@ -128,18 +130,22 @@ function row(label: string, value: ReturnType<typeof emptyCounts>): string {
   ].join(" | ");
 }
 
-function evaluate(
+async function evaluate(
   cwd: string,
   skills: SkillRecord[],
   cases: LabeledPrompt[],
   label: string,
   options: RankOptions,
-): Set<string> {
+  provider?: SemanticProvider,
+): Promise<Set<string>> {
   const all = emptyCounts();
   const violations = new Set<string>();
   const domains = new Map<string, ReturnType<typeof emptyCounts>>();
   for (const entry of cases) {
-    const ranked = rankSkills(entry.prompt, skills, { cwd, topK: TOP_K, budgets: {}, ...options });
+    const config = { cwd, topK: TOP_K, budgets: {}, ...options };
+    const ranked = provider
+      ? await rankHybrid(entry.prompt, skills, config, provider, { homeDir: cwd })
+      : rankSkills(entry.prompt, skills, config);
     // Check every activation, even beyond the top five reported for retrieval.
     for (const { skill } of ranked.selected) {
       if (entry.prohibited.includes(skill.id)) {
@@ -206,6 +212,13 @@ if (!["development", "validation", "ablations", "release-gate"].includes(mode)) 
   throw new Error("Use development, validation, ablations, or release-gate");
 }
 const blind = mode === "release-gate";
+const modelHome = process.argv[4];
+if (
+  process.argv.length > 3 &&
+  (process.argv[3] !== "--model-home" || !modelHome || process.argv.length !== 5)
+) {
+  throw new Error("Expected --model-home <directory containing .hey-hi-hello>");
+}
 assertV2FixturesFrozen();
 const workspace = fs.mkdtempSync(path.join(os.tmpdir(), "hhh-lexical-eval-"));
 try {
@@ -228,14 +241,23 @@ try {
   console.log(
     "Mode/domain | n | Candidate required recall@5 | Selected precision@5 | Selected required recall@5 | Hit@3 | Negative false activation | Prohibited selections | Empty",
   );
-  const baseline = evaluate(workspace, skills, selected, "baseline", { mode: "baseline" });
-  const enhanced = evaluate(workspace, skills, selected, "enhanced", { mode: "enhanced" });
+  const baseline = await evaluate(workspace, skills, selected, "baseline", { mode: "baseline" });
+  const enhanced = await evaluate(workspace, skills, selected, "enhanced", { mode: "enhanced" });
   const regressions = [...enhanced].filter((violation) => !baseline.has(violation));
   console.log(`New prohibited pairs or newly activated negative prompts: ${regressions.length}`);
   if (regressions.length > 0) process.exitCode = 1;
+  if (modelHome) {
+    const { loadProvider } = await import("../../src/model-runtime.js");
+    const provider = await loadProvider(path.resolve(modelHome));
+    console.log(`Model ${provider.model} @ ${provider.revision}`);
+    const hybrid = await evaluate(workspace, skills, selected, "hybrid", {}, provider);
+    const added = [...hybrid].filter((violation) => !baseline.has(violation));
+    console.log(`Hybrid new prohibited pairs or newly activated negative prompts: ${added.length}`);
+    if (added.length > 0) process.exitCode = 1;
+  }
   if (mode === "ablations") {
     for (const signal of SIGNALS)
-      evaluate(workspace, skills, selected, `without ${signal}`, {
+      await evaluate(workspace, skills, selected, `without ${signal}`, {
         mode: "enhanced",
         disabledSignals: [signal],
       });

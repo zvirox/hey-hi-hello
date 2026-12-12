@@ -3,7 +3,7 @@
 **Repository:** `https://github.com/zvirox/hey-hi-hello`  
 **Package:** `hey-hi-hello` (TypeScript / Node.js 20+ LTS)  
 **Aligned With:** `docs/PRD.md`, `docs/DISTRIBUTION.md`, `docs/ARCHITECTURE.md`  
-**Status:** V2-P0 shipped in v1.0.1 (2026-12-09). V2-P1 hardening is included in v1.0.9 (2026-12-10). V2-P2 passed the v1.1.0 prerelease gate on 2026-12-12. The release uses npm `next` and keeps enhanced ranking opt-in.
+**Status:** V2-P0 shipped in v1.0.1 (2026-12-09). V2-P1 hardening is included in v1.0.9 (2026-12-10). V2-P2 passed the v1.1.0 prerelease gate on 2026-12-12. The release uses npm `next` and keeps enhanced ranking opt-in. V2-P3 is implemented locally for experimental use. Validation is below target and the blind release gate remains open.
 
 ---
 
@@ -14,7 +14,7 @@ Every phase must preserve these reconciled rules from the core specifications:
 1. **Zero Native Dependencies (v1):** Pure TypeScript bundled via `tsup` (`dist/cli.js`). No `better-sqlite3` or C++ addons that break `npx` on Windows.
 2. **Tri-State Trust:** Skills are `trusted` | `unknown` | `disabled`. Newly discovered skills default to `unknown`. Default ranking filters out **only** `disabled` and malformed skills.
 3. **Total Five-Scope Precedence:** Duplicate skill IDs resolve deterministically in order: `Project > Agent-specific > Global > Shared > Vault`.
-4. **Read-Only by Default / Reversible Vault:** Discovery and ranking never mutate files or execute scripts. Opt-in `vault move` / `vault restore` operations write atomic, versioned entries (`{ version: 1, entries: [...] }`) with **absolute paths** and `contentHash` to `~/.hey-hi-hello/vault-manifest.json`.
+4. **Read-Only by Default / Reversible Vault:** Discovery and ranking never mutate skill files or execute skill scripts. They may update local metadata and vector caches. Opt-in `vault move` / `vault restore` operations write atomic, versioned entries (`{ version: 1, entries: [...] }`) with **absolute paths** and `contentHash` to `~/.hey-hi-hello/vault-manifest.json`.
 5. **Fail-Closed Non-TTY / CI Guard:** Operational commands (`rank`, `scan`, `explain`, `inventory`, `doctor`, `vault`) are 100% non-interactive. `init` detects `!process.stdin.isTTY || process.env.CI` and exits non-zero without touching the filesystem unless `--yes` (all detected agents) or `--agents <list>` (explicit targets) is passed.
 6. **Split Latency Budgets:** Track **in-process ranking** (`< 50 ms`) separately from **CLI wall-clock cold start** (`< 150 ms`).
 7. **Honest Activation Reporting:** Never report `loaded_verified` without explicit evidence from the host agent.
@@ -131,7 +131,7 @@ Every phase must preserve these reconciled rules from the core specifications:
 ### Exit Criteria
 - **Precision@5:** $\ge 85\%$ on the 50-prompt benchmark. (✅ Judged by Recall@5/Hit@3: **99% / 100%** after tuning. Precision@5 as literally defined is capped near 20% by single-label expected sets — measured 20.0%, at ceiling — so the ≥85% bar is applied to Recall@5/Hit@3, stated here rather than silently redefined.)
 - **Discovery Coverage:** All 16 expected paths in the configured discovery fixture were found with the index disabled, empty, and populated. The installed-inventory comparison also matched all 437 discovered records. ✅
-- **Zero regressions** in privacy (zero external network calls) and read-only scanning guarantees. ✅ (Precise claim, enforced by a src-wide no-fetch/http guard test: hey-hi-hello never uses the network on its own; only the opt-in `update` command spawns npm, and only when run. `scan`/`rank` remain read-only.)
+- **Zero regressions** in privacy (zero external network calls) and read-only scanning guarantees. ✅ (Precise claim, enforced by a src-wide no-fetch/http guard test: hey-hi-hello never uses the network on its own; `update` spawns npm and V2-P3 adds the explicit `model install --yes` download. Scanning and routing stay offline.)
 
 ---
 
@@ -149,7 +149,7 @@ Every phase must preserve these reconciled rules from the core specifications:
   - [x] Entry-skill version stamp + `doctor` `entry skill version` freshness check (warns with the `init --refresh` fix).
   - [x] `init --refresh`: offline re-render of already-installed entry skills and already-wired hook commands; unstamped copies backed up first; never installs into a new agent.
   - [x] Vault manifest migration chain: older manifests migrate (backed up, atomic), newer ones refused with an update hint.
-  - [x] `hey-hi-hello update` (`--check`/`--dry-run`/`--yes`/`--tag`): install-method detection, exact-version upgrade for npm-global installs, verification with the new binary, refresh from the new binary, rollback line; other methods get manual instructions. Lazy-loaded; no other command touches the network.
+  - [x] `hey-hi-hello update` (`--check`/`--dry-run`/`--yes`/`--tag`): install-method detection, exact-version upgrade for npm-global installs, verification with the new binary, refresh from the new binary, rollback line; other methods get manual instructions. Lazy-loaded. V2-P3 adds a separate explicit network path for model installation.
 
 ### Exit Criteria
 - Green CI across Linux, macOS, and Windows. ✅
@@ -164,7 +164,7 @@ Every phase must preserve these reconciled rules from the core specifications:
 
 **Source & analysis verdict (2026-12-09):** Based on the maintainer-supplied V2 engineering plan, reviewed against the shipped v1.0.0 baseline (`628995b`). Verdict: **safe to implement with the amendments below** — no daemon, no mandatory keys/cloud/telemetry/GUI, fail-open routing, explicit approval before models/settings/publishing, temporary HOME in tests. Two corrections are blocking and recorded here so they are not lost: (1) the version line is already at 1.0.0, so V2 milestones run 1.0.x → 1.6.0 with **2.0.0** as the V2 stable; prereleases go on the npm `next` tag, never `latest`; (2) three issues found in shipped 1.0.0 move into a **1.0.1 hotfix before any V2 feature work** (see V2-P0).
 
-### Analysis against the current codebase
+### Analysis against the v1.0.0 codebase
 
 **Already shipped — extend, do not rebuild:** the lexical (coverage-based, not BM25) ranker with the 0–100 bands and 55 floor; `AgentAdapter` contract + registry and hook adapters for Claude Code/Codex/OpenCode/Antigravity (Cursor manual by contract); session recursion guards (marker refusal, prompt-hash dedupe, 50-injection cap, unique event IDs); reversible vault with dry-run default, content hashes, and the v0→v1 manifest migration chain; `update` command with install-method detection and exact-version upgrades; entry-skill version stamps + `doctor` freshness check + offline `init --refresh`; tuning/validation/benchmark evaluation harnesses.
 
@@ -173,7 +173,7 @@ Every phase must preserve these reconciled rules from the core specifications:
 - Root `SKILL.md` runs unpinned `npx -y hey-hi-hello` (newest-on-registry at routing time; a network use the current statements don't cover) and still carries the literal `v{{HEY_HI_HELLO_VERSION}}` stamp placeholder.
 - `init --refresh` overwrites a **stamped** hand-edited entry skill with no backup (`src/init.ts` backs up only unstamped files).
 
-**Absent — build only in the phases below:** task-envelope/intent analysis, fuzzy typo matching, semantic provider/vector cache/model install commands, RRF fusion + contextual reranker, calibrated abstention replacing the 55 floor, project profiles and project-trust recording, token-budget selection beyond current caps, vault transaction journal/`verify`/`recover`/`plan`, `agents` command, `doctor --verbose`, ADR repository, fixture-freeze hash check.
+**Absent in v1.0.0:** task-envelope/intent analysis, fuzzy typo matching, semantic provider/vector cache/model install commands, RRF fusion + contextual reranker, calibrated abstention replacing the 55 floor, project profiles and project-trust recording, token-budget selection beyond current caps, vault transaction journal/`verify`/`recover`/`plan`, `agents` command, `doctor --verbose`, ADR repository, fixture-freeze hash check.
 
 ### V2 amendments (design constraints, not optional)
 
@@ -224,12 +224,15 @@ Every phase must preserve these reconciled rules from the core specifications:
 
 #### V2-P3 — Hybrid semantic ranking (1.2.0, experimental unless gates pass)
 
-- [ ] `SemanticProvider` interface (deterministic fakes in tests; never fake embeddings for real evaluation). First candidate: Transformers.js + pinned all-MiniLM-L6-v2 ONNX (multilingual compared only if evaluation warrants); verify license/revision/runtime/memory/disk before distribution.
-- [ ] Explicit model install command (size/license disclosure + integrity verification; offline never fetches) as a **separate optional install**, not a main-package dependency; record native-binary footprint per OS. Update network statements + CI guard allowlist in the same change.
-- [ ] Embed skill **metadata** (not bodies by default); vector cache keyed by canonical ID + content hash + model revision + tokenizer/pooling + schema; cosine similarity, exact linear search first; atomic index generations, invalidation, concurrent-process safety.
-- [ ] Weighted reciprocal rank fusion (start `k=60`, equal weights — hypotheses, tuned on development data only) + bounded contextual reranker (lexical evidence, semantic similarity, explicit name/trigger, technology compatibility, facet coverage, scope proximity, estimated cost; trust/scope as hard gates; contradiction/redundancy penalties). No calibrated-confidence claims until validated.
-- [ ] Retrieval depth 20–40 candidates/channel (capped by inventory); selection 1–3 primary (+ supporting for distinct facets), max 8/configurable ceiling under token budget; explicit requests never bypass trust/scope; dependencies with cycle detection; near-misses and abstention reasons reported.
-- [ ] CLI strategy controls + `explain` channel ranks/evidence/threshold/fallback; additive JSON fields only. Benchmark cold/warm/RSS/disk/rebuild/concurrent hooks at 134/442/1,000 skills; offline and corrupt/stale-cache tests; lexical hook + bounded deadline fallback.
+- [x] Implement `SemanticProvider` with deterministic test fakes and a [pinned MiniLM provider](MODEL.md) for real evaluations. ONNX Runtime Web and Hugging Face Tokenizers supply portable WebAssembly and JavaScript. License, revision, sizes and Linux memory measurements are recorded.
+- [x] Add preview, explicit install, offline verification and removal. Pin bytes and SHA-256, restrict download origins, update network statements and narrow the CI exception to the installer.
+- [x] Cache metadata vectors under canonical ID, hash, model, tokenizer, pooling and schema. Check corrupt and stale entries, atomic publication, concurrent writers and exact cosine search.
+- [x] Combine 30 hits per channel with equal reciprocal rank weights at k=60. Bound contextual adjustments, keep trust and scope checks, suppress negative triggers and penalize duplicates. Rank positions never replace the score floor.
+- [x] Enforce at most three primary and eight total selections under the configured budgets. Supporting skills add facets. Retain dependency checks, near misses, explicit exclusions and abstention reporting.
+- [x] Add manual strategy controls, JSON evidence and `explain`. Keep hooks lexical and enforce a ten-second inference deadline with lexical fallback.
+- [x] Record [cold and warm latency, RSS, disk, rebuild and concurrent hooks](../tests/benchmarks/README.md#linux-scale-measurements-on-2026-12-12) for 134, 442 and 1,000 skills. Fresh CLI calls exceeded one second even with cached vectors.
+
+**Experimental only, 2026-12-12.** [Linux validation](VERIFICATION.md#v2-p3-hybrid-evaluation-on-linux) measured 47.5% Hit@3, 79.2% selected precision, 43.6% selected required Recall@5 and 12.5% false activation. No new prohibited pairs or negative activations appeared relative to baseline. Keep lexical defaults. Further calibration, a release-only blind evaluation and platform verification remain open.
 
 **Exit gate:** blind Hit@3 ≥85%, selected precision ≥85%, required Recall@5 ≥85%, false activation ≤5% on negatives (proposed targets — if missed, ship experimental and publish numbers, never lower the bar silently).
 
@@ -271,14 +274,17 @@ Every phase must preserve these reconciled rules from the core specifications:
 
 - [ ] Release only after the V2-P0…P7 gates pass. Freeze features; final blind evaluation; vault-recovery verification; host-capability confirmation; provenance-backed artifacts; tag. Breaking CLI/config changes require migration + major versioning. GUI/remote marketplace/daemon/enterprise stay out unless separately justified.
 
-### Proposed CLI additions (design proposals — none exist yet)
+### CLI additions by phase
 
 ```sh
-hey-hi-hello rank --stdin --strategy hybrid --json   # --stdin lands in the 1.0.1 hotfix
-hey-hi-hello model install                          # explicit, disclosed, verified
+# V2-P3 development build
+hey-hi-hello rank --stdin --strategy hybrid --json
+hey-hi-hello model install                          # preview, add --yes to install
 hey-hi-hello model status
-hey-hi-hello model remove
+hey-hi-hello model remove                           # preview, add --yes to remove
 hey-hi-hello index rebuild
+
+# Later proposals
 hey-hi-hello agents --json
 hey-hi-hello profile list
 hey-hi-hello profile validate                       # + the explicit trust action from V2-P5
@@ -313,7 +319,7 @@ Denominators are defined per metric (Hit@3 over positive tasks; precision = rele
 
 - [x] GitHub private vulnerability reporting enabled (verified via GitHub API 2026-12-09); 72-hour acknowledgment / 30-day decision promises confirmed by the maintainer (2026-12-07) and kept in `SECURITY.md`.
 - [x] Approve or decline the 1.0.1 hotfix release and its npm publish (approved by the maintainer 2026-12-09; released as v1.0.1).
-- [ ] Approve (or decline) the model-install network path + CI guard allowlist change before V2-P3.
+- [x] Maintainer approved the explicit model installer, narrow CI exception and temporary downloads for testing on 2026-12-12. Routing remains offline.
 - [x] Refresh `overview.md` and any marketing material (done 2026-12-09): `update` exists, four hook adapters (+ manual Cursor), the precise network statement (+ model-install path if V2-P3 ships), and the four labelled accuracy numbers instead of a single figure.
 
 ### Execution rules for V2 work

@@ -42,6 +42,7 @@
     "eval:validation": "node --import tsx tests/eval/lexical.ts validation",
     "eval:ablation": "node --import tsx tests/eval/lexical.ts ablations",
     "eval:blind": "node --import tsx tests/eval/lexical.ts release-gate",
+    "benchmark:scale": "npm run build && node --import tsx tests/benchmarks/scale.ts",
     "benchmark": "npm run build && node --import tsx tests/benchmarks/run.ts",
     "pretest": "npm run build",
     "lint": "biome check .",

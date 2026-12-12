@@ -7,6 +7,95 @@ hardware: Windows and macOS run in CI on every push, but nobody has installed
 the package on a real Mac or Windows machine yet. The maintainer deferred
 those real-device checks until after v1.0.0.
 
+## V2-P3 hybrid evaluation on Linux
+
+On 2026-12-12, the maintainer approved an explicit installer, the CI guard
+exception and testing in temporary homes. Node 26.15.0 on Linux x64 installed
+the [pinned model and runtime](MODEL.md) with `model install --yes`.
+`model status` verified all seven files. With 28 synthetic skills,
+`index rebuild` embedded 28. A fresh `rank --strategy hybrid` reused 28,
+embedded zero skills and selected `accessibility-audit` for “audit WCAG
+accessibility keyboard focus”. `explain` reported rank 1 in both channels
+and cosine 0.794. One CLI call took 2,133 ms including worker startup while
+other tests ran. This is a single observation, separate from the resident
+provider timings in the [scale benchmark](../tests/benchmarks/README.md#v2-p3-scale-benchmark).
+
+In a second temporary installation, truncating `vectors.json` caused the next
+query to recompute all 28 vectors. A removal preview kept the files. Applying
+`model remove --yes` deleted the model and vectors, and the next query
+reported `model_unavailable` with lexical results. A separate inference probe
+with `fetch` disabled made zero fetch calls and verified normalized vectors,
+batch consistency and input truncation.
+
+With 1,000 synthetic skills and no vector cache, the manual worker reached its
+10-second deadline. The CLI reported `timeout`, returned three lexical matches
+in 10,598 ms including scanning and left no partial vector index. For large
+inventories, run `index rebuild` before manual hybrid ranking. Automatic hooks
+do not start the worker.
+
+Three fresh CLI processes with a copied snapshot of those same 1,000 synthetic
+skills each reused all 1,000 vectors. CLI wall times were 1,641, 1,717 and
+1,585 ms. Even the fastest exceeded one second. These three observations do
+not establish a CLI p95.
+
+### Checks and packaging
+
+`npm run check` passed type checking, Biome, build and 21 suites with **425
+tests passed and 2 platform skips** in an isolated copy after an offline
+`npm ci`. The copy excluded the unrelated untracked launch GIF directory.
+Linting the entire working directory separately flags a missing final newline
+in its `posts.json`. The CI package check passed locally. An unpacked tarball
+ran the hybrid worker against the 28 cached fixtures. The package contains
+neither ONNX weights nor WebAssembly binaries.
+
+`npm run eval` kept lexical Hit@3 at 48/50 on tuning and 15/30 on historical
+validation, with 1 and 15 empty results respectively. `npm run eval:ablation`
+found no new prohibited pairs or negative activations for enhanced ranking.
+`npm run benchmark` retained 99% Recall@5 and 50/50 Hit@3 on the curated
+raw ranking, with 14/50 empty and zero false activations at the production
+floor. Rank p95 was 11.98 ms. Median cold startup was 319.1 ms during the
+scale run, above the 150 ms target.
+
+### Development and validation
+
+Both runs used the real MiniLM provider, the same frozen fixtures and the
+same denominators as [V2-P2](#v2-p2-lexical-evaluation-on-linux). Run with
+`MODEL_HOME` pointing to a temporary home containing the verified installation.
+
+```sh
+npm run eval:development -- --model-home "$MODEL_HOME"
+npm run eval:validation -- --model-home "$MODEL_HOME"
+```
+
+| Split and scorer | Candidate required Recall@5 | Selected precision@5 | Selected required Recall@5 | Hit@3 | Negative false activation | Prohibited selections | Empty |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Development, enhanced | 89.7% (96/107) | 93.1% (54/58) | 49.5% (53/107) | 50.0% (54/108) | 0/4 | 1 | 54/112 |
+| Development, hybrid | 96.3% (103/107) | 93.7% (59/63) | 54.2% (58/107) | 54.6% (59/108) | 0/4 | 1 | 49/112 |
+| Validation, enhanced | 85.9% (67/78) | 76.7% (33/43) | 37.2% (29/78) | 41.3% (33/80) | 4/32 | 3 | 69/112 |
+| Validation, hybrid | 93.6% (73/78) | 79.2% (38/48) | 43.6% (34/78) | 47.5% (38/80) | 4/32 | 3 | 64/112 |
+
+The development comparison in a temporary copy tried agreement bonuses of
+0, 5, 10, 15 and 20 points. Selected precision was 93.3%, 93.4%, 93.7%,
+91.2% and 92.0% respectively. The implementation uses 10 for the highest
+observed precision. See [ADR 0006](adr/0006-calibrated-abstention.md)
+for the mapping. Scores are uncalibrated. No validation cases were used to
+choose the bonus.
+
+Compared with baseline, neither split added a prohibited prompt/skill pair
+or a newly activated negative prompt. Existing failures remain. Candidate
+retrieval found 73 of 78 required skills on validation, but only 34 reached
+the selected top five. The 85% selection objectives and 5% false activation
+ceiling were missed. **Hybrid remains experimental.** The blind set was
+reserved for a release gate. No package version or release channel changed.
+
+### Migration and rollback
+
+No migration is needed for default or legacy `bm25` configs. The previously
+reserved `ranking.strategy: hybrid` now opts manual calls into hybrid,
+including enhanced lexical fallback. Set the strategy to `lexical` and use
+`model remove --yes` to delete the optional installation and vector cache.
+No hook reinstall is required. The model and vector files were removed from all three temporary homes after testing. Native macOS and Windows testing remains deferred.
+
 ## V2-P2 lexical evaluation on Linux
 
 On 2026-12-12, `npm run check` completed type checking, lint, build, and all
