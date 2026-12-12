@@ -6,6 +6,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- Manual hybrid routing overlaps model startup with lexical scoring and
+  cache validation. Requests with no searchable text or no eligible skills
+  skip model startup and report lexical routing. Selection thresholds stay
+  unchanged. Added `benchmark:scale -- --hybrid-cli` for fresh-process timing.
+
 ### Added
 
 - Experimental offline `rank` and `explain --strategy hybrid`, with an optional

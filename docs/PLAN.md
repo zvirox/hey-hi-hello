@@ -230,7 +230,9 @@ Every phase must preserve these reconciled rules from the core specifications:
 - [x] Combine 30 hits per channel with equal reciprocal rank weights at k=60. Bound contextual adjustments, keep trust and scope checks, suppress negative triggers and penalize duplicates. Rank positions never replace the score floor.
 - [x] Enforce at most three primary and eight total selections under the configured budgets. Supporting skills add facets. Retain dependency checks, near misses, explicit exclusions and abstention reporting.
 - [x] Add manual strategy controls, JSON evidence and `explain`. Keep hooks lexical and enforce a ten-second inference deadline with lexical fallback.
-- [x] Record [cold and warm latency, RSS, disk, rebuild and concurrent hooks](../tests/benchmarks/README.md#linux-scale-measurements-on-2026-12-12) for 134, 442 and 1,000 skills. Fresh CLI calls exceeded one second even with cached vectors.
+- [x] Record [cold and warm latency, RSS, disk, rebuild and concurrent hooks](../tests/benchmarks/README.md#linux-scale-measurements-on-2026-12-12) for 134, 442 and 1,000 skills.
+- [x] Overlap encoder startup with scoring and cache validation. The [fresh CLI benchmark](VERIFICATION.md#v2-p3-calibration-and-cli-latency) met the one-second warm p95 target on Linux for 1,000 synthetic skills.
+- [ ] Expand independent development negatives before further calibration. The [semantic margin experiment](adr/0006-calibrated-abstention.md) added three safety regressions in validation and was discarded. Leave frozen evaluation sets intact.
 
 **Experimental only, 2026-12-12.** [Linux validation](VERIFICATION.md#v2-p3-hybrid-evaluation-on-linux) measured 47.5% Hit@3, 79.2% selected precision, 43.6% selected required Recall@5 and 12.5% false activation. No new prohibited pairs or negative activations appeared relative to baseline. Keep lexical defaults. Further calibration, a release-only blind evaluation and platform verification remain open.
 

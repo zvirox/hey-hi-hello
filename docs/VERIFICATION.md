@@ -7,6 +7,68 @@ hardware: Windows and macOS run in CI on every push, but nobody has installed
 the package on a real Mac or Windows machine yet. The maintainer deferred
 those real-device checks until after v1.0.0.
 
+## V2-P3 calibration and CLI latency
+
+On 2026-12-12, the follow-up used Linux x64, Node 26.15.0, Intel Core
+i5-1155G7, 11,702 MiB RAM and the [same pinned MiniLM revision](MODEL.md).
+Temporary homes isolated the model, synthetic inventories and vector caches.
+
+### Selection quality
+
+The [semantic margin experiment](adr/0006-calibrated-abstention.md) was
+chosen on development data. Validation disqualified it. The final rerun
+of `eval:development` and `eval:validation` with `--model-home` matched
+the original hybrid results. Neither split added a prohibited pair or a
+newly activated negative prompt compared with the lexical baseline.
+
+| Split and rule | Selected precision@5 | Selected required Recall@5 | Hit@3 | False activations | Prohibited selections | Empty |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Development, retained | 59/63 | 58/107 | 59/108 | 0/4 | 1 | 49/112 |
+| Development, rejected | 67/71 | 66/107 | 67/108 | 0/4 | 1 | 41/112 |
+| Validation, retained | 38/48 | 34/78 | 38/80 | 4/32 | 3 | 64/112 |
+| Validation, rejected | 39/51 | 35/78 | 39/80 | 5/32 | 5 | 61/112 |
+
+Candidate required Recall@5 stayed at 103/107 on development and 73/78
+on validation. The retained rule still misses the selection and negative
+activation targets. Hybrid stays opt-in. The blind release set was untouched.
+
+### Fresh CLI measurements
+
+We alternated the previous build (`a0f7d02`) and the updated build, reversing
+the order on each of the first 20 curated prompts. Each call spawned a new
+CLI with 1,000 cached synthetic skills. Each build verified the model, used
+hybrid retrieval and reused all 1,000 vectors on every prompt. JSON was
+identical after removing the timing object. Times include startup and exit.
+
+| Cached CLI, milliseconds | p50 | p95 | p99 |
+| --- | ---: | ---: | ---: |
+| Before, first comparison | 748 | 784 | 868 |
+| Updated, first comparison | 652 | 690 | 733 |
+| Before, final comparison | 744 | 760 | 776 |
+| Updated, final comparison | 634 | 658 | 674 |
+| Standalone updated benchmark | 659 | 695 | 707 |
+
+The [standalone benchmark](../tests/benchmarks/README.md#v2-p3-scale-benchmark)
+took 40.96 seconds to build the index and returned 8 empty results in 20
+queries. These repeated synthetic descriptions test performance. Use the
+labeled sets above for quality. At 20 samples p99 is the maximum, and
+machine load can materially affect individual runs.
+
+### Checks and rollback
+
+`npm run check` passed type checking, lint, build and all 21 suites in an
+isolated copy with 428 tests passed and 2 skipped. The working directory's
+untracked launch GIF folder was excluded because its unrelated `posts.json`
+still fails formatting. A cold CLI call embedded 40 skills across two worker
+batches and `explain` reused all 40. At 1,000 skills a forced rebuild hit the
+10-second worker deadline and returned three lexical matches in 10.21 seconds
+including scanning. The previous vector cache retained its SHA-256 digest.
+
+Model pins, score thresholds and cache format are unchanged. No migration
+is required. To bypass the worker, select `--strategy lexical`. To restore
+the prior worker implementation, rebuild from `a0f7d02`. Native Windows and
+macOS checks remain deferred.
+
 ## V2-P3 hybrid evaluation on Linux
 
 On 2026-12-12, the maintainer approved an explicit installer, the CI guard

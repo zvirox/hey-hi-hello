@@ -86,18 +86,17 @@ function peakRssMiB() {
   return Number((process.resourceUsage().maxRSS / 1024).toFixed(1));
 }
 
-function invoke(args: string[], input?: string): Promise<{ ms: number; stdout: string }> {
+function invoke(
+  args: string[],
+  input?: string,
+  timeout = 30_000,
+): Promise<{ ms: number; stdout: string }> {
   return new Promise((resolve, reject) => {
     const start = performance.now();
-    const child = execFile(
-      process.execPath,
-      [cli, ...args],
-      { timeout: 30_000 },
-      (error, stdout) => {
-        if (error) reject(error);
-        else resolve({ ms: performance.now() - start, stdout });
-      },
-    );
+    const child = execFile(process.execPath, [cli, ...args], { timeout }, (error, stdout) => {
+      if (error) reject(error);
+      else resolve({ ms: performance.now() - start, stdout });
+    });
     child.stdin?.on("error", reject);
     child.stdin?.end(input);
   });
@@ -242,6 +241,31 @@ async function hybrid(cwd: string, modelHome: string, size: number) {
   };
 }
 
+// Measure the actual process boundary, including a fresh model verification
+// and session per query. Write only to the benchmark's disposable HOME.
+async function hybridCli(home: string, modelHome: string, size: number) {
+  const { verifiedModel, modelStatus } = await import("../../src/model-installer.js");
+  const { files } = verifiedModel(modelHome);
+  const { directory, revision } = modelStatus(home);
+  fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
+  for (const [name, data] of Object.entries(files)) {
+    fs.writeFileSync(path.join(directory, name), data, { flag: "wx", mode: 0o600 });
+  }
+  const rebuild = await invoke(["index", "rebuild", "--json"], undefined, 600_000);
+  assert.equal(JSON.parse(rebuild.stdout).embedded, size);
+  const warm = await measure(prompts.slice(0, 20), async (query) => {
+    const { ms, stdout } = await invoke(["rank", query, "--strategy", "hybrid", "--json"]);
+    const result = JSON.parse(stdout);
+    assert.equal(result.discoveredCount, size);
+    assert.equal(result.retrieval.used, "hybrid");
+    assert.equal(result.retrieval.revision, revision);
+    assert.equal(result.retrieval.reused, size);
+    assert.equal(result.retrieval.embedded, 0);
+    return { ms, empty: result.selected.length === 0 };
+  });
+  return { revision, rebuildMs: Number(rebuild.ms.toFixed(2)), warm };
+}
+
 async function benchmark(size: number, modelHome?: string) {
   const previous = process.cwd();
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "hhh-scale-"));
@@ -271,8 +295,12 @@ async function benchmark(size: number, modelHome?: string) {
       memoryMiB: Math.round(os.totalmem() / 1024 ** 2),
       skills: size,
       fixtureBytes: bytes(inventory),
-      lexical: await lexical(home, size),
-      ...(modelHome && { hybrid: await hybrid(home, modelHome, size) }),
+      ...(values["hybrid-cli"] && modelHome
+        ? { hybridCli: await hybridCli(home, modelHome, size) }
+        : {
+            lexical: await lexical(home, size),
+            ...(modelHome && { hybrid: await hybrid(home, modelHome, size) }),
+          }),
     };
     console.log(JSON.stringify(row));
   } finally {
@@ -282,11 +310,16 @@ async function benchmark(size: number, modelHome?: string) {
 }
 
 const { values } = parseArgs({
-  options: { size: { type: "string" }, "model-home": { type: "string" } },
+  options: {
+    size: { type: "string" },
+    "model-home": { type: "string" },
+    "hybrid-cli": { type: "boolean" },
+  },
 });
 assert(fs.existsSync(cli), "Build dist/cli.js before benchmarking");
 const modelHome =
   values["model-home"] === undefined ? undefined : fs.realpathSync(values["model-home"]);
+assert(!values["hybrid-cli"] || modelHome, "--hybrid-cli requires --model-home");
 if (modelHome !== undefined) {
   const relative = path.relative(fs.realpathSync(os.tmpdir()), modelHome);
   assert(

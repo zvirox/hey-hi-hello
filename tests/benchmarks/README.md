@@ -102,7 +102,17 @@ npm run benchmark:scale -- --model-home "$MODEL_HOME"
 
 # After building, run one size and emit just its JSON result.
 node --import tsx tests/benchmarks/scale.ts --size 442 --model-home "$MODEL_HOME"
+
+# Measure fresh CLI processes with cached vectors and a new model session each time.
+npm run benchmark:scale -- --hybrid-cli --size 1000 --model-home "$MODEL_HOME"
 ```
+
+`--hybrid-cli` runs a separate workload. It copies only the seven verified
+model files into the disposable home, times a full `index rebuild`, then
+launches a fresh CLI for each of the first 20 curated prompts. Each run
+includes startup, model verification, inference and exit. The benchmark
+fails on fallback, a model revision mismatch, or incomplete vector reuse.
+See the [paired comparison](../../docs/VERIFICATION.md#v2-p3-calibration-and-cli-latency).
 
 Each size runs in a fresh Node process with its own temporary HOME and working
 directory. The harness cycles through the 28 sorted synthetic fixtures in

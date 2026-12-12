@@ -32,6 +32,21 @@ RRF affects ordering only. Existing score bands and budgets still apply.
 These points have no probabilistic interpretation. [Validation](../VERIFICATION.md#v2-p3-hybrid-evaluation-on-linux)
 leaves calibration and any replacement of the default floor open.
 
+## Rejected semantic margin experiment on 2026-12-12
+
+The development study tested a supporting score of 55 when all candidates
+fell below 55 on a single facet. The strongest semantic match needed cosine
+≥0.30, a lead ≥0.10 over a second positive hit, a top-three lexical rank,
+and either two matched terms or a name/tag hit. The rule preserved higher
+configured thresholds, trust and the usual selection budgets.
+
+Development selected required Recall@5 improved from 54.2% to 61.7%.
+Validation exposed two new prohibited selections and one new activation on
+a negative prompt. We discarded the rule and retained the previous mapping.
+The development split has only four negative examples. Future calibration
+needs more independent negatives before trying another threshold.
+See the [comparison](../VERIFICATION.md#v2-p3-calibration-and-cli-latency).
+
 ## Consequences
 
 - The 55 floor and its config key keep working unchanged through V2-P2.
