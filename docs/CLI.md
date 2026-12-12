@@ -64,6 +64,19 @@ hey-hi-hello rank "security audit an API" --json
 hey-hi-hello scan --json --pretty
 ```
 
+## Lexical ranking modes
+
+`ranking.strategy: lexical` names the built-in scorer. Existing `bm25` values
+are read as `lexical`. Set `ranking.lexical_mode: enhanced` in your user config
+to try richer task analysis in `rank`, `explain`, and supported hooks. The
+default is `baseline`. See the [evaluation results](VERIFICATION.md#v2-p2-lexical-evaluation-on-linux).
+
+Enhanced mode recognizes a standalone `use skill <id>` or `do not use skill
+<id>` clause. Use semicolons or newlines to separate clauses. An explicit
+request still goes through eligibility and selection limits. An exclusion
+applies to declared dependencies as well. Skill frontmatter can provide up to
+eight literal `negative_triggers`; a match can only suppress that skill.
+
 ## Human output and visibility
 
 Human output (`rank`, `explain`, `inventory`) follows `visibility`:
@@ -202,7 +215,7 @@ Relevant skills for this task (read before starting):
 Plain stdout at exit `0` is added to Claude's context. The hook skips
 greetings, vague replies, shell and slash commands, and its own output.
 Standalone actions such as `review` can route when a skill matches. The hook
-honors `ranking.minimum_score` and `safety.strict_trust`. Errors leave the
+honors `ranking.minimum_score`, `ranking.lexical_mode`, and `safety.strict_trust`. Errors leave the
 host's prompt submission intact.
 
 Hooks deduplicate admissions and cap hints within the host, workspace, and

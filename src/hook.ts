@@ -249,6 +249,8 @@ function routeHook(
 
   const scan = scanSkills({ cwd, config });
   const ranked = rankSkills(prompt, scan.skills, {
+    mode: config.ranking.lexical_mode,
+    ...(agent !== "unknown" && { agent }),
     topK: HOOK_TOP_K,
     minScore: config.ranking.minimum_score,
     strictTrust: config.safety.strict_trust,

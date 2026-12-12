@@ -219,12 +219,20 @@ Working today, verified on Linux:
   shows why a skill matched or missed, and `doctor` checks the install.
   `status` reports each agent's routing capabilities and configured hooks.
 - `scan` and `rank` leave skill files and agent settings untouched.
-- `npm run eval` scores **96% top-3** on the 50-prompt tuning set and
-  **50%** on the separate 30-prompt validation set (formerly "held-out":
-  written blind, since checked in aggregate during tuning, so no longer
-  blind), below the **85%** target. After calibration, the validation
-  rate rose from 36.7% and the remaining misses all returned no skill. `rank --json` and `explain` show near misses.
-  See the [benchmark notes](tests/benchmarks/README.md) for the methodology.
+- Baseline quality on the synthetic tuning set (in-sample) was **48/50
+  Hit@3**, with 1 empty result. The historical validation set was **15/30
+  Hit@3**, with 15 empty results. The curated benchmark (in-sample) reached
+  **50/50 Hit@3**, with 14 empty results at the production floor. The
+  maintainer-reported OpenCode field test had **4/10 exact top-1 hits** and
+  5 empty results. See [verification and methodology](docs/VERIFICATION.md).
+- v1.1.0 is available on the npm `next` channel. Try it with
+  `npx -y hey-hi-hello@1.1.0 --version`. The default scorer is `baseline`.
+  Set `ranking.lexical_mode: enhanced` to try identifier matching, explicit
+  requests, and independent scoring for multi-part tasks.
+- On the V2-P2 validation split, enhanced mode improved Hit@3 from 31/80
+  to 33/80 positive prompts. Baseline returned 71/112 empty results and
+  enhanced returned 69/112. Both made the same three prohibited selections.
+  [See the release evaluation](docs/VERIFICATION.md#v2-p2-lexical-evaluation-on-linux).
 
 Still manual: Cursor keeps using the entry skill — its `beforeSubmitPrompt`
 hook can block a prompt but cannot inject context (see

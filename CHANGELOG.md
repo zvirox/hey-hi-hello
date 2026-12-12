@@ -6,6 +6,30 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.1.0] — 2026-12-12 (prerelease on npm `next`)
+
+### Fixed
+
+- Enhanced ranking keeps `OAuth` intact. An incidental mention previously
+  counted as two matching terms and could trigger an authentication skill.
+- The evaluation commands now fail on new prohibited prompt/skill pairs or
+  newly activated negative prompts, even when totals stay flat.
+
+### Added
+
+- A lexical provider with opt-in enhanced task analysis. It scores independent
+  facets, recovers corroborated typos, recognizes explicit skill clauses, and
+  applies bounded manifest hints. The baseline remains the default.
+- Frozen development and validation prompts, a pinned public description
+  corpus, and an independently authored blind release-gate set. Evaluation
+  reports candidate recall, selected precision and recall, negative false
+  activations, prohibited selections, and abstentions by domain.
+
+### Changed
+
+- The canonical ranking strategy is `lexical`. Existing `bm25` values are
+  normalized when loading config.
+
 ## [1.0.9] — 2026-12-10
 
 V2-P1 hardens executable lookup, skill discovery, and concurrent hook routing.

@@ -1,0 +1,334 @@
+{
+  "extraction": "Each fixture preserves the upstream name and description values. YAML is reserialized and all other frontmatter fields and the skill body are omitted.",
+  "sourceLinks": "For each record, append /blob/<commit>/<sourcePath> to repository. License and notice source paths use the same commit.",
+  "skills": [
+    {
+      "id": "algorithmic-art",
+      "file": "algorithmic-art/SKILL.md",
+      "repository": "https://github.com/anthropics/skills",
+      "commit": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+      "sourcePath": "skills/algorithmic-art/SKILL.md",
+      "license": {
+        "spdx": "Apache-2.0",
+        "sourcePath": "skills/algorithmic-art/LICENSE.txt",
+        "fixturePath": "licenses/Apache-2.0-anthropic.txt"
+      }
+    },
+    {
+      "id": "brand-guidelines",
+      "file": "brand-guidelines/SKILL.md",
+      "repository": "https://github.com/anthropics/skills",
+      "commit": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+      "sourcePath": "skills/brand-guidelines/SKILL.md",
+      "license": {
+        "spdx": "Apache-2.0",
+        "sourcePath": "skills/brand-guidelines/LICENSE.txt",
+        "fixturePath": "licenses/Apache-2.0-anthropic.txt"
+      }
+    },
+    {
+      "id": "canvas-design",
+      "file": "canvas-design/SKILL.md",
+      "repository": "https://github.com/anthropics/skills",
+      "commit": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+      "sourcePath": "skills/canvas-design/SKILL.md",
+      "license": {
+        "spdx": "Apache-2.0",
+        "sourcePath": "skills/canvas-design/LICENSE.txt",
+        "fixturePath": "licenses/Apache-2.0-anthropic.txt"
+      }
+    },
+    {
+      "id": "cloudflare-deploy",
+      "file": "cloudflare-deploy/SKILL.md",
+      "repository": "https://github.com/openai/skills",
+      "commit": "49f948faa9258a0c61caceaf225e179651397431",
+      "sourcePath": "skills/.curated/cloudflare-deploy/SKILL.md",
+      "license": {
+        "spdx": "Apache-2.0",
+        "sourcePath": "skills/.curated/cloudflare-deploy/LICENSE.txt",
+        "fixturePath": "licenses/Apache-2.0-openai.txt"
+      }
+    },
+    {
+      "id": "frontend-design",
+      "file": "frontend-design/SKILL.md",
+      "repository": "https://github.com/anthropics/skills",
+      "commit": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+      "sourcePath": "skills/frontend-design/SKILL.md",
+      "license": {
+        "spdx": "Apache-2.0",
+        "sourcePath": "skills/frontend-design/LICENSE.txt",
+        "fixturePath": "licenses/Apache-2.0-frontend-design.txt"
+      }
+    },
+    {
+      "id": "gh-address-comments",
+      "file": "gh-address-comments/SKILL.md",
+      "repository": "https://github.com/openai/skills",
+      "commit": "49f948faa9258a0c61caceaf225e179651397431",
+      "sourcePath": "skills/.curated/gh-address-comments/SKILL.md",
+      "license": {
+        "spdx": "Apache-2.0",
+        "sourcePath": "skills/.curated/gh-address-comments/LICENSE.txt",
+        "fixturePath": "licenses/Apache-2.0-gh-address-comments.txt"
+      }
+    },
+    {
+      "id": "gh-fix-ci",
+      "file": "gh-fix-ci/SKILL.md",
+      "repository": "https://github.com/openai/skills",
+      "commit": "49f948faa9258a0c61caceaf225e179651397431",
+      "sourcePath": "skills/.curated/gh-fix-ci/SKILL.md",
+      "license": {
+        "spdx": "Apache-2.0",
+        "sourcePath": "skills/.curated/gh-fix-ci/LICENSE.txt",
+        "fixturePath": "licenses/Apache-2.0-openai.txt"
+      }
+    },
+    {
+      "id": "internal-comms",
+      "file": "internal-comms/SKILL.md",
+      "repository": "https://github.com/anthropics/skills",
+      "commit": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+      "sourcePath": "skills/internal-comms/SKILL.md",
+      "license": {
+        "spdx": "Apache-2.0",
+        "sourcePath": "skills/internal-comms/LICENSE.txt",
+        "fixturePath": "licenses/Apache-2.0-anthropic.txt"
+      }
+    },
+    {
+      "id": "jupyter-notebook",
+      "file": "jupyter-notebook/SKILL.md",
+      "repository": "https://github.com/openai/skills",
+      "commit": "49f948faa9258a0c61caceaf225e179651397431",
+      "sourcePath": "skills/.curated/jupyter-notebook/SKILL.md",
+      "license": {
+        "spdx": "Apache-2.0",
+        "sourcePath": "skills/.curated/jupyter-notebook/LICENSE.txt",
+        "fixturePath": "licenses/Apache-2.0-openai.txt"
+      }
+    },
+    {
+      "id": "mcp-builder",
+      "file": "mcp-builder/SKILL.md",
+      "repository": "https://github.com/anthropics/skills",
+      "commit": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+      "sourcePath": "skills/mcp-builder/SKILL.md",
+      "license": {
+        "spdx": "Apache-2.0",
+        "sourcePath": "skills/mcp-builder/LICENSE.txt",
+        "fixturePath": "licenses/Apache-2.0-anthropic.txt"
+      }
+    },
+    {
+      "id": "netlify-deploy",
+      "file": "netlify-deploy/SKILL.md",
+      "repository": "https://github.com/openai/skills",
+      "commit": "49f948faa9258a0c61caceaf225e179651397431",
+      "sourcePath": "skills/.curated/netlify-deploy/SKILL.md",
+      "license": {
+        "spdx": "Apache-2.0",
+        "sourcePath": "skills/.curated/netlify-deploy/LICENSE.txt",
+        "fixturePath": "licenses/Apache-2.0-openai.txt"
+      }
+    },
+    {
+      "id": "notion-knowledge-capture",
+      "file": "notion-knowledge-capture/SKILL.md",
+      "repository": "https://github.com/openai/skills",
+      "commit": "49f948faa9258a0c61caceaf225e179651397431",
+      "sourcePath": "skills/.curated/notion-knowledge-capture/SKILL.md",
+      "license": {
+        "spdx": "MIT",
+        "sourcePath": "skills/.curated/notion-knowledge-capture/LICENSE.txt",
+        "fixturePath": "licenses/MIT-notion.txt"
+      }
+    },
+    {
+      "id": "notion-meeting-intelligence",
+      "file": "notion-meeting-intelligence/SKILL.md",
+      "repository": "https://github.com/openai/skills",
+      "commit": "49f948faa9258a0c61caceaf225e179651397431",
+      "sourcePath": "skills/.curated/notion-meeting-intelligence/SKILL.md",
+      "license": {
+        "spdx": "MIT",
+        "sourcePath": "skills/.curated/notion-meeting-intelligence/LICENSE.txt",
+        "fixturePath": "licenses/MIT-notion.txt"
+      }
+    },
+    {
+      "id": "notion-research-documentation",
+      "file": "notion-research-documentation/SKILL.md",
+      "repository": "https://github.com/openai/skills",
+      "commit": "49f948faa9258a0c61caceaf225e179651397431",
+      "sourcePath": "skills/.curated/notion-research-documentation/SKILL.md",
+      "license": {
+        "spdx": "MIT",
+        "sourcePath": "skills/.curated/notion-research-documentation/LICENSE.txt",
+        "fixturePath": "licenses/MIT-notion.txt"
+      }
+    },
+    {
+      "id": "notion-spec-to-implementation",
+      "file": "notion-spec-to-implementation/SKILL.md",
+      "repository": "https://github.com/openai/skills",
+      "commit": "49f948faa9258a0c61caceaf225e179651397431",
+      "sourcePath": "skills/.curated/notion-spec-to-implementation/SKILL.md",
+      "license": {
+        "spdx": "MIT",
+        "sourcePath": "skills/.curated/notion-spec-to-implementation/LICENSE.txt",
+        "fixturePath": "licenses/MIT-notion.txt"
+      }
+    },
+    {
+      "id": "pdf",
+      "file": "pdf/SKILL.md",
+      "repository": "https://github.com/openai/skills",
+      "commit": "49f948faa9258a0c61caceaf225e179651397431",
+      "sourcePath": "skills/.curated/pdf/SKILL.md",
+      "license": {
+        "spdx": "Apache-2.0",
+        "sourcePath": "skills/.curated/pdf/LICENSE.txt",
+        "fixturePath": "licenses/Apache-2.0-openai.txt"
+      }
+    },
+    {
+      "id": "playwright",
+      "file": "playwright/SKILL.md",
+      "repository": "https://github.com/openai/skills",
+      "commit": "49f948faa9258a0c61caceaf225e179651397431",
+      "sourcePath": "skills/.curated/playwright/SKILL.md",
+      "license": {
+        "spdx": "Apache-2.0",
+        "sourcePath": "skills/.curated/playwright/LICENSE.txt",
+        "fixturePath": "licenses/Apache-2.0-playwright.txt"
+      },
+      "notice": {
+        "sourcePath": "skills/.curated/playwright/NOTICE.txt",
+        "fixturePath": "licenses/playwright-NOTICE.txt"
+      }
+    },
+    {
+      "id": "screenshot",
+      "file": "screenshot/SKILL.md",
+      "repository": "https://github.com/openai/skills",
+      "commit": "49f948faa9258a0c61caceaf225e179651397431",
+      "sourcePath": "skills/.curated/screenshot/SKILL.md",
+      "license": {
+        "spdx": "Apache-2.0",
+        "sourcePath": "skills/.curated/screenshot/LICENSE.txt",
+        "fixturePath": "licenses/Apache-2.0-openai.txt"
+      }
+    },
+    {
+      "id": "sentry",
+      "file": "sentry/SKILL.md",
+      "repository": "https://github.com/openai/skills",
+      "commit": "49f948faa9258a0c61caceaf225e179651397431",
+      "sourcePath": "skills/.curated/sentry/SKILL.md",
+      "license": {
+        "spdx": "Apache-2.0",
+        "sourcePath": "skills/.curated/sentry/LICENSE.txt",
+        "fixturePath": "licenses/Apache-2.0-openai.txt"
+      }
+    },
+    {
+      "id": "skill-creator",
+      "file": "skill-creator/SKILL.md",
+      "repository": "https://github.com/anthropics/skills",
+      "commit": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+      "sourcePath": "skills/skill-creator/SKILL.md",
+      "license": {
+        "spdx": "Apache-2.0",
+        "sourcePath": "skills/skill-creator/LICENSE.txt",
+        "fixturePath": "licenses/Apache-2.0-anthropic.txt"
+      }
+    },
+    {
+      "id": "slack-gif-creator",
+      "file": "slack-gif-creator/SKILL.md",
+      "repository": "https://github.com/anthropics/skills",
+      "commit": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+      "sourcePath": "skills/slack-gif-creator/SKILL.md",
+      "license": {
+        "spdx": "Apache-2.0",
+        "sourcePath": "skills/slack-gif-creator/LICENSE.txt",
+        "fixturePath": "licenses/Apache-2.0-anthropic.txt"
+      }
+    },
+    {
+      "id": "speech",
+      "file": "speech/SKILL.md",
+      "repository": "https://github.com/openai/skills",
+      "commit": "49f948faa9258a0c61caceaf225e179651397431",
+      "sourcePath": "skills/.curated/speech/SKILL.md",
+      "license": {
+        "spdx": "Apache-2.0",
+        "sourcePath": "skills/.curated/speech/LICENSE.txt",
+        "fixturePath": "licenses/Apache-2.0-openai.txt"
+      }
+    },
+    {
+      "id": "theme-factory",
+      "file": "theme-factory/SKILL.md",
+      "repository": "https://github.com/anthropics/skills",
+      "commit": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+      "sourcePath": "skills/theme-factory/SKILL.md",
+      "license": {
+        "spdx": "Apache-2.0",
+        "sourcePath": "skills/theme-factory/LICENSE.txt",
+        "fixturePath": "licenses/Apache-2.0-anthropic.txt"
+      }
+    },
+    {
+      "id": "transcribe",
+      "file": "transcribe/SKILL.md",
+      "repository": "https://github.com/openai/skills",
+      "commit": "49f948faa9258a0c61caceaf225e179651397431",
+      "sourcePath": "skills/.curated/transcribe/SKILL.md",
+      "license": {
+        "spdx": "Apache-2.0",
+        "sourcePath": "skills/.curated/transcribe/LICENSE.txt",
+        "fixturePath": "licenses/Apache-2.0-openai.txt"
+      }
+    },
+    {
+      "id": "vercel-deploy",
+      "file": "vercel-deploy/SKILL.md",
+      "repository": "https://github.com/openai/skills",
+      "commit": "49f948faa9258a0c61caceaf225e179651397431",
+      "sourcePath": "skills/.curated/vercel-deploy/SKILL.md",
+      "license": {
+        "spdx": "MIT",
+        "sourcePath": "skills/.curated/vercel-deploy/LICENSE.txt",
+        "fixturePath": "licenses/MIT-vercel.txt"
+      }
+    },
+    {
+      "id": "web-artifacts-builder",
+      "file": "web-artifacts-builder/SKILL.md",
+      "repository": "https://github.com/anthropics/skills",
+      "commit": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+      "sourcePath": "skills/web-artifacts-builder/SKILL.md",
+      "license": {
+        "spdx": "Apache-2.0",
+        "sourcePath": "skills/web-artifacts-builder/LICENSE.txt",
+        "fixturePath": "licenses/Apache-2.0-anthropic.txt"
+      }
+    },
+    {
+      "id": "webapp-testing",
+      "file": "webapp-testing/SKILL.md",
+      "repository": "https://github.com/anthropics/skills",
+      "commit": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+      "sourcePath": "skills/webapp-testing/SKILL.md",
+      "license": {
+        "spdx": "Apache-2.0",
+        "sourcePath": "skills/webapp-testing/LICENSE.txt",
+        "fixturePath": "licenses/Apache-2.0-anthropic.txt"
+      }
+    }
+  ]
+}

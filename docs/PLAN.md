@@ -3,7 +3,7 @@
 **Repository:** `https://github.com/zvirox/hey-hi-hello`  
 **Package:** `hey-hi-hello` (TypeScript / Node.js 20+ LTS)  
 **Aligned With:** `docs/PRD.md`, `docs/DISTRIBUTION.md`, `docs/ARCHITECTURE.md`  
-**Status:** V2-P0 shipped in v1.0.1 (2026-12-09). V2-P1 hardening is included in v1.0.9 (2026-12-10). V2-P2 covers evaluation and lexical ranking. The performance and manual verification items remain tracked below.
+**Status:** V2-P0 shipped in v1.0.1 (2026-12-09). V2-P1 hardening is included in v1.0.9 (2026-12-10). V2-P2 passed the v1.1.0 prerelease gate on 2026-12-12. The release uses npm `next` and keeps enhanced ranking opt-in.
 
 ---
 
@@ -197,7 +197,7 @@ Every phase must preserve these reconciled rules from the core specifications:
 - [x] **Hotfix c — no silent edit loss (done 2026-12-09):** `init --refresh` backs up **any** differing existing file (stamped or not, `SKILL.md.bak-<timestamp>`, `0600`, atomic write, keep only the most recent few); `unchanged` files untouched. Test with a stamped hand-edited file.
 - [x] **Vault safety notice (done 2026-12-09):** README vault section + `docs/CLI.md` warn that a routing miss leaves a vaulted skill invisible; recommend `--keep <ids...>` / `vault restore <id>`; `vault move` dry run prints the same one-line notice.
 - [x] **Metrics reconciliation (done 2026-12-09; validation relabel + fixture freeze):** apply the four labelled numbers + abstention counts across README/CHANGELOG/benchmark README/VERIFICATION; freeze fixtures with a recorded content hash and CI drift check.
-- [x] **ADRs recorded (done 2026-12-09; nine ADRs in `docs/adr/`):** hybrid retrieval, activation evidence, vault transactions, privacy, context budgeting, calibrated abstention vs the 55 floor, optional-embedding packaging + network allowlist, project trust, and the `lexical`/`bm25` rename. (Rename implemented in V2-P2.)
+- [x] **ADRs recorded (done 2026-12-09; nine ADRs in `docs/adr/`):** hybrid retrieval, activation evidence, vault transactions, privacy, context budgeting, calibrated abstention vs the 55 floor, optional-embedding packaging + network allowlist, project trust, and the `lexical`/`bm25` rename. (The rename landed in V2-P2.)
   - [x] Open GitHub issues from the ADRs with acceptance criteria (done 2026-12-09: #2–#10).
 
 **Exit gate:** reproducible baseline or documented blockers; 1.0.1 tests (a–c) pass in temp HOME; docs/changelog/README agree on versions, agent counts, and the four metric labels.
@@ -214,13 +214,13 @@ Every phase must preserve these reconciled rules from the core specifications:
 
 #### V2-P2 — Evaluation & lexical improvements (1.1.0; prereleases on `next`)
 
-- [ ] Extract the ranker behind a provider interface, preserving baseline mode. Add typed task facets (TaskEnvelope: prompt/cwd/agent/explicit requests/technologies/constraints; no raw-prompt persistence by default), deterministic signals (Unicode/camelCase splitting, tech identifiers, abbreviations, phrase patterns, manifest hints), bounded typo matching, negative triggers, bounded project-context boost. Multi-intent facets preserved, not averaged; context-free follow-ups ("do it") abstain.
-- [ ] Build ≥200 labeled prompts (Rust, TypeScript, Kotlin, Python, Linux packaging, UI/UX, security, debugging, performance, CI/CD, documentation, architecture) including informal, multilingual, ambiguous, irrelevant/negative, follow-up, and adversarial-metadata cases. Label required/useful/prohibited; split by intent family to avoid paraphrase leakage.
-- [ ] Add a frozen corpus of real public skill descriptions (hashed, separate from the 28 synthetic fixtures) and a **fresh blind test set** (written without the ranker's synonym/stop-word lists; never tuned against).
-- [ ] Investigate validation empties first (floor vs vocabulary vs thin descriptions); report candidate recall separately from abstention; ablation + per-domain reports (candidate recall, selected precision, recall, Hit@3, false activation, abstention).
-- [ ] Implement the `lexical` strategy name with `bm25` alias + migration test (from V2-P0 ADR).
+- [x] Extract scoring behind a provider and keep baseline as the default. Add a transient typed task envelope, independently scored facets, Unicode and identifier handling, bounded typo recovery, negative triggers, and a bounded manifest signal in enhanced mode.
+- [x] Freeze 224 prompts across 14 domains with required, useful, and prohibited labels. Development and validation each have 112 prompts, with all 56 intent families confined to a single split.
+- [x] Freeze a separate inventory of 27 public skill descriptions with pinned provenance and a 32-prompt blind set. CI checks fixture hashes. Evaluate the blind set only at a release gate.
+- [x] Measure historical validation empties and compare the baseline, enhanced mode, and signal ablations. Report candidate recall and selection metrics, including negatives and abstentions, by domain.
+- [x] Use `lexical` as the strategy name and normalize existing `bm25` settings in memory. Test the migration and CLI behavior.
 
-**Exit gate:** reproducible comparisons; improved development-set recall without excessive irrelevant selections; no safety regression; blind set evaluated only at release gates.
+**V2-P2 exit gate passed on 2026-12-12.** Development required Recall@5 rose from 47.7% to 49.5% and selected precision rose from 93.0% to 93.1%. Across development, validation, and the blind release set, enhanced mode added zero prohibited prompt/skill pairs and zero newly activated negative prompts. The blind run yielded 14/27 Hit@3 with 16/32 empty results. Enhanced ranking remains opt-in. The higher hybrid targets below apply to V2-P3. [V2-P2 evidence](VERIFICATION.md#v2-p2-lexical-evaluation-on-linux)
 
 #### V2-P3 — Hybrid semantic ranking (1.2.0, experimental unless gates pass)
 

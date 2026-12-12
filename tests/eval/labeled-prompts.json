@@ -1,0 +1,2242 @@
+[
+  {
+    "id": "rust-borrowed-interfaces-1",
+    "domain": "rust",
+    "family": "borrowed-interfaces",
+    "split": "development",
+    "prompt": "The CSV reader owns a buffer and my parser returns slices into it. How should I express the lifetime so a parsed row cannot outlive the next refill?",
+    "required": ["rust-development"],
+    "useful": [],
+    "prohibited": ["go-concurrency"]
+  },
+  {
+    "id": "rust-borrowed-interfaces-2",
+    "domain": "rust",
+    "family": "borrowed-interfaces",
+    "split": "development",
+    "prompt": "Can you redesign this Rust registry's insert-or-get method with Entry? It currently clones the entire record to make the two borrows compile.",
+    "required": ["rust-development"],
+    "useful": ["refactoring"],
+    "prohibited": []
+  },
+  {
+    "id": "rust-borrowed-interfaces-3",
+    "domain": "rust",
+    "family": "borrowed-interfaces",
+    "split": "development",
+    "prompt": "rust newbie here. why does iterating over &mut Vec give me a thing I have to dereference to assign through?",
+    "required": ["rust-development"],
+    "useful": [],
+    "prohibited": ["python-testing"]
+  },
+  {
+    "id": "rust-borrowed-interfaces-4",
+    "domain": "rust",
+    "family": "borrowed-interfaces",
+    "split": "development",
+    "prompt": "Design a Rust function that can accept both owned paths and borrowed paths. Callers should keep ownership when they pass a reference.",
+    "required": ["rust-development"],
+    "useful": [],
+    "prohibited": ["api-design"]
+  },
+  {
+    "id": "rust-workspace-boundaries-1",
+    "domain": "rust",
+    "family": "workspace-boundaries",
+    "split": "development",
+    "prompt": "Cargo is unifying a backend feature across two crates. I want the leaf binary to opt in to TLS without turning it on for the command-line helper.",
+    "required": ["rust-development"],
+    "useful": [],
+    "prohibited": ["ci-pipelines"]
+  },
+  {
+    "id": "rust-workspace-boundaries-2",
+    "domain": "rust",
+    "family": "workspace-boundaries",
+    "split": "development",
+    "prompt": "Split the shared domain types out of these two Rust binaries into a workspace crate while keeping their current command-line behavior.",
+    "required": ["rust-development"],
+    "useful": ["refactoring"],
+    "prohibited": []
+  },
+  {
+    "id": "rust-workspace-boundaries-3",
+    "domain": "rust",
+    "family": "workspace-boundaries",
+    "split": "development",
+    "prompt": "Can I use a workspace dependency with different feature flags in its members? Show the manifest layout for core and cli.",
+    "required": ["rust-development"],
+    "useful": [],
+    "prohibited": ["documentation-writing"]
+  },
+  {
+    "id": "rust-workspace-boundaries-4",
+    "domain": "rust",
+    "family": "workspace-boundaries",
+    "split": "development",
+    "prompt": "Only one member of our Cargo workspace ships to customers. Make that crate's package avoid including the giant sample-data directory.",
+    "required": ["rust-development"],
+    "useful": [],
+    "prohibited": ["shell-scripting"]
+  },
+  {
+    "id": "rust-async-lifecycle-1",
+    "domain": "rust",
+    "family": "async-lifecycle",
+    "split": "validation",
+    "prompt": "Dropping the client handle doesn't stop its Tokio heartbeat. Trace who owns the spawned task and make shutdown observable in a test.",
+    "required": ["rust-development"],
+    "useful": ["debugging"],
+    "prohibited": []
+  },
+  {
+    "id": "rust-async-lifecycle-2",
+    "domain": "rust",
+    "family": "async-lifecycle",
+    "split": "validation",
+    "prompt": "tokio: how do i cap downloads at 8 in flight and still return results in input order?",
+    "required": ["rust-development"],
+    "useful": [],
+    "prohibited": ["go-concurrency"]
+  },
+  {
+    "id": "rust-async-lifecycle-3",
+    "domain": "rust",
+    "family": "async-lifecycle",
+    "split": "validation",
+    "prompt": "Please replace the nested select loops in this background worker with a clearer cancellation structure. Preserve its drain-on-shutdown behavior.",
+    "required": ["rust-development"],
+    "useful": ["refactoring"],
+    "prohibited": []
+  },
+  {
+    "id": "rust-async-lifecycle-4",
+    "domain": "rust",
+    "family": "async-lifecycle",
+    "split": "validation",
+    "prompt": "Two async Rust jobs need to update one progress counter. Which parts should hold a lock if each job awaits I/O between updates?",
+    "required": ["rust-development"],
+    "useful": [],
+    "prohibited": ["react-performance"]
+  },
+  {
+    "id": "rust-typed-failures-1",
+    "domain": "rust",
+    "family": "typed-failures",
+    "split": "validation",
+    "prompt": "Design a public Rust error type for a library that reads a config file. Operators need the path and command-line callers need to distinguish missing from malformed.",
+    "required": ["rust-development"],
+    "useful": ["documentation-writing"],
+    "prohibited": []
+  },
+  {
+    "id": "rust-typed-failures-2",
+    "domain": "rust",
+    "family": "typed-failures",
+    "split": "validation",
+    "prompt": "En Rust, ¿cómo convierto los errores de lectura y de parseo a variantes distintas sin perder el error original?",
+    "required": ["rust-development"],
+    "useful": [],
+    "prohibited": ["shell-scripting"]
+  },
+  {
+    "id": "rust-typed-failures-3",
+    "domain": "rust",
+    "family": "typed-failures",
+    "split": "validation",
+    "prompt": "Review whether this Rust patch discards useful error context when it maps every failure into InvalidInput.",
+    "required": ["rust-development"],
+    "useful": ["code-review"],
+    "prohibited": []
+  },
+  {
+    "id": "rust-typed-failures-4",
+    "domain": "rust",
+    "family": "typed-failures",
+    "split": "validation",
+    "prompt": "Earlier we settled on a typed parse error. Can the binary still print a short message by default and the source chain in verbose mode?",
+    "required": ["rust-development"],
+    "useful": [],
+    "prohibited": ["debugging"]
+  },
+  {
+    "id": "typescript-browser-components-1",
+    "domain": "typescript",
+    "family": "browser-components",
+    "split": "development",
+    "prompt": "Build the TypeScript React filter strip from this sketch. On phones it should wrap so all the controls stay on screen.",
+    "required": ["frontend-ui"],
+    "useful": [],
+    "prohibited": ["react-performance", "mobile-ios"]
+  },
+  {
+    "id": "typescript-browser-components-2",
+    "domain": "typescript",
+    "family": "browser-components",
+    "split": "development",
+    "prompt": "Turn this HTML mock into a reusable, typed React empty-state component. The body can have a link and the decorative illustration should be ignored by screen readers.",
+    "required": ["frontend-ui"],
+    "useful": ["accessibility-audit"],
+    "prohibited": []
+  },
+  {
+    "id": "typescript-browser-components-3",
+    "domain": "typescript",
+    "family": "browser-components",
+    "split": "development",
+    "prompt": "The app is written in TSX for the browser. Give the card component two sizes using existing CSS tokens and demonstrate both in a sample view.",
+    "required": ["frontend-ui"],
+    "useful": [],
+    "prohibited": ["mobile-android"]
+  },
+  {
+    "id": "typescript-browser-components-4",
+    "domain": "typescript",
+    "family": "browser-components",
+    "split": "development",
+    "prompt": "Keep the action bar visible at the bottom of a browser dialog while its TypeScript-rendered content scrolls.",
+    "required": ["frontend-ui"],
+    "useful": [],
+    "prohibited": ["react-performance"]
+  },
+  {
+    "id": "typescript-typed-contract-cleanup-1",
+    "domain": "typescript",
+    "family": "typed-contract-cleanup",
+    "split": "development",
+    "prompt": "Extract the repeated narrowing and defaulting from these TypeScript view-model builders into a common function. Existing output is part of our snapshot contract.",
+    "required": ["refactoring"],
+    "useful": [],
+    "prohibited": ["api-design", "graphql-api"]
+  },
+  {
+    "id": "typescript-typed-contract-cleanup-2",
+    "domain": "typescript",
+    "family": "typed-contract-cleanup",
+    "split": "development",
+    "prompt": "Could this TS diff lose the exhaustive check when a new payment state is added? Leave review notes for the author.",
+    "required": ["code-review"],
+    "useful": ["refactoring"],
+    "prohibited": []
+  },
+  {
+    "id": "typescript-typed-contract-cleanup-3",
+    "domain": "typescript",
+    "family": "typed-contract-cleanup",
+    "split": "development",
+    "prompt": "Would you keep the TypeScript type alias beside the parser or with the other types? I'm asking for a quick opinion before I post the snippets.",
+    "required": [],
+    "useful": ["refactoring"],
+    "prohibited": ["api-design", "graphql-api", "frontend-ui"]
+  },
+  {
+    "id": "typescript-typed-contract-cleanup-4",
+    "domain": "typescript",
+    "family": "typed-contract-cleanup",
+    "split": "development",
+    "prompt": "Replace these stringly typed TypeScript branches with a discriminated union while preserving the persistence format and behavior.",
+    "required": ["refactoring"],
+    "useful": [],
+    "prohibited": ["documentation-writing"]
+  },
+  {
+    "id": "typescript-graphql-client-boundaries-1",
+    "domain": "typescript",
+    "family": "graphql-client-boundaries",
+    "split": "validation",
+    "prompt": "We generate TypeScript clients from GraphQL. Model a field that can be absent for one result without making the whole parent disappear on a resolver error.",
+    "required": ["graphql-api"],
+    "useful": ["api-design"],
+    "prohibited": []
+  },
+  {
+    "id": "typescript-graphql-client-boundaries-2",
+    "domain": "typescript",
+    "family": "graphql-client-boundaries",
+    "split": "validation",
+    "prompt": "Our TS resolver fetches the same team once per member. How do I batch that within one GraphQL request without sharing cached results between callers?",
+    "required": ["graphql-api"],
+    "useful": [],
+    "prohibited": ["react-performance"]
+  },
+  {
+    "id": "typescript-graphql-client-boundaries-3",
+    "domain": "typescript",
+    "family": "graphql-client-boundaries",
+    "split": "validation",
+    "prompt": "In the GraphQL schema for this TS app, model partial errors for a batch import so the client can map each failure back to the input row.",
+    "required": ["graphql-api"],
+    "useful": ["api-design"],
+    "prohibited": []
+  },
+  {
+    "id": "typescript-graphql-client-boundaries-4",
+    "domain": "typescript",
+    "family": "graphql-client-boundaries",
+    "split": "validation",
+    "prompt": "The TypeScript mutation returns a union. How should the GraphQL resolver choose the correct concrete result type?",
+    "required": ["graphql-api"],
+    "useful": [],
+    "prohibited": ["sql-optimization"]
+  },
+  {
+    "id": "typescript-type-level-trivia-1",
+    "domain": "typescript",
+    "family": "type-level-trivia",
+    "split": "validation",
+    "prompt": "Is TypeScript the same thing as a browser's JavaScript engine? One sentence is fine.",
+    "required": [],
+    "useful": [],
+    "prohibited": ["frontend-ui", "react-performance"]
+  },
+  {
+    "id": "typescript-type-level-trivia-2",
+    "domain": "typescript",
+    "family": "type-level-trivia",
+    "split": "validation",
+    "prompt": "What does the TypeScript `never` keyword mean in plain English? I only need a glossary definition.",
+    "required": [],
+    "useful": [],
+    "prohibited": ["debugging", "api-design"]
+  },
+  {
+    "id": "typescript-type-level-trivia-3",
+    "domain": "typescript",
+    "family": "type-level-trivia",
+    "split": "validation",
+    "prompt": "I'm naming a study group “TypeScript Refactor Club.” Give me three friendlier names for the invite.",
+    "required": [],
+    "useful": [],
+    "prohibited": ["documentation-writing", "refactoring"]
+  },
+  {
+    "id": "typescript-type-level-trivia-4",
+    "domain": "typescript",
+    "family": "type-level-trivia",
+    "split": "validation",
+    "prompt": "Does TS stand for TypeScript in this playlist title, “TS Eras Tour”?",
+    "required": [],
+    "useful": [],
+    "prohibited": ["graphql-api", "react-performance"]
+  },
+  {
+    "id": "kotlin-compose-interaction-1",
+    "domain": "kotlin",
+    "family": "compose-interaction",
+    "split": "development",
+    "prompt": "In Jetpack Compose, how can I hoist the search text so the parent owns the value and the field can still preview with a fake callback?",
+    "required": ["mobile-android"],
+    "useful": [],
+    "prohibited": ["frontend-ui", "mobile-ios"]
+  },
+  {
+    "id": "kotlin-compose-interaction-2",
+    "domain": "kotlin",
+    "family": "compose-interaction",
+    "split": "development",
+    "prompt": "My Kotlin Compose LazyColumn puts the footer outside the list, so it never scrolls away. Show how to include the footer in the list content.",
+    "required": ["mobile-android"],
+    "useful": [],
+    "prohibited": ["docker-deploy"]
+  },
+  {
+    "id": "kotlin-compose-interaction-3",
+    "domain": "kotlin",
+    "family": "compose-interaction",
+    "split": "development",
+    "prompt": "Androidで、アイコンだけの削除ボタンに意味のある読み上げラベルを付けたいです。Jetpack Composeでどう書きますか？",
+    "required": ["mobile-android"],
+    "useful": ["accessibility-audit"],
+    "prohibited": []
+  },
+  {
+    "id": "kotlin-compose-interaction-4",
+    "domain": "kotlin",
+    "family": "compose-interaction",
+    "split": "development",
+    "prompt": "After rotation the selected tab goes back to Home. What state should live in rememberSaveable versus in the view model?",
+    "required": ["mobile-android"],
+    "useful": [],
+    "prohibited": ["frontend-ui"]
+  },
+  {
+    "id": "kotlin-android-builds-1",
+    "domain": "kotlin",
+    "family": "android-builds",
+    "split": "development",
+    "prompt": "The GitHub runner needs to build our Kotlin Android app for two product flavors. Show the workflow and the Gradle task mapping.",
+    "required": ["mobile-android"],
+    "useful": ["ci-pipelines"],
+    "prohibited": []
+  },
+  {
+    "id": "kotlin-android-builds-2",
+    "domain": "kotlin",
+    "family": "android-builds",
+    "split": "development",
+    "prompt": "Our Compose preview works on one machine and breaks after a Kotlin plugin upgrade on another. Help compare the Gradle setup and narrow it down.",
+    "required": ["mobile-android"],
+    "useful": ["debugging"],
+    "prohibited": []
+  },
+  {
+    "id": "kotlin-android-builds-3",
+    "domain": "kotlin",
+    "family": "android-builds",
+    "split": "development",
+    "prompt": "Please add a Gradle convention for the Kotlin settings shared by our three Android library modules.",
+    "required": ["mobile-android"],
+    "useful": [],
+    "prohibited": ["docker-deploy"]
+  },
+  {
+    "id": "kotlin-android-builds-4",
+    "domain": "kotlin",
+    "family": "android-builds",
+    "split": "development",
+    "prompt": "How can I configure debug and release Android flavors to expose different names without changing the Kotlin source each time?",
+    "required": ["mobile-android"],
+    "useful": [],
+    "prohibited": ["ci-pipelines"]
+  },
+  {
+    "id": "kotlin-android-state-and-lifecycle-1",
+    "domain": "kotlin",
+    "family": "android-state-and-lifecycle",
+    "split": "validation",
+    "prompt": "When I come back from a permissions dialog the camera preview opens twice. Help trace what is restarting the Compose side effect.",
+    "required": ["mobile-android"],
+    "useful": ["debugging"],
+    "prohibited": []
+  },
+  {
+    "id": "kotlin-android-state-and-lifecycle-2",
+    "domain": "kotlin",
+    "family": "android-state-and-lifecycle",
+    "split": "validation",
+    "prompt": "Collect a Kotlin StateFlow from a Compose screen so it pauses when the screen isn't visible.",
+    "required": ["mobile-android"],
+    "useful": [],
+    "prohibited": ["go-concurrency"]
+  },
+  {
+    "id": "kotlin-android-state-and-lifecycle-3",
+    "domain": "kotlin",
+    "family": "android-state-and-lifecycle",
+    "split": "validation",
+    "prompt": "selam, listeye yeni eleman ekleyince Compose ekranım değişmiyor. MutableList yerine UI state'i nasıl tutayım?",
+    "required": ["mobile-android"],
+    "useful": [],
+    "prohibited": ["mobile-ios"]
+  },
+  {
+    "id": "kotlin-android-state-and-lifecycle-4",
+    "domain": "kotlin",
+    "family": "android-state-and-lifecycle",
+    "split": "validation",
+    "prompt": "After process death the Compose detail screen restores the title but loses the item ID needed by its view model. Help me sort out saved-state ownership.",
+    "required": ["mobile-android"],
+    "useful": ["debugging"],
+    "prohibited": []
+  },
+  {
+    "id": "kotlin-non-android-kotlin-1",
+    "domain": "kotlin",
+    "family": "non-android-kotlin",
+    "split": "validation",
+    "prompt": "¿Qué diferencia hay entre val y var en Kotlin? Solo una frase, para una tarjeta de estudio.",
+    "required": [],
+    "useful": [],
+    "prohibited": ["mobile-android", "mobile-ios"]
+  },
+  {
+    "id": "kotlin-non-android-kotlin-2",
+    "domain": "kotlin",
+    "family": "non-android-kotlin",
+    "split": "validation",
+    "prompt": "This is Kotlin on the JVM, by the way. Draft a two-line note asking my teammate to swap their presentation slot.",
+    "required": [],
+    "useful": [],
+    "prohibited": ["mobile-android", "ci-pipelines"]
+  },
+  {
+    "id": "kotlin-non-android-kotlin-3",
+    "domain": "kotlin",
+    "family": "non-android-kotlin",
+    "split": "validation",
+    "prompt": "For a desktop JVM utility, extract the duplicate validation from these Kotlin methods and keep the error ordering as it is.",
+    "required": ["refactoring"],
+    "useful": [],
+    "prohibited": ["mobile-android"]
+  },
+  {
+    "id": "kotlin-non-android-kotlin-4",
+    "domain": "kotlin",
+    "family": "non-android-kotlin",
+    "split": "validation",
+    "prompt": "Can you count the letters in “Jetpack Compose”? Ignore the space.",
+    "required": [],
+    "useful": [],
+    "prohibited": ["mobile-android", "frontend-ui"]
+  },
+  {
+    "id": "python-pytest-fixtures-1",
+    "domain": "python",
+    "family": "pytest-fixtures",
+    "split": "development",
+    "prompt": "Put the temporary filesystem fixture in our pytest suite at the narrowest scope that avoids repeating setup. Every test needs an untouched directory.",
+    "required": ["python-testing"],
+    "useful": [],
+    "prohibited": ["data-analysis"]
+  },
+  {
+    "id": "python-pytest-fixtures-2",
+    "domain": "python",
+    "family": "pytest-fixtures",
+    "split": "development",
+    "prompt": "How should we parametrize the date parser cases in pytest so leap-day and bad-timezone failures are clearly named?",
+    "required": ["python-testing"],
+    "useful": [],
+    "prohibited": ["machine-learning"]
+  },
+  {
+    "id": "python-pytest-fixtures-3",
+    "domain": "python",
+    "family": "pytest-fixtures",
+    "split": "development",
+    "prompt": "Mock the clock for these Python token expiry tests. The assertions should check both sides of the boundary without sleeping.",
+    "required": ["python-testing"],
+    "useful": [],
+    "prohibited": ["api-design"]
+  },
+  {
+    "id": "python-pytest-fixtures-4",
+    "domain": "python",
+    "family": "pytest-fixtures",
+    "split": "development",
+    "prompt": "Take a pass through this pytest diff for hidden dependencies between tests and suggest fixture changes.",
+    "required": ["python-testing"],
+    "useful": ["code-review"],
+    "prohibited": []
+  },
+  {
+    "id": "python-descriptive-data-work-1",
+    "domain": "python",
+    "family": "descriptive-data-work",
+    "split": "development",
+    "prompt": "I have a pandas export of returns and orders. Count the percentage of orders returned by month without counting multiple returns on a single order twice.",
+    "required": ["data-analysis"],
+    "useful": [],
+    "prohibited": ["machine-learning"]
+  },
+  {
+    "id": "python-descriptive-data-work-2",
+    "domain": "python",
+    "family": "descriptive-data-work",
+    "split": "development",
+    "prompt": "In this messy survey CSV, responses can contain 'n/a', empty text, or negative numbers. Clean it and show a distribution that makes anomalies visible.",
+    "required": ["data-analysis"],
+    "useful": [],
+    "prohibited": ["python-testing"]
+  },
+  {
+    "id": "python-descriptive-data-work-3",
+    "domain": "python",
+    "family": "descriptive-data-work",
+    "split": "development",
+    "prompt": "Make a notebook chart comparing contract turnaround by region and write a short methods section explaining how we excluded unresolved records.",
+    "required": ["data-analysis"],
+    "useful": ["documentation-writing"],
+    "prohibited": []
+  },
+  {
+    "id": "python-descriptive-data-work-4",
+    "domain": "python",
+    "family": "descriptive-data-work",
+    "split": "development",
+    "prompt": "En pandas, agrupa estas facturas por cliente y trimestre fiscal y calcula el importe mediano por grupo.",
+    "required": ["data-analysis"],
+    "useful": [],
+    "prohibited": ["sql-optimization"]
+  },
+  {
+    "id": "python-predictive-evaluation-1",
+    "domain": "python",
+    "family": "predictive-evaluation",
+    "split": "validation",
+    "prompt": "Estimate whether last year's ticket labels can predict escalation. Split by customer so tickets from the same company never land on both sides, and compare with a simple baseline.",
+    "required": ["machine-learning"],
+    "useful": ["data-analysis"],
+    "prohibited": []
+  },
+  {
+    "id": "python-predictive-evaluation-2",
+    "domain": "python",
+    "family": "predictive-evaluation",
+    "split": "validation",
+    "prompt": "Our classifier's precision looks great but the positive class is tiny. Help choose metrics and an evaluation threshold that reflect triage capacity.",
+    "required": ["machine-learning"],
+    "useful": [],
+    "prohibited": ["python-testing"]
+  },
+  {
+    "id": "python-predictive-evaluation-3",
+    "domain": "python",
+    "family": "predictive-evaluation",
+    "split": "validation",
+    "prompt": "The model sees the final repair cost while making a prediction at intake. Redesign the feature set and evaluation to reflect information available at intake.",
+    "required": ["machine-learning"],
+    "useful": ["data-analysis"],
+    "prohibited": []
+  },
+  {
+    "id": "python-predictive-evaluation-4",
+    "domain": "python",
+    "family": "predictive-evaluation",
+    "split": "validation",
+    "prompt": "Compare a seasonal naive baseline with a forecasting model on daily staffing demand using a rolling evaluation.",
+    "required": ["machine-learning"],
+    "useful": [],
+    "prohibited": ["sql-optimization"]
+  },
+  {
+    "id": "python-test-behavior-and-isolation-1",
+    "domain": "python",
+    "family": "test-behavior-and-isolation",
+    "split": "validation",
+    "prompt": "This Python test only fails after another test changes an environment variable. Isolate where the environment is left dirty and add regression coverage.",
+    "required": ["python-testing"],
+    "useful": ["debugging"],
+    "prohibited": []
+  },
+  {
+    "id": "python-test-behavior-and-isolation-2",
+    "domain": "python",
+    "family": "test-behavior-and-isolation",
+    "split": "validation",
+    "prompt": "pytestで、外部サービスがタイムアウトしたときに一時ファイルが削除されることを検証したいです。通信はテスト中に発生させたくありません。",
+    "required": ["python-testing"],
+    "useful": [],
+    "prohibited": ["data-analysis"]
+  },
+  {
+    "id": "python-test-behavior-and-isolation-3",
+    "domain": "python",
+    "family": "test-behavior-and-isolation",
+    "split": "validation",
+    "prompt": "I need tests for our wheel's installed entry point. Write pytest coverage that invokes it, and put that smoke test after the wheel install in Actions.",
+    "required": ["python-testing"],
+    "useful": ["ci-pipelines"],
+    "prohibited": []
+  },
+  {
+    "id": "python-test-behavior-and-isolation-4",
+    "domain": "python",
+    "family": "test-behavior-and-isolation",
+    "split": "validation",
+    "prompt": "One more case for the retry suite: make the third fake response succeed and assert that the fourth call never happens.",
+    "required": ["python-testing"],
+    "useful": [],
+    "prohibited": ["auth-security"]
+  },
+  {
+    "id": "linux-packaging-release-script-safety-1",
+    "domain": "linux-packaging",
+    "family": "release-script-safety",
+    "split": "development",
+    "prompt": "Patch the Bash release bundler so filenames with spaces and newlines are passed intact to tar, instead of being split by the loop.",
+    "required": ["shell-scripting"],
+    "useful": [],
+    "prohibited": ["docker-deploy"]
+  },
+  {
+    "id": "linux-packaging-release-script-safety-2",
+    "domain": "linux-packaging",
+    "family": "release-script-safety",
+    "split": "development",
+    "prompt": "Our Linux staging script makes a temp directory before assembling the archive. Add reliable cleanup on failure while keeping the original exit status.",
+    "required": ["shell-scripting"],
+    "useful": [],
+    "prohibited": ["rust-development"]
+  },
+  {
+    "id": "linux-packaging-release-script-safety-3",
+    "domain": "linux-packaging",
+    "family": "release-script-safety",
+    "split": "development",
+    "prompt": "The package post-install hook runs with /bin/sh and fails on dash. Replace the Bash-only constructs without changing what the hook does.",
+    "required": ["shell-scripting"],
+    "useful": [],
+    "prohibited": ["ci-pipelines"]
+  },
+  {
+    "id": "linux-packaging-release-script-safety-4",
+    "domain": "linux-packaging",
+    "family": "release-script-safety",
+    "split": "development",
+    "prompt": "linux pkg helper: when a required input is missing, fail before copying any staged files. Show how you'd structure that check.",
+    "required": ["shell-scripting"],
+    "useful": [],
+    "prohibited": ["database-migrations"]
+  },
+  {
+    "id": "linux-packaging-build-image-delivery-1",
+    "domain": "linux-packaging",
+    "family": "build-image-delivery",
+    "split": "development",
+    "prompt": "Show a multi-stage Dockerfile for building a Linux binary and copying just the executable and runtime libraries into a small image.",
+    "required": ["docker-deploy"],
+    "useful": [],
+    "prohibited": ["kubernetes-ops"]
+  },
+  {
+    "id": "linux-packaging-build-image-delivery-2",
+    "domain": "linux-packaging",
+    "family": "build-image-delivery",
+    "split": "development",
+    "prompt": "Our Linux package build image re-downloads dependency tools for every source edit. Reorder its Dockerfile to preserve that layer cache.",
+    "required": ["docker-deploy"],
+    "useful": [],
+    "prohibited": ["ci-pipelines"]
+  },
+  {
+    "id": "linux-packaging-build-image-delivery-3",
+    "domain": "linux-packaging",
+    "family": "build-image-delivery",
+    "split": "development",
+    "prompt": "Write a Docker Compose service that launches our package-preview HTTP server and waits for its readiness endpoint.",
+    "required": ["docker-deploy"],
+    "useful": [],
+    "prohibited": ["mobile-android"]
+  },
+  {
+    "id": "linux-packaging-build-image-delivery-4",
+    "domain": "linux-packaging",
+    "family": "build-image-delivery",
+    "split": "development",
+    "prompt": "Replace this giant cleanup RUN step in the Fedora builder container with cache-friendly layers. Fix the Bash glob in the copy step too.",
+    "required": ["docker-deploy"],
+    "useful": ["shell-scripting"],
+    "prohibited": []
+  },
+  {
+    "id": "linux-packaging-distribution-native-policy-1",
+    "domain": "linux-packaging",
+    "family": "distribution-native-policy",
+    "split": "validation",
+    "prompt": "What distinguishes a Debian conffile from an ordinary packaged config file during an upgrade? I'm after the Debian packaging policy concept.",
+    "required": [],
+    "useful": [],
+    "prohibited": ["docker-deploy", "rust-development"]
+  },
+  {
+    "id": "linux-packaging-distribution-native-policy-2",
+    "domain": "linux-packaging",
+    "family": "distribution-native-policy",
+    "split": "validation",
+    "prompt": "Is an AppImage the same packaging format as Flatpak? Compare their install and update models in two sentences.",
+    "required": [],
+    "useful": [],
+    "prohibited": ["kubernetes-ops", "docker-deploy"]
+  },
+  {
+    "id": "linux-packaging-distribution-native-policy-3",
+    "domain": "linux-packaging",
+    "family": "distribution-native-policy",
+    "split": "validation",
+    "prompt": "What makes a Fedora RPM eligible for the noarch designation? The package ships fonts and license text only.",
+    "required": [],
+    "useful": [],
+    "prohibited": ["rust-development", "shell-scripting"]
+  },
+  {
+    "id": "linux-packaging-distribution-native-policy-4",
+    "domain": "linux-packaging",
+    "family": "distribution-native-policy",
+    "split": "validation",
+    "prompt": "For the distribution package manifest itself, what are the usual roles of Depends and Recommends in Debian?",
+    "required": [],
+    "useful": [],
+    "prohibited": ["docker-deploy", "mobile-android"]
+  },
+  {
+    "id": "linux-packaging-install-and-upgrade-regressions-1",
+    "domain": "linux-packaging",
+    "family": "install-and-upgrade-regressions",
+    "split": "validation",
+    "prompt": "The old Linux tarball installs fine, but the new bundle launches only when started from its own directory. Find where the launcher relies on cwd.",
+    "required": ["debugging"],
+    "useful": ["shell-scripting"],
+    "prohibited": []
+  },
+  {
+    "id": "linux-packaging-install-and-upgrade-regressions-2",
+    "domain": "linux-packaging",
+    "family": "install-and-upgrade-regressions",
+    "split": "validation",
+    "prompt": "An upgrade leaves two desktop menu entries for the same app. Help me compare the old and new package payloads to isolate which file survives.",
+    "required": ["debugging"],
+    "useful": [],
+    "prohibited": ["docker-deploy"]
+  },
+  {
+    "id": "linux-packaging-install-and-upgrade-regressions-3",
+    "domain": "linux-packaging",
+    "family": "install-and-upgrade-regressions",
+    "split": "validation",
+    "prompt": "Add a GitHub Actions smoke check that installs the generated .deb in a clean job, opens the CLI with --help, and checks the removal path.",
+    "required": ["ci-pipelines"],
+    "useful": ["shell-scripting"],
+    "prohibited": []
+  },
+  {
+    "id": "linux-packaging-install-and-upgrade-regressions-4",
+    "domain": "linux-packaging",
+    "family": "install-and-upgrade-regressions",
+    "split": "validation",
+    "prompt": "Flatpak build is fine but the packaged launcher exits silently only when invoked from the menu. Trace its arguments and environment to isolate the difference.",
+    "required": ["debugging"],
+    "useful": ["shell-scripting"],
+    "prohibited": []
+  },
+  {
+    "id": "ui-ux-responsive-layout-1",
+    "domain": "ui-ux",
+    "family": "responsive-layout",
+    "split": "development",
+    "prompt": "The pricing page needs a two-column grid above tablet width and a single column below it, with the plan actions aligned inside each row. Implement the CSS.",
+    "required": ["frontend-ui"],
+    "useful": [],
+    "prohibited": ["react-performance"]
+  },
+  {
+    "id": "ui-ux-responsive-layout-2",
+    "domain": "ui-ux",
+    "family": "responsive-layout",
+    "split": "development",
+    "prompt": "Make the web sidebar collapse into a drawer on small screens. Reuse the layout tokens from the navigation shell.",
+    "required": ["frontend-ui"],
+    "useful": [],
+    "prohibited": ["mobile-android"]
+  },
+  {
+    "id": "ui-ux-responsive-layout-3",
+    "domain": "ui-ux",
+    "family": "responsive-layout",
+    "split": "development",
+    "prompt": "Tengo un panel web con tres controles y un título largo. Ajusta el CSS para que el título pueda saltar de línea sin empujar los controles fuera del ancho.",
+    "required": ["frontend-ui"],
+    "useful": [],
+    "prohibited": ["mobile-ios"]
+  },
+  {
+    "id": "ui-ux-responsive-layout-4",
+    "domain": "ui-ux",
+    "family": "responsive-layout",
+    "split": "development",
+    "prompt": "Design and implement a responsive comparison table that preserves row labels when users scroll horizontally.",
+    "required": ["frontend-ui"],
+    "useful": [],
+    "prohibited": ["performance-profiling"]
+  },
+  {
+    "id": "ui-ux-keyboard-and-announcements-1",
+    "domain": "ui-ux",
+    "family": "keyboard-and-announcements",
+    "split": "development",
+    "prompt": "Audit this React modal's tab order, Escape behavior, and focus restoration. Patch the issues using our existing dialog component.",
+    "required": ["accessibility-audit"],
+    "useful": ["frontend-ui"],
+    "prohibited": []
+  },
+  {
+    "id": "ui-ux-keyboard-and-announcements-2",
+    "domain": "ui-ux",
+    "family": "keyboard-and-announcements",
+    "split": "development",
+    "prompt": "Screen-reader users aren't told when the upload finishes. Add an announcement that doesn't interrupt them on every percentage change.",
+    "required": ["accessibility-audit"],
+    "useful": [],
+    "prohibited": ["i18n-localization"]
+  },
+  {
+    "id": "ui-ux-keyboard-and-announcements-3",
+    "domain": "ui-ux",
+    "family": "keyboard-and-announcements",
+    "split": "development",
+    "prompt": "I can tab into the date picker but can't tell where focus is on a high-contrast theme. Audit the focus styling and fix it.",
+    "required": ["accessibility-audit"],
+    "useful": [],
+    "prohibited": ["react-performance"]
+  },
+  {
+    "id": "ui-ux-keyboard-and-announcements-4",
+    "domain": "ui-ux",
+    "family": "keyboard-and-announcements",
+    "split": "development",
+    "prompt": "Please inspect this checkout form for missing accessible names and implement a fix for the icon-only remove buttons.",
+    "required": ["accessibility-audit"],
+    "useful": ["frontend-ui"],
+    "prohibited": []
+  },
+  {
+    "id": "ui-ux-localized-interfaces-1",
+    "domain": "ui-ux",
+    "family": "localized-interfaces",
+    "split": "validation",
+    "prompt": "Our React layout assumes left and right for paddings and back arrows. Adapt the interface for Arabic while preserving the English layout.",
+    "required": ["i18n-localization"],
+    "useful": ["frontend-ui"],
+    "prohibited": []
+  },
+  {
+    "id": "ui-ux-localized-interfaces-2",
+    "domain": "ui-ux",
+    "family": "localized-interfaces",
+    "split": "validation",
+    "prompt": "Help us localize “You have {n} files” for Polish so translators can supply the forms the UI actually needs.",
+    "required": ["i18n-localization"],
+    "useful": [],
+    "prohibited": ["documentation-writing"]
+  },
+  {
+    "id": "ui-ux-localized-interfaces-3",
+    "domain": "ui-ux",
+    "family": "localized-interfaces",
+    "split": "validation",
+    "prompt": "The currency value is right but separators and symbol placement look wrong in French Canadian. Change the UI formatter to respect locale while keeping CAD.",
+    "required": ["i18n-localization"],
+    "useful": [],
+    "prohibited": ["accessibility-audit"]
+  },
+  {
+    "id": "ui-ux-localized-interfaces-4",
+    "domain": "ui-ux",
+    "family": "localized-interfaces",
+    "split": "validation",
+    "prompt": "昨日・今日・明日の表示をロケールごとに自然にしたい。日付はユーザーのタイムゾーンで判定します。",
+    "required": ["i18n-localization"],
+    "useful": [],
+    "prohibited": ["mobile-android"]
+  },
+  {
+    "id": "ui-ux-visual-language-outside-web-1",
+    "domain": "ui-ux",
+    "family": "visual-language-outside-web",
+    "split": "validation",
+    "prompt": "Is “accessible” a natural adjective for a hiking trail in this sentence? I'm writing an invitation for a group walk.",
+    "required": [],
+    "useful": [],
+    "prohibited": ["frontend-ui", "accessibility-audit"]
+  },
+  {
+    "id": "ui-ux-visual-language-outside-web-2",
+    "domain": "ui-ux",
+    "family": "visual-language-outside-web",
+    "split": "validation",
+    "prompt": "Turn “dashboard polish” into a funny name for a team trivia round. Just the title.",
+    "required": [],
+    "useful": [],
+    "prohibited": ["frontend-ui", "react-performance"]
+  },
+  {
+    "id": "ui-ux-visual-language-outside-web-3",
+    "domain": "ui-ux",
+    "family": "visual-language-outside-web",
+    "split": "validation",
+    "prompt": "Can you give me a warm two-line birthday card message? She likes the colors from our design system.",
+    "required": [],
+    "useful": [],
+    "prohibited": ["frontend-ui", "i18n-localization"]
+  },
+  {
+    "id": "ui-ux-visual-language-outside-web-4",
+    "domain": "ui-ux",
+    "family": "visual-language-outside-web",
+    "split": "validation",
+    "prompt": "Which feels calmer as a paint color for my kitchen, sage or sky blue?",
+    "required": [],
+    "useful": [],
+    "prohibited": ["frontend-ui", "accessibility-audit"]
+  },
+  {
+    "id": "security-authentication-implementation-1",
+    "domain": "security",
+    "family": "authentication-implementation",
+    "split": "development",
+    "prompt": "Implement JWT verification in our API middleware with explicit issuer and audience checks, plus signing-key rotation support.",
+    "required": ["auth-security"],
+    "useful": [],
+    "prohibited": ["security-audit"]
+  },
+  {
+    "id": "security-authentication-implementation-2",
+    "domain": "security",
+    "family": "authentication-implementation",
+    "split": "development",
+    "prompt": "Design a browser login using OAuth authorization code with PKCE and describe where our app should hold the session.",
+    "required": ["auth-security"],
+    "useful": ["api-design"],
+    "prohibited": []
+  },
+  {
+    "id": "security-authentication-implementation-3",
+    "domain": "security",
+    "family": "authentication-implementation",
+    "split": "development",
+    "prompt": "What's a sensible way to upgrade stored password hashes after a successful login without forcing a password reset?",
+    "required": ["auth-security"],
+    "useful": [],
+    "prohibited": ["security-audit"]
+  },
+  {
+    "id": "security-authentication-implementation-4",
+    "domain": "security",
+    "family": "authentication-implementation",
+    "split": "development",
+    "prompt": "Add session rotation on sign-in and invalidation on sign-out for our existing cookie-based web app.",
+    "required": ["auth-security"],
+    "useful": [],
+    "prohibited": ["graphql-api"]
+  },
+  {
+    "id": "security-sensitive-data-exposure-review-1",
+    "domain": "security",
+    "family": "sensitive-data-exposure-review",
+    "split": "development",
+    "prompt": "Review this exception middleware for secrets in logs and client-visible error responses. Recommend redaction points and safe identifiers for support.",
+    "required": ["security-audit"],
+    "useful": ["logging-observability"],
+    "prohibited": []
+  },
+  {
+    "id": "security-sensitive-data-exposure-review-2",
+    "domain": "security",
+    "family": "sensitive-data-exposure-review",
+    "split": "development",
+    "prompt": "Do a defensive pass on this upload handler. Look for ways the existing code might disclose a local file and propose path-handling fixes.",
+    "required": ["security-audit"],
+    "useful": [],
+    "prohibited": ["auth-security"]
+  },
+  {
+    "id": "security-sensitive-data-exposure-review-3",
+    "domain": "security",
+    "family": "sensitive-data-exposure-review",
+    "split": "development",
+    "prompt": "Review the changes to our billing service's telemetry for accidental collection of payment or account data and leave actionable PR comments.",
+    "required": ["security-audit"],
+    "useful": ["code-review"],
+    "prohibited": []
+  },
+  {
+    "id": "security-sensitive-data-exposure-review-4",
+    "domain": "security",
+    "family": "sensitive-data-exposure-review",
+    "split": "development",
+    "prompt": "Please review how our service reads database credentials and suggest changes so diagnostic endpoints and logs don't expose them.",
+    "required": ["security-audit"],
+    "useful": [],
+    "prohibited": ["docker-deploy"]
+  },
+  {
+    "id": "security-tenant-boundary-review-1",
+    "domain": "security",
+    "family": "tenant-boundary-review",
+    "split": "validation",
+    "prompt": "Sanity-check these invoice lookups for missing account scoping. We want a defensive code review and fixes for each cross-tenant read path.",
+    "required": ["security-audit"],
+    "useful": ["auth-security"],
+    "prohibited": []
+  },
+  {
+    "id": "security-tenant-boundary-review-2",
+    "domain": "security",
+    "family": "tenant-boundary-review",
+    "split": "validation",
+    "prompt": "Review where tenant filters belong in these GraphQL resolvers and data loaders so the cache cannot mix records between organizations.",
+    "required": ["security-audit"],
+    "useful": ["graphql-api"],
+    "prohibited": []
+  },
+  {
+    "id": "security-tenant-boundary-review-3",
+    "domain": "security",
+    "family": "tenant-boundary-review",
+    "split": "validation",
+    "prompt": "Threat-model the permissions for our bulk export design, focusing on which authorization checks need to hold between request, job execution, and download.",
+    "required": ["security-audit"],
+    "useful": ["api-design"],
+    "prohibited": []
+  },
+  {
+    "id": "security-tenant-boundary-review-4",
+    "domain": "security",
+    "family": "tenant-boundary-review",
+    "split": "validation",
+    "prompt": "Revisa este diff de permisos para comprobar que un editor de un espacio no pueda modificar registros de otro. Señala las líneas que hay que corregir.",
+    "required": ["security-audit"],
+    "useful": ["code-review"],
+    "prohibited": []
+  },
+  {
+    "id": "security-security-word-ambiguity-1",
+    "domain": "security",
+    "family": "security-word-ambiguity",
+    "split": "validation",
+    "prompt": "Translate “Security will hold your bag at the front desk” into polite Spanish for a visitor sign.",
+    "required": [],
+    "useful": [],
+    "prohibited": ["security-audit", "auth-security"]
+  },
+  {
+    "id": "security-security-word-ambiguity-2",
+    "domain": "security",
+    "family": "security-word-ambiguity",
+    "split": "validation",
+    "prompt": "Does JWT make sense as initials on a wedding invitation for Jonah and Taylor?",
+    "required": [],
+    "useful": [],
+    "prohibited": ["auth-security", "security-audit"]
+  },
+  {
+    "id": "security-security-word-ambiguity-3",
+    "domain": "security",
+    "family": "security-word-ambiguity",
+    "split": "validation",
+    "prompt": "What should I write under “security deposit” on this mock vocabulary worksheet? I only need a short everyday definition.",
+    "required": [],
+    "useful": [],
+    "prohibited": ["security-audit", "logging-observability"]
+  },
+  {
+    "id": "security-security-word-ambiguity-4",
+    "domain": "security",
+    "family": "security-word-ambiguity",
+    "split": "validation",
+    "prompt": "Add “OAuth training” to my list of possible lunch-and-learn titles. Suggest two less formal titles.",
+    "required": [],
+    "useful": [],
+    "prohibited": ["security-audit", "auth-security"]
+  },
+  {
+    "id": "debugging-ordinary-regression-isolation-1",
+    "domain": "debugging",
+    "family": "ordinary-regression-isolation",
+    "split": "development",
+    "prompt": "The calculator started rounding every total down somewhere in the last 20 commits. Help me isolate the first bad change and turn the sample into a regression check.",
+    "required": ["debugging"],
+    "useful": ["git-workflow"],
+    "prohibited": []
+  },
+  {
+    "id": "debugging-ordinary-regression-isolation-2",
+    "domain": "debugging",
+    "family": "ordinary-regression-isolation",
+    "split": "development",
+    "prompt": "Importing the same spreadsheet twice duplicates only rows with blank dates. Reduce it to the smallest failing input and trace how those rows bypass deduplication.",
+    "required": ["debugging"],
+    "useful": [],
+    "prohibited": ["api-design"]
+  },
+  {
+    "id": "debugging-ordinary-regression-isolation-3",
+    "domain": "debugging",
+    "family": "ordinary-regression-isolation",
+    "split": "development",
+    "prompt": "Yesterday the desktop app still opened offline. Today it quits when Wi-Fi is off. I have a stack trace and two working versions to compare.",
+    "required": ["debugging"],
+    "useful": [],
+    "prohibited": ["frontend-ui"]
+  },
+  {
+    "id": "debugging-ordinary-regression-isolation-4",
+    "domain": "debugging",
+    "family": "ordinary-regression-isolation",
+    "split": "development",
+    "prompt": "Find out why the report loses rows after the first page even with a fixed test dataset. Use the existing logs to narrow down the faulty change and cover it with a test.",
+    "required": ["debugging"],
+    "useful": [],
+    "prohibited": ["sql-optimization"]
+  },
+  {
+    "id": "debugging-git-recovery-and-integration-1",
+    "domain": "debugging",
+    "family": "git-recovery-and-integration",
+    "split": "development",
+    "prompt": "I reset the wrong branch and lost two local commits. Walk me through finding them in the reflog and getting them onto a rescue branch.",
+    "required": ["git-workflow"],
+    "useful": [],
+    "prohibited": ["debugging"]
+  },
+  {
+    "id": "debugging-git-recovery-and-integration-2",
+    "domain": "debugging",
+    "family": "git-recovery-and-integration",
+    "split": "development",
+    "prompt": "I'm halfway through rebasing and this conflict contains the rename from main and my feature edits. How do I keep both in the rebase?",
+    "required": ["git-workflow"],
+    "useful": [],
+    "prohibited": ["refactoring"]
+  },
+  {
+    "id": "debugging-git-recovery-and-integration-3",
+    "domain": "debugging",
+    "family": "git-recovery-and-integration",
+    "split": "development",
+    "prompt": "Split a local commit into documentation and code commits before pushing, while keeping my working-tree edits.",
+    "required": ["git-workflow"],
+    "useful": [],
+    "prohibited": ["code-review"]
+  },
+  {
+    "id": "debugging-git-recovery-and-integration-4",
+    "domain": "debugging",
+    "family": "git-recovery-and-integration",
+    "split": "development",
+    "prompt": "Pasé mis cambios a la rama equivocada, pero todavía no hice push. ¿Cómo los muevo a la rama correcta conservando los commits?",
+    "required": ["git-workflow"],
+    "useful": [],
+    "prohibited": ["ci-pipelines"]
+  },
+  {
+    "id": "debugging-intermittent-and-silent-failures-1",
+    "domain": "debugging",
+    "family": "intermittent-and-silent-failures",
+    "split": "validation",
+    "prompt": "A handful of imported events vanish with no error once an hour. Help me trace a single event through the queues until we can explain where it disappears.",
+    "required": ["debugging"],
+    "useful": ["logging-observability"],
+    "prohibited": []
+  },
+  {
+    "id": "debugging-intermittent-and-silent-failures-2",
+    "domain": "debugging",
+    "family": "intermittent-and-silent-failures",
+    "split": "validation",
+    "prompt": "This integration test hangs maybe one run in fifty. I have a thread dump from a failed run. How do I narrow it down without blindly raising the timeout?",
+    "required": ["debugging"],
+    "useful": [],
+    "prohibited": ["ci-pipelines"]
+  },
+  {
+    "id": "debugging-intermittent-and-silent-failures-3",
+    "domain": "debugging",
+    "family": "intermittent-and-silent-failures",
+    "split": "validation",
+    "prompt": "Users sometimes get the previous day's PDF after saving a new report. How do we distinguish a stale read from a delayed write with a controlled test?",
+    "required": ["debugging"],
+    "useful": [],
+    "prohibited": ["performance-profiling"]
+  },
+  {
+    "id": "debugging-intermittent-and-silent-failures-4",
+    "domain": "debugging",
+    "family": "intermittent-and-silent-failures",
+    "split": "validation",
+    "prompt": "still getting the duplicate notification, but only after waking the laptop. what should we log and replay to pin it down?",
+    "required": ["debugging"],
+    "useful": [],
+    "prohibited": ["kubernetes-ops"]
+  },
+  {
+    "id": "debugging-concurrent-go-failures-1",
+    "domain": "debugging",
+    "family": "concurrent-go-failures",
+    "split": "validation",
+    "prompt": "This Go worker pool stops returning after one worker encounters an error. Trace the channel close paths and fix the shutdown ordering.",
+    "required": ["go-concurrency"],
+    "useful": ["debugging"],
+    "prohibited": []
+  },
+  {
+    "id": "debugging-concurrent-go-failures-2",
+    "domain": "debugging",
+    "family": "concurrent-go-failures",
+    "split": "validation",
+    "prompt": "Can I use context cancellation to stop a goroutine blocked on sending to a full channel? Show how to wire the loop.",
+    "required": ["go-concurrency"],
+    "useful": [],
+    "prohibited": ["rust-development"]
+  },
+  {
+    "id": "debugging-concurrent-go-failures-3",
+    "domain": "debugging",
+    "family": "concurrent-go-failures",
+    "split": "validation",
+    "prompt": "The Go race detector flags a map written by request handlers and read by a cleanup goroutine. Help isolate the unsynchronized access and fix it.",
+    "required": ["go-concurrency"],
+    "useful": ["debugging"],
+    "prohibited": []
+  },
+  {
+    "id": "debugging-concurrent-go-failures-4",
+    "domain": "debugging",
+    "family": "concurrent-go-failures",
+    "split": "validation",
+    "prompt": "How can I bound the number of goroutines pulling jobs while ensuring all completed jobs are collected even if individual jobs fail?",
+    "required": ["go-concurrency"],
+    "useful": [],
+    "prohibited": ["logging-observability"]
+  },
+  {
+    "id": "performance-cpu-and-memory-measurement-1",
+    "domain": "performance",
+    "family": "cpu-and-memory-measurement",
+    "split": "development",
+    "prompt": "CPU is pinned on a thumbnail service even when the queue is quiet. Help capture and read a flame graph to see where the cycles go.",
+    "required": ["performance-profiling"],
+    "useful": [],
+    "prohibited": ["sql-optimization"]
+  },
+  {
+    "id": "performance-cpu-and-memory-measurement-2",
+    "domain": "performance",
+    "family": "cpu-and-memory-measurement",
+    "split": "development",
+    "prompt": "Resident memory climbs after each batch. Help compare heap snapshots before and after an idle period to find which objects stay reachable.",
+    "required": ["performance-profiling"],
+    "useful": ["debugging"],
+    "prohibited": []
+  },
+  {
+    "id": "performance-cpu-and-memory-measurement-3",
+    "domain": "performance",
+    "family": "cpu-and-memory-measurement",
+    "split": "development",
+    "prompt": "Our CLI spends 70% of its startup in one sampled stack. Walk me through reading the inclusive and self time before deciding which function to change.",
+    "required": ["performance-profiling"],
+    "useful": [],
+    "prohibited": ["react-performance"]
+  },
+  {
+    "id": "performance-cpu-and-memory-measurement-4",
+    "domain": "performance",
+    "family": "cpu-and-memory-measurement",
+    "split": "development",
+    "prompt": "这个后台服务跑半小时后内存才开始上涨。怎么采集两份堆快照来定位还活着的对象？",
+    "required": ["performance-profiling"],
+    "useful": [],
+    "prohibited": ["logging-observability"]
+  },
+  {
+    "id": "performance-react-render-cost-1",
+    "domain": "performance",
+    "family": "react-render-cost",
+    "split": "development",
+    "prompt": "The editor rerenders every row on every keystroke. Use the React Profiler to figure out which props trigger it and what to memoize.",
+    "required": ["react-performance"],
+    "useful": [],
+    "prohibited": ["frontend-ui"]
+  },
+  {
+    "id": "performance-react-render-cost-2",
+    "domain": "performance",
+    "family": "react-render-cost",
+    "split": "development",
+    "prompt": "We need to keep 30,000 rows navigable in this React list. How should we virtualize it while retaining stable row identity?",
+    "required": ["react-performance"],
+    "useful": [],
+    "prohibited": ["sql-optimization"]
+  },
+  {
+    "id": "performance-react-render-cost-3",
+    "domain": "performance",
+    "family": "react-render-cost",
+    "split": "development",
+    "prompt": "Our React app downloads the charting package before a user opens the chart tab. Help inspect bundle composition and implement lazy loading.",
+    "required": ["react-performance"],
+    "useful": [],
+    "prohibited": ["docker-deploy"]
+  },
+  {
+    "id": "performance-react-render-cost-4",
+    "domain": "performance",
+    "family": "react-render-cost",
+    "split": "development",
+    "prompt": "Scrolling a React timeline gets choppy when the cursor crosses entries. Record the render profile and isolate context updates that fan out across the list.",
+    "required": ["react-performance"],
+    "useful": [],
+    "prohibited": ["api-design"]
+  },
+  {
+    "id": "performance-relational-query-cost-1",
+    "domain": "performance",
+    "family": "relational-query-cost",
+    "split": "validation",
+    "prompt": "Postgres scans almost the whole events table for a single account and date range. Read this EXPLAIN output and pick an index that fits the predicates.",
+    "required": ["sql-optimization"],
+    "useful": [],
+    "prohibited": ["database-migrations"]
+  },
+  {
+    "id": "performance-relational-query-cost-2",
+    "domain": "performance",
+    "family": "relational-query-cost",
+    "split": "validation",
+    "prompt": "This background job runs a second SQL lookup for each invoice returned by the first query. Rewrite it to fetch all required rows without duplicating invoices.",
+    "required": ["sql-optimization"],
+    "useful": [],
+    "prohibited": ["graphql-api"]
+  },
+  {
+    "id": "performance-relational-query-cost-3",
+    "domain": "performance",
+    "family": "relational-query-cost",
+    "split": "validation",
+    "prompt": "After adding an ORDER BY and LIMIT, the report got slower. Compare these query plans and explain why the planner picked the new path.",
+    "required": ["sql-optimization"],
+    "useful": [],
+    "prohibited": ["performance-profiling"]
+  },
+  {
+    "id": "performance-relational-query-cost-4",
+    "domain": "performance",
+    "family": "relational-query-cost",
+    "split": "validation",
+    "prompt": "Dá pra otimizar essa consulta do Postgres que junta pedidos, itens e pagamentos? O plano mostra uma estimativa muito abaixo do total real.",
+    "required": ["sql-optimization"],
+    "useful": [],
+    "prohibited": ["data-analysis"]
+  },
+  {
+    "id": "performance-production-instrumentation-1",
+    "domain": "performance",
+    "family": "production-instrumentation",
+    "split": "validation",
+    "prompt": "Add a latency histogram that distinguishes queue wait from execution time. We need to compare p95 across the two stages without adding request IDs as metric labels.",
+    "required": ["logging-observability"],
+    "useful": [],
+    "prohibited": ["performance-profiling"]
+  },
+  {
+    "id": "performance-production-instrumentation-2",
+    "domain": "performance",
+    "family": "production-instrumentation",
+    "split": "validation",
+    "prompt": "Give our background jobs trace spans that link back to the originating HTTP request, including when a retry runs on a different worker.",
+    "required": ["logging-observability"],
+    "useful": [],
+    "prohibited": ["react-performance"]
+  },
+  {
+    "id": "performance-production-instrumentation-3",
+    "domain": "performance",
+    "family": "production-instrumentation",
+    "split": "validation",
+    "prompt": "Use structured logs to tell whether a checkout request is slow because payment authorization waits or because the receipt write waits.",
+    "required": ["logging-observability"],
+    "useful": [],
+    "prohibited": ["security-audit"]
+  },
+  {
+    "id": "performance-production-instrumentation-4",
+    "domain": "performance",
+    "family": "production-instrumentation",
+    "split": "validation",
+    "prompt": "How should Prometheus track cache hits and misses per service so we can explain why the latency graph changed after release?",
+    "required": ["logging-observability"],
+    "useful": [],
+    "prohibited": ["kubernetes-ops"]
+  },
+  {
+    "id": "ci-cd-github-actions-build-plumbing-1",
+    "domain": "ci-cd",
+    "family": "github-actions-build-plumbing",
+    "split": "development",
+    "prompt": "Build a GitHub Actions matrix for Python 3.11 and 3.12 on Linux and macOS, with separate status checks for lint and tests.",
+    "required": ["ci-pipelines"],
+    "useful": [],
+    "prohibited": ["git-workflow"]
+  },
+  {
+    "id": "ci-cd-github-actions-build-plumbing-2",
+    "domain": "ci-cd",
+    "family": "github-actions-build-plumbing",
+    "split": "development",
+    "prompt": "Make the Actions dependency cache respect our lockfile and avoid restoring incompatible packages when the runtime version differs.",
+    "required": ["ci-pipelines"],
+    "useful": [],
+    "prohibited": ["docker-deploy"]
+  },
+  {
+    "id": "ci-cd-github-actions-build-plumbing-3",
+    "domain": "ci-cd",
+    "family": "github-actions-build-plumbing",
+    "split": "development",
+    "prompt": "Our required check vanishes when a paths filter skips the build. Design the workflow so branch protection still gets a result.",
+    "required": ["ci-pipelines"],
+    "useful": [],
+    "prohibited": ["kubernetes-ops"]
+  },
+  {
+    "id": "ci-cd-github-actions-build-plumbing-4",
+    "domain": "ci-cd",
+    "family": "github-actions-build-plumbing",
+    "split": "development",
+    "prompt": "In GitHub Actions, pass a built artifact from the compile job to a test job that runs on a second runner.",
+    "required": ["ci-pipelines"],
+    "useful": [],
+    "prohibited": ["mobile-android"]
+  },
+  {
+    "id": "ci-cd-kubernetes-rollouts-1",
+    "domain": "ci-cd",
+    "family": "kubernetes-rollouts",
+    "split": "development",
+    "prompt": "Write manifests to roll this API out gradually. Use readiness checks so requests only go to ready pods and keep at least two replicas available.",
+    "required": ["kubernetes-ops"],
+    "useful": [],
+    "prohibited": ["ci-pipelines"]
+  },
+  {
+    "id": "ci-cd-kubernetes-rollouts-2",
+    "domain": "ci-cd",
+    "family": "kubernetes-rollouts",
+    "split": "development",
+    "prompt": "Kubernetes kills the container during a slow warm-up although the same image starts locally. Help diagnose which probe is firing and adjust the manifest.",
+    "required": ["kubernetes-ops"],
+    "useful": ["debugging"],
+    "prohibited": []
+  },
+  {
+    "id": "ci-cd-kubernetes-rollouts-3",
+    "domain": "ci-cd",
+    "family": "kubernetes-rollouts",
+    "split": "development",
+    "prompt": "Our cluster needs explicit memory requests and limits for the queue workers. Show where to set them and how to tell if OOM kills are happening.",
+    "required": ["kubernetes-ops"],
+    "useful": [],
+    "prohibited": ["docker-deploy"]
+  },
+  {
+    "id": "ci-cd-kubernetes-rollouts-4",
+    "domain": "ci-cd",
+    "family": "kubernetes-rollouts",
+    "split": "development",
+    "prompt": "We need a controlled rollout of a worker Deployment with a long shutdown grace period so jobs can finish before Kubernetes terminates the pod.",
+    "required": ["kubernetes-ops"],
+    "useful": [],
+    "prohibited": ["sql-optimization"]
+  },
+  {
+    "id": "ci-cd-workflow-trigger-and-release-controls-1",
+    "domain": "ci-cd",
+    "family": "workflow-trigger-and-release-controls",
+    "split": "validation",
+    "prompt": "Run an Actions preview deployment for pull requests and a release workflow for version tags. The two triggers need different permissions and outputs.",
+    "required": ["ci-pipelines"],
+    "useful": [],
+    "prohibited": ["git-workflow"]
+  },
+  {
+    "id": "ci-cd-workflow-trigger-and-release-controls-2",
+    "domain": "ci-cd",
+    "family": "workflow-trigger-and-release-controls",
+    "split": "validation",
+    "prompt": "Publish a versioned container image from Actions after tests pass. Write the workflow and the Dockerfile target it should build.",
+    "required": ["ci-pipelines"],
+    "useful": ["docker-deploy"],
+    "prohibited": []
+  },
+  {
+    "id": "ci-cd-workflow-trigger-and-release-controls-3",
+    "domain": "ci-cd",
+    "family": "workflow-trigger-and-release-controls",
+    "split": "validation",
+    "prompt": "Set up a manual approval on the production environment in our GitHub Actions deployment workflow before the production job starts.",
+    "required": ["ci-pipelines"],
+    "useful": [],
+    "prohibited": ["kubernetes-ops"]
+  },
+  {
+    "id": "ci-cd-workflow-trigger-and-release-controls-4",
+    "domain": "ci-cd",
+    "family": "workflow-trigger-and-release-controls",
+    "split": "validation",
+    "prompt": "Our reusable workflow needs a typed input for whether to publish and an output exposing the artifact's version. Show the caller and reusable workflow declarations.",
+    "required": ["ci-pipelines"],
+    "useful": [],
+    "prohibited": ["shell-scripting"]
+  },
+  {
+    "id": "ci-cd-workflow-homonyms-1",
+    "domain": "ci-cd",
+    "family": "workflow-homonyms",
+    "split": "validation",
+    "prompt": "When my film group says “we need more action in the third act,” are they talking about fight scenes specifically?",
+    "required": [],
+    "useful": [],
+    "prohibited": ["ci-pipelines", "git-workflow"]
+  },
+  {
+    "id": "ci-cd-workflow-homonyms-2",
+    "domain": "ci-cd",
+    "family": "workflow-homonyms",
+    "split": "validation",
+    "prompt": "Write a short caption for a photo of the water pipeline we're installing at the community garden.",
+    "required": [],
+    "useful": [],
+    "prohibited": ["ci-pipelines", "logging-observability"]
+  },
+  {
+    "id": "ci-cd-workflow-homonyms-3",
+    "domain": "ci-cd",
+    "family": "workflow-homonyms",
+    "split": "validation",
+    "prompt": "In a crossword, what's a four-letter word for “network of pipes”? The clue has nothing to do with software.",
+    "required": [],
+    "useful": [],
+    "prohibited": ["ci-pipelines", "database-migrations"]
+  },
+  {
+    "id": "ci-cd-workflow-homonyms-4",
+    "domain": "ci-cd",
+    "family": "workflow-homonyms",
+    "split": "validation",
+    "prompt": "Please put these five action items from our team retrospective in alphabetical order by owner.",
+    "required": [],
+    "useful": [],
+    "prohibited": ["ci-pipelines", "git-workflow"]
+  },
+  {
+    "id": "documentation-operator-guides-1",
+    "domain": "documentation",
+    "family": "operator-guides",
+    "split": "development",
+    "prompt": "Turn these deployment notes into an operator runbook with preflight checks, symptoms, and a recovery section. Keep the commands as written.",
+    "required": ["documentation-writing"],
+    "useful": [],
+    "prohibited": ["docker-deploy"]
+  },
+  {
+    "id": "documentation-operator-guides-2",
+    "domain": "documentation",
+    "family": "operator-guides",
+    "split": "development",
+    "prompt": "Write the README section that gets a new contributor from a fresh clone to the first successful local job. Use the supplied instructions as the source.",
+    "required": ["documentation-writing"],
+    "useful": [],
+    "prohibited": ["shell-scripting"]
+  },
+  {
+    "id": "documentation-operator-guides-3",
+    "domain": "documentation",
+    "family": "operator-guides",
+    "split": "development",
+    "prompt": "Document how translators can preview a new locale and check plural forms before opening a pull request.",
+    "required": ["documentation-writing"],
+    "useful": ["i18n-localization"],
+    "prohibited": []
+  },
+  {
+    "id": "documentation-operator-guides-4",
+    "domain": "documentation",
+    "family": "operator-guides",
+    "split": "development",
+    "prompt": "Our self-hosted installation guide mixes setup and troubleshooting. Rewrite it so first-time operators can follow the happy path and find recovery steps later.",
+    "required": ["documentation-writing"],
+    "useful": [],
+    "prohibited": ["kubernetes-ops"]
+  },
+  {
+    "id": "documentation-nontechnical-writing-1",
+    "domain": "documentation",
+    "family": "nontechnical-writing",
+    "split": "development",
+    "prompt": "Write a quick thank-you note to the neighbors who watered my plants.",
+    "required": [],
+    "useful": [],
+    "prohibited": ["documentation-writing", "ci-pipelines"]
+  },
+  {
+    "id": "documentation-nontechnical-writing-2",
+    "domain": "documentation",
+    "family": "nontechnical-writing",
+    "split": "development",
+    "prompt": "Corrige la puntuación de esta invitación a cenar sin cambiar el tono.",
+    "required": [],
+    "useful": [],
+    "prohibited": ["documentation-writing", "i18n-localization"]
+  },
+  {
+    "id": "documentation-nontechnical-writing-3",
+    "domain": "documentation",
+    "family": "nontechnical-writing",
+    "split": "development",
+    "prompt": "Can you write a changelog for my sourdough starter as a joke? Give it three imaginary releases.",
+    "required": [],
+    "useful": [],
+    "prohibited": ["documentation-writing", "git-workflow"]
+  },
+  {
+    "id": "documentation-nontechnical-writing-4",
+    "domain": "documentation",
+    "family": "nontechnical-writing",
+    "split": "development",
+    "prompt": "How do I cite a printed museum exhibition catalog in a bibliography? It has an editor and no named author.",
+    "required": [],
+    "useful": [],
+    "prohibited": ["documentation-writing", "api-design"]
+  },
+  {
+    "id": "documentation-reference-and-release-accuracy-1",
+    "domain": "documentation",
+    "family": "reference-and-release-accuracy",
+    "split": "validation",
+    "prompt": "Write the pagination reference for an already shipped endpoint. Include the invalid-cursor response and the order guarantee from the supplied contract.",
+    "required": ["documentation-writing"],
+    "useful": ["api-design"],
+    "prohibited": []
+  },
+  {
+    "id": "documentation-reference-and-release-accuracy-2",
+    "domain": "documentation",
+    "family": "reference-and-release-accuracy",
+    "split": "validation",
+    "prompt": "Turn these merged changes into upgrade notes. Spell out that the config setting silently stopped accepting minutes and now expects seconds.",
+    "required": ["documentation-writing"],
+    "useful": [],
+    "prohibited": ["refactoring"]
+  },
+  {
+    "id": "documentation-reference-and-release-accuracy-3",
+    "domain": "documentation",
+    "family": "reference-and-release-accuracy",
+    "split": "validation",
+    "prompt": "The CLI --help text and config struct disagree on the default timeout. Update the reference table to reflect the value that actually wins at runtime.",
+    "required": ["documentation-writing"],
+    "useful": [],
+    "prohibited": ["ci-pipelines"]
+  },
+  {
+    "id": "documentation-reference-and-release-accuracy-4",
+    "domain": "documentation",
+    "family": "reference-and-release-accuracy",
+    "split": "validation",
+    "prompt": "Review this new config reference against the parser and flag any documented example that the current code rejects.",
+    "required": ["documentation-writing"],
+    "useful": ["code-review"],
+    "prohibited": []
+  },
+  {
+    "id": "documentation-scope-of-writing-feedback-1",
+    "domain": "documentation",
+    "family": "scope-of-writing-feedback",
+    "split": "validation",
+    "prompt": "Can a heading called “Configuration” work even though the page also explains environment variables? I just need a naming opinion.",
+    "required": [],
+    "useful": ["documentation-writing"],
+    "prohibited": ["code-review", "refactoring"]
+  },
+  {
+    "id": "documentation-scope-of-writing-feedback-2",
+    "domain": "documentation",
+    "family": "scope-of-writing-feedback",
+    "split": "validation",
+    "prompt": "Can you put “API Reference” before “Appendix” in this table of contents? Keep both headings exactly as written.",
+    "required": [],
+    "useful": [],
+    "prohibited": ["documentation-writing", "api-design"]
+  },
+  {
+    "id": "documentation-scope-of-writing-feedback-3",
+    "domain": "documentation",
+    "family": "scope-of-writing-feedback",
+    "split": "validation",
+    "prompt": "Earlier you suggested a migration section. Is it too much for a minor release if there are only two behavior changes? I only need an editorial opinion.",
+    "required": [],
+    "useful": ["documentation-writing"],
+    "prohibited": ["api-design", "ci-pipelines"]
+  },
+  {
+    "id": "documentation-scope-of-writing-feedback-4",
+    "domain": "documentation",
+    "family": "scope-of-writing-feedback",
+    "split": "validation",
+    "prompt": "Translate “please read the instructions before opening” into German for a parcel label.",
+    "required": [],
+    "useful": [],
+    "prohibited": ["documentation-writing", "i18n-localization"]
+  },
+  {
+    "id": "architecture-public-service-contracts-1",
+    "domain": "architecture",
+    "family": "public-service-contracts",
+    "split": "development",
+    "prompt": "Design a REST API that lets consumers retry creating a payment without charging twice. Define the key lifetime and response when the payload changes.",
+    "required": ["api-design"],
+    "useful": [],
+    "prohibited": ["graphql-api"]
+  },
+  {
+    "id": "architecture-public-service-contracts-2",
+    "domain": "architecture",
+    "family": "public-service-contracts",
+    "split": "development",
+    "prompt": "Design a cursor for an appointments endpoint where new appointments can arrive between page requests. Specify ordering and cursor validation.",
+    "required": ["api-design"],
+    "useful": [],
+    "prohibited": ["sql-optimization"]
+  },
+  {
+    "id": "architecture-public-service-contracts-3",
+    "domain": "architecture",
+    "family": "public-service-contracts",
+    "split": "development",
+    "prompt": "We need a consistent error envelope across three HTTP APIs. Propose a shape for field errors and trace IDs and document examples for existing clients.",
+    "required": ["api-design"],
+    "useful": ["documentation-writing"],
+    "prohibited": []
+  },
+  {
+    "id": "architecture-public-service-contracts-4",
+    "domain": "architecture",
+    "family": "public-service-contracts",
+    "split": "development",
+    "prompt": "Clients still send a deprecated resource field. Sketch an endpoint versioning plan and define what the old and new representations should promise.",
+    "required": ["api-design"],
+    "useful": [],
+    "prohibited": ["refactoring"]
+  },
+  {
+    "id": "architecture-incremental-schema-evolution-1",
+    "domain": "architecture",
+    "family": "incremental-schema-evolution",
+    "split": "development",
+    "prompt": "Plan a reversible Postgres migration to turn one nullable status field into two required fields without breaking old application versions.",
+    "required": ["database-migrations"],
+    "useful": [],
+    "prohibited": ["sql-optimization"]
+  },
+  {
+    "id": "architecture-incremental-schema-evolution-2",
+    "domain": "architecture",
+    "family": "incremental-schema-evolution",
+    "split": "development",
+    "prompt": "Our schema still stores the first phone number directly on the account. Migrate to a phone_numbers table while old instances can keep writing during deploy.",
+    "required": ["database-migrations"],
+    "useful": [],
+    "prohibited": ["api-design"]
+  },
+  {
+    "id": "architecture-incremental-schema-evolution-3",
+    "domain": "architecture",
+    "family": "incremental-schema-evolution",
+    "split": "development",
+    "prompt": "Add a unique index to a busy table with historical duplicates. Outline the cleanup, concurrent build, and rollback steps.",
+    "required": ["database-migrations"],
+    "useful": ["sql-optimization"],
+    "prohibited": []
+  },
+  {
+    "id": "architecture-incremental-schema-evolution-4",
+    "domain": "architecture",
+    "family": "incremental-schema-evolution",
+    "split": "development",
+    "prompt": "We're splitting a column and need the backfill to resume after interruption. Design the migration steps so reruns don't overwrite newer writes.",
+    "required": ["database-migrations"],
+    "useful": [],
+    "prohibited": ["data-analysis"]
+  },
+  {
+    "id": "architecture-behavior-preserving-boundaries-1",
+    "domain": "architecture",
+    "family": "behavior-preserving-boundaries",
+    "split": "validation",
+    "prompt": "The importer mixes parsing, validation, and callbacks in one method. Extract boundaries that preserve callback order and the exact errors callers observe.",
+    "required": ["refactoring"],
+    "useful": [],
+    "prohibited": ["api-design"]
+  },
+  {
+    "id": "architecture-behavior-preserving-boundaries-2",
+    "domain": "architecture",
+    "family": "behavior-preserving-boundaries",
+    "split": "validation",
+    "prompt": "We have two copies of pricing logic in a monolith. Consolidate them behind one internal interface while keeping each caller's rounding behavior.",
+    "required": ["refactoring"],
+    "useful": [],
+    "prohibited": ["database-migrations"]
+  },
+  {
+    "id": "architecture-behavior-preserving-boundaries-3",
+    "domain": "architecture",
+    "family": "behavior-preserving-boundaries",
+    "split": "validation",
+    "prompt": "Separate serialization from business rules in this module while preserving the current wire representation byte for byte.",
+    "required": ["refactoring"],
+    "useful": [],
+    "prohibited": ["graphql-api"]
+  },
+  {
+    "id": "architecture-behavior-preserving-boundaries-4",
+    "domain": "architecture",
+    "family": "behavior-preserving-boundaries",
+    "split": "validation",
+    "prompt": "This refactor moves audit events into a helper. Identify the call order that existing callers depend on and restructure the helper without changing it.",
+    "required": ["refactoring"],
+    "useful": ["code-review"],
+    "prohibited": []
+  },
+  {
+    "id": "architecture-change-review-and-tradeoffs-1",
+    "domain": "architecture",
+    "family": "change-review-and-tradeoffs",
+    "split": "validation",
+    "prompt": "Review this diff for whether old clients can still read records created by the new app. Point out missing tests and leave actionable comments.",
+    "required": ["code-review"],
+    "useful": [],
+    "prohibited": ["database-migrations"]
+  },
+  {
+    "id": "architecture-change-review-and-tradeoffs-2",
+    "domain": "architecture",
+    "family": "change-review-and-tradeoffs",
+    "split": "validation",
+    "prompt": "The PR moves the retry decision to each HTTP client. Review the patch for inconsistent retry semantics and identify concrete call sites that could regress.",
+    "required": ["code-review"],
+    "useful": ["api-design"],
+    "prohibited": []
+  },
+  {
+    "id": "architecture-change-review-and-tradeoffs-3",
+    "domain": "architecture",
+    "family": "change-review-and-tradeoffs",
+    "split": "validation",
+    "prompt": "Can you inspect this PR's module dependency changes for a new cycle? Comment against the lines that introduce it.",
+    "required": ["code-review"],
+    "useful": [],
+    "prohibited": ["kubernetes-ops"]
+  },
+  {
+    "id": "architecture-change-review-and-tradeoffs-4",
+    "domain": "architecture",
+    "family": "change-review-and-tradeoffs",
+    "split": "validation",
+    "prompt": "What is a monolith in ancient architecture? I mean a monument cut from a single block of stone.",
+    "required": [],
+    "useful": [],
+    "prohibited": ["api-design", "database-migrations"]
+  },
+  {
+    "id": "data-aggregation-and-charts-1",
+    "domain": "data",
+    "family": "aggregation-and-charts",
+    "split": "development",
+    "prompt": "We have kiosk check-ins with multiple rows per visit. Show daily unique visitors and label the weeks affected by partial exports.",
+    "required": ["data-analysis"],
+    "useful": [],
+    "prohibited": ["machine-learning"]
+  },
+  {
+    "id": "data-aggregation-and-charts-2",
+    "domain": "data",
+    "family": "aggregation-and-charts",
+    "split": "development",
+    "prompt": "Make a chart that compares delivery time distributions across carriers, showing sample counts for carriers with few deliveries.",
+    "required": ["data-analysis"],
+    "useful": [],
+    "prohibited": ["sql-optimization"]
+  },
+  {
+    "id": "data-aggregation-and-charts-3",
+    "domain": "data",
+    "family": "aggregation-and-charts",
+    "split": "development",
+    "prompt": "I have CSVs exported from two monitoring tools. Reconcile timestamps to the same timezone and summarize how much the measured counts disagree per hour.",
+    "required": ["data-analysis"],
+    "useful": [],
+    "prohibited": ["logging-observability"]
+  },
+  {
+    "id": "data-aggregation-and-charts-4",
+    "domain": "data",
+    "family": "aggregation-and-charts",
+    "split": "development",
+    "prompt": "Compare year-over-year attendance without including the currently incomplete month. The plot should show which venues have missing weeks.",
+    "required": ["data-analysis"],
+    "useful": [],
+    "prohibited": ["machine-learning"]
+  },
+  {
+    "id": "data-data-reconciliation-1",
+    "domain": "data",
+    "family": "data-reconciliation",
+    "split": "development",
+    "prompt": "Match vendor and internal records in pandas when one file pads invoice IDs with zeroes. Report how many rows match, which keys are duplicated, and which rows are unmatched on each side.",
+    "required": ["data-analysis"],
+    "useful": [],
+    "prohibited": ["sql-optimization"]
+  },
+  {
+    "id": "data-data-reconciliation-2",
+    "domain": "data",
+    "family": "data-reconciliation",
+    "split": "development",
+    "prompt": "Do these survey columns disagree because the values were recoded or because the respondents differ? Build a cross-tab on the overlapping respondent IDs.",
+    "required": ["data-analysis"],
+    "useful": [],
+    "prohibited": ["machine-learning"]
+  },
+  {
+    "id": "data-data-reconciliation-3",
+    "domain": "data",
+    "family": "data-reconciliation",
+    "split": "development",
+    "prompt": "Determine whether the drop in our reported active member count can be explained by a codebook change. I can supply monthly extracts before and after the switch.",
+    "required": ["data-analysis"],
+    "useful": [],
+    "prohibited": ["database-migrations"]
+  },
+  {
+    "id": "data-data-reconciliation-4",
+    "domain": "data",
+    "family": "data-reconciliation",
+    "split": "development",
+    "prompt": "On a rapproché deux exports à la main. Peux-tu produire avec pandas un tableau des écarts de montant par facture, au centime près ?",
+    "required": ["data-analysis"],
+    "useful": [],
+    "prohibited": ["performance-profiling"]
+  },
+  {
+    "id": "data-model-quality-and-cohorts-1",
+    "domain": "data",
+    "family": "model-quality-and-cohorts",
+    "split": "validation",
+    "prompt": "A model trained on summer purchases underestimates December refunds. Set up an evaluation by month to measure seasonal drift and compare against a baseline.",
+    "required": ["machine-learning"],
+    "useful": ["data-analysis"],
+    "prohibited": []
+  },
+  {
+    "id": "data-model-quality-and-cohorts-2",
+    "domain": "data",
+    "family": "model-quality-and-cohorts",
+    "split": "validation",
+    "prompt": "I have a model score for each claim. How do I check whether claims scored around 0.2 really occur about 20% of the time, especially for small cohorts?",
+    "required": ["machine-learning"],
+    "useful": [],
+    "prohibited": ["sql-optimization"]
+  },
+  {
+    "id": "data-model-quality-and-cohorts-3",
+    "domain": "data",
+    "family": "model-quality-and-cohorts",
+    "split": "validation",
+    "prompt": "Can we tell if adding the text feature helps estimate refund risk? Design an ablation and make sure the original and augmented models see the same folds.",
+    "required": ["machine-learning"],
+    "useful": [],
+    "prohibited": ["python-testing"]
+  },
+  {
+    "id": "data-model-quality-and-cohorts-4",
+    "domain": "data",
+    "family": "model-quality-and-cohorts",
+    "split": "validation",
+    "prompt": "We want model performance for rare equipment types, but our test set is sparse. Design a way to report the uncertainty and avoid treating tiny groups as reliable.",
+    "required": ["machine-learning"],
+    "useful": ["data-analysis"],
+    "prohibited": []
+  },
+  {
+    "id": "data-figures-without-analysis-1",
+    "domain": "data",
+    "family": "figures-without-analysis",
+    "split": "validation",
+    "prompt": "Alphabetize “accuracy”, “recall”, and “precision” in my existing slide headings.",
+    "required": [],
+    "useful": [],
+    "prohibited": ["data-analysis", "machine-learning"]
+  },
+  {
+    "id": "data-figures-without-analysis-2",
+    "domain": "data",
+    "family": "figures-without-analysis",
+    "split": "validation",
+    "prompt": "I need a first name for a fantasy character who keeps a ledger. Two ideas please.",
+    "required": [],
+    "useful": [],
+    "prohibited": ["sql-optimization", "database-migrations"]
+  },
+  {
+    "id": "data-figures-without-analysis-3",
+    "domain": "data",
+    "family": "figures-without-analysis",
+    "split": "validation",
+    "prompt": "What does “on average” mean in the sentence “we meet twice a month on average”? Explain it to a child.",
+    "required": [],
+    "useful": [],
+    "prohibited": ["data-analysis", "logging-observability"]
+  },
+  {
+    "id": "data-figures-without-analysis-4",
+    "domain": "data",
+    "family": "figures-without-analysis",
+    "split": "validation",
+    "prompt": "Translate “train station” and “test ticket” into Japanese for my vocabulary list.",
+    "required": [],
+    "useful": [],
+    "prohibited": ["machine-learning", "python-testing"]
+  },
+  {
+    "id": "ios-swiftui-navigation-1",
+    "domain": "ios",
+    "family": "swiftui-navigation",
+    "split": "development",
+    "prompt": "This SwiftUI app presents a sheet from inside a list. Make the sheet open the selected row and reset its selection on dismiss.",
+    "required": ["mobile-ios"],
+    "useful": [],
+    "prohibited": ["mobile-android"]
+  },
+  {
+    "id": "ios-swiftui-navigation-2",
+    "domain": "ios",
+    "family": "swiftui-navigation",
+    "split": "development",
+    "prompt": "Design a NavigationStack route for opening a detail view from an iOS deep link even when the user hasn't visited the parent list.",
+    "required": ["mobile-ios"],
+    "useful": [],
+    "prohibited": ["frontend-ui"]
+  },
+  {
+    "id": "ios-swiftui-navigation-3",
+    "domain": "ios",
+    "family": "swiftui-navigation",
+    "split": "development",
+    "prompt": "When I switch SwiftUI tabs, I want each tab to remember how far the user navigated. How should I represent each tab's path?",
+    "required": ["mobile-ios"],
+    "useful": [],
+    "prohibited": ["react-performance"]
+  },
+  {
+    "id": "ios-swiftui-navigation-4",
+    "domain": "ios",
+    "family": "swiftui-navigation",
+    "split": "development",
+    "prompt": "Na tela SwiftUI, quero fechar o modal só quando o salvamento terminar, mantendo o formulário visível se der erro.",
+    "required": ["mobile-ios"],
+    "useful": [],
+    "prohibited": ["mobile-android"]
+  },
+  {
+    "id": "ios-ios-build-and-runtime-triage-1",
+    "domain": "ios",
+    "family": "ios-build-and-runtime-triage",
+    "split": "development",
+    "prompt": "The iOS archive compiles on my machine but Xcode says a framework is missing for the simulator. Help compare the binary slices and linking settings.",
+    "required": ["mobile-ios"],
+    "useful": ["debugging"],
+    "prohibited": []
+  },
+  {
+    "id": "ios-ios-build-and-runtime-triage-2",
+    "domain": "ios",
+    "family": "ios-build-and-runtime-triage",
+    "split": "development",
+    "prompt": "The app crashes only when opening a second SwiftUI window. Read the symbolicated stack and trace which state object is absent.",
+    "required": ["mobile-ios"],
+    "useful": ["debugging"],
+    "prohibited": []
+  },
+  {
+    "id": "ios-ios-build-and-runtime-triage-3",
+    "domain": "ios",
+    "family": "ios-build-and-runtime-triage",
+    "split": "development",
+    "prompt": "Xcode picks the wrong signing team for an iOS app extension. Where should the project settings differ between the app and extension?",
+    "required": ["mobile-ios"],
+    "useful": [],
+    "prohibited": ["ci-pipelines"]
+  },
+  {
+    "id": "ios-ios-build-and-runtime-triage-4",
+    "domain": "ios",
+    "family": "ios-build-and-runtime-triage",
+    "split": "development",
+    "prompt": "Our SwiftUI preview fails after splitting a package target because it can't load assets. How should the preview access packaged resources?",
+    "required": ["mobile-ios"],
+    "useful": [],
+    "prohibited": ["mobile-android"]
+  },
+  {
+    "id": "ios-native-view-state-1",
+    "domain": "ios",
+    "family": "native-view-state",
+    "split": "validation",
+    "prompt": "The SwiftUI form discards an unsaved draft whenever its parent refreshes. How should I arrange state ownership so the draft survives without committing it early?",
+    "required": ["mobile-ios"],
+    "useful": [],
+    "prohibited": ["frontend-ui"]
+  },
+  {
+    "id": "ios-native-view-state-2",
+    "domain": "ios",
+    "family": "native-view-state",
+    "split": "validation",
+    "prompt": "Two SwiftUI views need to reflect the same selection. Show which view should own it and which should receive a binding.",
+    "required": ["mobile-ios"],
+    "useful": [],
+    "prohibited": ["react-performance"]
+  },
+  {
+    "id": "ios-native-view-state-3",
+    "domain": "ios",
+    "family": "native-view-state",
+    "split": "validation",
+    "prompt": "An iOS view shows the previous account's data briefly when I switch accounts. Help isolate what triggers SwiftUI to reuse state and fix it.",
+    "required": ["mobile-ios"],
+    "useful": ["debugging"],
+    "prohibited": []
+  },
+  {
+    "id": "ios-native-view-state-4",
+    "domain": "ios",
+    "family": "native-view-state",
+    "split": "validation",
+    "prompt": "SwiftUIで、入力が空のときに保存ボタンを無効化して、別の画面で変更された値もフォームに反映したいです。",
+    "required": ["mobile-ios"],
+    "useful": [],
+    "prohibited": ["mobile-android"]
+  },
+  {
+    "id": "ios-ios-keywords-outside-native-work-1",
+    "domain": "ios",
+    "family": "ios-keywords-outside-native-work",
+    "split": "validation",
+    "prompt": "The marketing copy mentions iOS and SwiftUI, but I just need a GitHub Actions workflow that checks Markdown links in the website repo.",
+    "required": ["ci-pipelines"],
+    "useful": [],
+    "prohibited": ["mobile-ios"]
+  },
+  {
+    "id": "ios-ios-keywords-outside-native-work-2",
+    "domain": "ios",
+    "family": "ios-keywords-outside-native-work",
+    "split": "validation",
+    "prompt": "Write an alliterative tagline for an iOS-themed meetup. We aren't announcing a project or building an app.",
+    "required": [],
+    "useful": [],
+    "prohibited": ["mobile-ios", "mobile-android"]
+  },
+  {
+    "id": "ios-ios-keywords-outside-native-work-3",
+    "domain": "ios",
+    "family": "ios-keywords-outside-native-work",
+    "split": "validation",
+    "prompt": "“Swift” is the title of our bird club newsletter. Suggest a more descriptive subtitle.",
+    "required": [],
+    "useful": [],
+    "prohibited": ["mobile-ios", "performance-profiling"]
+  },
+  {
+    "id": "ios-ios-keywords-outside-native-work-4",
+    "domain": "ios",
+    "family": "ios-keywords-outside-native-work",
+    "split": "validation",
+    "prompt": "The heading happens to say “iOS installation.” Copyedit the supplied install instructions for consistency and keep every technical step intact.",
+    "required": ["documentation-writing"],
+    "useful": [],
+    "prohibited": ["mobile-ios"]
+  }
+]

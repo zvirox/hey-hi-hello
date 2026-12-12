@@ -82,10 +82,11 @@ function buildConfigSchema() {
   });
 
   const RankingSectionSchema = z.object({
-    // Key name kept for config compatibility: "bm25" selects the built-in
-    // coverage-based keyword scorer (it is not TF-IDF/BM25); "hybrid" is
-    // reserved and currently parsed only.
-    strategy: z.enum(["bm25", "hybrid"]).default("bm25"),
+    strategy: z
+      .enum(["lexical", "bm25", "hybrid"])
+      .default("lexical")
+      .transform((strategy) => (strategy === "bm25" ? "lexical" : strategy)),
+    lexical_mode: z.enum(["baseline", "enhanced"]).default("baseline"),
     minimum_score: z.coerce.number().int().min(0).max(100).default(55),
     primary_limit: z.coerce.number().int().min(1).max(50).default(5),
     supporting_limit: z.coerce.number().int().min(0).max(50).default(3),
@@ -171,7 +172,8 @@ const SAFETY_DEFAULTS = {
 };
 
 const RANKING_DEFAULTS = {
-  strategy: "bm25" as const,
+  strategy: "lexical" as const,
+  lexical_mode: "baseline" as const,
   minimum_score: 55,
   primary_limit: 5,
   supporting_limit: 3,

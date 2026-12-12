@@ -825,6 +825,30 @@ describe("status command", () => {
 });
 
 describe("inventory and explain commands", () => {
+  it("uses the configured lexical mode for both rank and explain", () => {
+    writeSkill(project, ".agents/skills/docker", "name: docker\ndescription: Docker containers");
+    const config = path.join(project, "routing.yaml");
+    fs.writeFileSync(config, "ranking:\n  strategy: bm25\n  lexical_mode: enhanced\n");
+    const defaultRank = run(["rank", "use skill docker", "--json"]);
+    expectOk(defaultRank);
+    expect(parseJson(defaultRank).selected).not.toEqual([
+      expect.objectContaining({ reason: "Explicit skill request" }),
+    ]);
+    const rank = run(["rank", "use skill docker", "--config", config, "--json"]);
+    expectOk(rank);
+    expect(parseJson(rank).selected).toEqual([expect.objectContaining({ score: 100 })]);
+    const explanation = run([
+      "explain",
+      "docker",
+      "use skill docker",
+      "--config",
+      config,
+      "--json",
+    ]);
+    expectOk(explanation);
+    expect(parseJson(explanation).reason).toBe("Explicit skill request");
+  });
+
   it("lists skills with scope, trust, and location, and marks vaulted ones", () => {
     writeSkill(
       home,

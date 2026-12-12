@@ -4,15 +4,14 @@
  * Runs the real pipeline (scan + rank) against tests/eval/skills with an
  * isolated HOME and cwd, so the result depends only on this repository.
  *
- * Two prompt sets share the same synthetic skills:
+ * Two historical prompt sets share the same synthetic skills:
  *
- *   npm run eval           tuning set + held-out set, printed separately
+ *   npm run eval           tuning set + validation set, printed separately
  *   npm run eval:tuning    tuning set only (the set fixes may be tuned on)
- *   npm run eval:heldout   held-out set only (never tune against this)
+ *   npm run eval:heldout   historical validation set only (legacy command name)
  *
- * The held-out prompts were written without looking at the ranker's
- * synonym/stop-word lists. If a change is only justified by held-out
- * misses, it belongs in a new held-out batch first — not in the ranker.
+ * These prompts were inspected during v1 development. The independent V2
+ * blind release gate is a separate command.
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -47,7 +46,7 @@ function loadCases(file: string): EvalCase[] {
 
 const SETS: Record<string, { label: string; file: string }> = {
   tuning: { label: "Tuning set", file: path.join(here, "prompts.json") },
-  heldout: { label: "Held-out set", file: path.join(here, "heldout", "prompts.json") },
+  heldout: { label: "Historical validation set", file: path.join(here, "heldout", "prompts.json") },
 };
 
 function formatSelected(selected: RankedSkill[]): string {

@@ -1,6 +1,6 @@
 # ADR 0009 — Ranking strategy naming: `lexical`, with `bm25` alias
 
-- **Status:** Accepted (direction; implementation in V2-P2)
+- **Status:** Accepted and implemented in V2-P2
 - **Date:** 2026-12-09
 
 ## Context
@@ -20,6 +20,6 @@ per ADR 0001's ablation rule, gets its own honest name in a later ADR.
 
 ## Consequences
 
-- Existing config files keep working unchanged (`bm25` parses today).
-- `doctor`/config reporting shows the canonical name.
-- Until V2-P2 lands, docs keep the current explanatory note.
+- Existing `bm25` config files are read as `lexical` without rewriting them.
+- Config reporting shows the canonical name.
+- `ranking.lexical_mode` defaults to `baseline`. Users can explicitly select `enhanced` during evaluation.

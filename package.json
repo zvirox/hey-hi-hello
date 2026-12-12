@@ -1,7 +1,7 @@
 {
   "name": "hey-hi-hello",
-  "version": "1.0.9",
-  "description": "Cross-agent skill discovery, local BM25 ranking, and activation router for AI coding agents",
+  "version": "1.1.0",
+  "description": "Cross-agent skill discovery, local lexical ranking, and activation router for AI coding agents",
   "license": "MIT",
   "author": "zvirox",
   "type": "module",
@@ -25,7 +25,7 @@
     "cursor",
     "opencode",
     "skill-router",
-    "bm25"
+    "lexical-search"
   ],
   "publishConfig": {
     "access": "public"
@@ -35,10 +35,14 @@
     "dev": "tsx src/cli.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "eval": "tsx tests/eval/run.ts",
-    "eval:tuning": "tsx tests/eval/run.ts tuning",
-    "eval:heldout": "tsx tests/eval/run.ts heldout",
-    "benchmark": "npm run build && tsx tests/benchmarks/run.ts",
+    "eval": "node --import tsx tests/eval/run.ts",
+    "eval:tuning": "node --import tsx tests/eval/run.ts tuning",
+    "eval:heldout": "node --import tsx tests/eval/run.ts heldout",
+    "eval:development": "node --import tsx tests/eval/lexical.ts development",
+    "eval:validation": "node --import tsx tests/eval/lexical.ts validation",
+    "eval:ablation": "node --import tsx tests/eval/lexical.ts ablations",
+    "eval:blind": "node --import tsx tests/eval/lexical.ts release-gate",
+    "benchmark": "npm run build && node --import tsx tests/benchmarks/run.ts",
     "pretest": "npm run build",
     "lint": "biome check .",
     "format": "biome check --write .",

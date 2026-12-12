@@ -362,7 +362,7 @@ function printConfig(report: ConfigReport): void {
     `  vault       ${config.vault.enabled ? "enabled" : "disabled"} · ${sanitizeDisplay(report.derived.vaultPath)}`,
   );
   writeText(
-    `  ranking     ${ranking.strategy} · min ${ranking.minimum_score} · primary ${ranking.primary_limit}` +
+    `  ranking     ${ranking.strategy} (${ranking.lexical_mode}) · min ${ranking.minimum_score} · primary ${ranking.primary_limit}` +
       ` · supporting ${ranking.supporting_limit} · max ${ranking.max_activated}` +
       ` · ${formatTokens(ranking.max_context_tokens)} tokens`,
   );
@@ -778,6 +778,7 @@ program
       });
 
       const ranked = rankSkills(task, scan.skills, {
+        mode: loaded.config.ranking.lexical_mode,
         topK,
         minScore,
         strictTrust,
@@ -952,6 +953,8 @@ program
       const loaded = loadAppConfig(opts.config);
       const scan = scanSkills({ cwd, config: loaded.config });
       const ranked = rankSkills(prompt, scan.skills, {
+        mode: loaded.config.ranking.lexical_mode,
+        strictTrust: loaded.config.safety.strict_trust,
         topK: loaded.config.ranking.primary_limit,
         minScore: loaded.config.ranking.minimum_score,
         cwd,

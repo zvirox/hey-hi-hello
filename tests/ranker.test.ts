@@ -1,6 +1,10 @@
+import fs from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_MIN_SCORE, rankSkills, scoreBand, tokenize } from "../src/ranker.js";
+import { splitIdentifiers } from "../src/task-envelope.js";
 import type { SkillRecord } from "../src/types.js";
+import { cleanup, makeTempDir } from "./helpers.js";
 
 function skill(overrides: Partial<SkillRecord> = {}): SkillRecord {
   return {
@@ -79,6 +83,127 @@ describe("tokenize", () => {
 });
 
 describe("rankSkills", () => {
+  it("keeps a single capital prefix attached while splitting acronym boundaries", () => {
+    expect(splitIdentifiers("OAuthClient XCode HTTPRequest parseXMLFile")).toBe(
+      "OAuth Client XCode HTTP Request parse XML File",
+    );
+  });
+
+  it("requires independent evidence before promoting an incidental OAuth mention", () => {
+    const auth = skill({
+      id: "auth-security",
+      name: "auth-security",
+      description: "Implement authentication using OAuth flows",
+      tags: ["auth", "oauth"],
+    });
+    const options = { mode: "enhanced", budgets: {} } as const;
+    const incidental = rankSkills(
+      "Suggest friendlier alternatives for a workshop title mentioning OAuth",
+      [auth],
+      options,
+    );
+    expect(incidental.selected).toEqual([]);
+    expect(incidental.nearMisses[0]?.matchedTerms).toEqual(["oauth"]);
+    expect(rankSkills("Implement OAuth flows", [auth], options).selected[0]?.skill.id).toBe(
+      auth.id,
+    );
+  });
+
+  it("ranks independent facets without averaging their evidence", () => {
+    const inventory = [
+      skill({ id: "rust", name: "Rust borrowing", description: "Rust borrow checker errors" }),
+      skill({
+        id: "docs",
+        name: "README documentation",
+        description: "Write README documentation",
+      }),
+    ];
+    const result = rankSkills("fix rust borrowing; write README documentation", inventory, {
+      mode: "enhanced",
+    });
+    expect(result.selected.map(({ skill }) => skill.id).sort()).toEqual(["docs", "rust"]);
+  });
+
+  it("uses identifier parts and a corroborated typo instead of a speculative match", () => {
+    const target = skill({
+      id: "container-build",
+      name: "Docker container build",
+      description: "Docker container build",
+      tags: ["deployment"],
+    });
+    const query = "DockerContianerBuilder";
+    expect(rankSkills(query, [target], { mode: "enhanced" }).selected[0]?.skill.id).toBe(target.id);
+    expect(rankSkills(query, [target], { mode: "baseline" }).selected).toEqual([]);
+    expect(rankSkills("contianer", [target], { mode: "enhanced" }).selected).toEqual([]);
+  });
+
+  it("honors explicit exclusions and never bypasses eligibility for explicit requests", () => {
+    const target = skill({ id: "docker", name: "Docker", description: "Docker container" });
+    expect(
+      rankSkills("docker container; do not use skill docker", [target], { mode: "enhanced" })
+        .selected,
+    ).toEqual([]);
+    expect(
+      rankSkills("use skill docker", [target], { mode: "enhanced" }).selected[0]?.skill.id,
+    ).toBe("docker");
+    expect(
+      rankSkills("use skill docker", [target], { mode: "enhanced", strictTrust: true }).selected,
+    ).toEqual([]);
+  });
+
+  it("abstains on context-free follow-ups even if a description solicits them", () => {
+    const bait = skill({ id: "continue", name: "continue go ahead same again do it" });
+    for (const prompt of ["do it", "go ahead", "same again", "continue"]) {
+      expect(rankSkills(prompt, [bait], { mode: "enhanced" }).selected).toEqual([]);
+    }
+  });
+
+  it("uses skill metadata negative triggers as vetoes only", () => {
+    const target = skill({
+      id: "containers",
+      name: "Docker container builds",
+      description: "Docker container builds",
+      extraFrontmatter: { negative_triggers: ["food storage"] },
+    });
+    expect(
+      rankSkills("Docker container builds for food storage", [target], { mode: "enhanced" })
+        .selected,
+    ).toEqual([]);
+    expect(
+      rankSkills("Docker container builds", [target], { mode: "enhanced" }).selected,
+    ).toHaveLength(1);
+  });
+
+  it("uses only corroborated project hints and caps the score change at four points", () => {
+    const cwd = makeTempDir("hhh-manifest-rank-");
+    try {
+      const target = skill({
+        id: "react-tuning",
+        name: "React performance",
+        description: "React component performance",
+      });
+      const score = () =>
+        rankSkills("React navigation very slowly", [target], { cwd, mode: "enhanced" })
+          .candidates[0]?.score;
+      const base = score();
+      fs.writeFileSync(path.join(cwd, "package.json"), '{"dependencies":{"react":"1"}}');
+      expect(score()).toBe(Number(base) + 4);
+      expect(rankSkills("navigation", [target], { cwd, mode: "enhanced" }).candidates).toEqual([]);
+      fs.writeFileSync(path.join(cwd, "package.json"), " ".repeat(65_537));
+      expect(score()).toBe(base);
+    } finally {
+      cleanup(cwd);
+    }
+  });
+
+  it("does not activate on a skill request quoted in another task", () => {
+    const target = skill({ id: "docker", name: "Docker", description: "Docker container" });
+    const result = rankSkills('Describe the phrase "use skill docker"', [target], {
+      mode: "enhanced",
+    });
+    expect(result.candidates[0]?.reason).not.toBe("Explicit skill request");
+  });
+
   it("matches frontend ui to frontend-ui", () => {
     const result = rankSkills(
       "frontend ui",

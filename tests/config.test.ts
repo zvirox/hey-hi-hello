@@ -51,11 +51,20 @@ describe("DEFAULT_CONFIG", () => {
   it("accepts an empty document and fills every section", () => {
     const parsed = getConfigSchema().parse({});
     expect(parsed.safety.trusted_directories).toEqual([]);
-    expect(parsed.ranking.strategy).toBe("bm25");
+    expect(parsed.ranking.strategy).toBe("lexical");
   });
 });
 
 describe("loadConfig", () => {
+  it("normalizes existing bm25 configuration without rewriting it", () => {
+    const yaml = "ranking:\n  strategy: bm25\n  minimum_score: 68\n";
+    const file = writeConfig(yaml);
+    const { config } = loadConfig({ path: file, homeDir: home });
+    expect(config.ranking.strategy).toBe("lexical");
+    expect(config.ranking.minimum_score).toBe(68);
+    expect(fs.readFileSync(file, "utf8")).toBe(yaml);
+  });
+
   it("returns defaults when the file is absent", () => {
     const loaded = loadConfig({ path: path.join(root, "missing.yaml"), homeDir: home });
 

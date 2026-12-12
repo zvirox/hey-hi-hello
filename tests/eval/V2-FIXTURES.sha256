@@ -1,0 +1,4 @@
+# V2-P2 evaluation freeze (2026-12-11). Hash excludes this manifest.
+b53a5cbebf29860fa57831b0120336a4c884f14ecccca1362d3e619fc02b3e4d  public-skills
+6f6022488afcd700ff868956e3ab010991562abd5f5b5f87f5d2a99b6d94159c  blind/prompts.json
+f7cfc8fe76f67e6c7dda1541d880baf5823bc3ace3096550c774f743a9732ea1  labeled-prompts.json

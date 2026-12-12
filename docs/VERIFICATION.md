@@ -7,6 +7,89 @@ hardware: Windows and macOS run in CI on every push, but nobody has installed
 the package on a real Mac or Windows machine yet. The maintainer deferred
 those real-device checks until after v1.0.0.
 
+## V2-P2 lexical evaluation on Linux
+
+On 2026-12-12, `npm run check` completed type checking, lint, build, and all
+18 suites on Linux with Node 26.15.0 in a temporary checkout. **384 tests
+passed and 2 platform-specific tests were skipped.** The CLI tests verified
+that `rank` and `explain` honor enhanced mode and that old `bm25` config still
+loads. Ranking tests covered facet scoring, typo corroboration, explicit
+requests and exclusions, trust, follow-up abstention, negative triggers,
+and bounded manifest hints.
+
+The labeled corpus contains 224 written prompts across 14 domains. Its 56
+intent families are exclusive to either development or validation, with
+112 prompts in each split. Both use the 28 frozen synthetic skills. The
+separate release-gate inventory contains 27 real public skill descriptions
+with pinned upstream commits and license files. A separate author wrote 32
+blind prompts without viewing the ranker, tuning prompts, or results.
+The [fixture hashes](../tests/eval/V2-FIXTURES.sha256) are verified in CI.
+The first blind evaluation ran at the v1.1.0 prerelease gate on 2026-12-12.
+
+| Split and scorer | Candidate required Recall@5 | Selected precision@5 | Selected required Recall@5 | Hit@3 | Negative false activation | Prohibited selections | Empty |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Development, baseline | 89.7% (96/107) | 93.0% (53/57) | 47.7% (51/107) | 49.1% (53/108) | 0/4 | 1 | 55/112 |
+| Development, enhanced | 89.7% (96/107) | 93.1% (54/58) | 49.5% (53/107) | 50.0% (54/108) | 0/4 | 1 | 54/112 |
+| Validation, baseline | 84.6% (66/78) | 75.6% (31/41) | 35.9% (28/78) | 38.8% (31/80) | 4/32 | 3 | 71/112 |
+| Validation, enhanced | 85.9% (67/78) | 76.7% (33/43) | 37.2% (29/78) | 41.3% (33/80) | 4/32 | 3 | 69/112 |
+| Blind, baseline | 88.9% (24/27) | 81.3% (13/16) | 48.1% (13/27) | 48.1% (13/27) | 0/5 | 2 | 16/32 |
+| Blind, enhanced | 88.9% (24/27) | 82.4% (14/17) | 51.9% (14/27) | 51.9% (14/27) | 0/5 | 2 | 16/32 |
+
+Candidate recall measures retrieval before the configured floor and budgets.
+Selected precision treats required and useful skills as relevant. Hit@3
+counts positive prompts with at least one relevant selection in the first
+three. Negative false activation counts prompts with no relevant skills
+where a selection was made. Empty counts include both positive and negative
+prompts. A prohibited label is explicit, and prohibited selections are
+counted individually in the first five selections.
+
+The first enhanced run split `OAuth` into two terms and counted them as
+independent evidence for an authentication skill in a writing task.
+Keeping the identifier intact reduced validation prohibited selections
+from four to three. Regression tests also cover genuine OAuth requests
+and acronym boundaries such as `HTTPRequest`.
+
+The evaluation command now exits with an error if enhanced mode introduces
+a prohibited prompt/skill pair or activates a previously empty negative
+prompt. This comparison checks every selected skill. All three splits passed
+that check. The V2-P2 gate requires a development recall gain without a
+safety regression. The blind results fall short of the later V2-P3 hybrid
+targets, so the enhanced scorer remains experimental.
+
+Removing identifier handling reduced enhanced development Recall@5 from
+53/107 to 51/107. Removing facet splitting, typo recovery, or manifest hints
+gave the same aggregate results as enhanced mode on this split. The harness
+uses an empty project, so its project ablation cannot estimate manifest
+utility. The ranking tests exercise these signals directly.
+
+In the older 30-prompt validation set, both modes returned 15 empty results.
+In 13 empties, an expected skill had lexical evidence below 55. In the other
+two, the expected skill had no lexical evidence, with target descriptions
+12–17 words long. The short descriptions give those two cases limited vocabulary coverage.
+
+The historical tuning set retained 48/50 Hit@3 with 1 empty result, and
+the historical validation set retained 15/30 with 15 empties. The curated
+in-sample benchmark retained 50/50 Hit@3 and 99% Recall@5, with 14/50 empty
+results at the production floor. The v1.1.0 benchmark measured
+1.08 ms mean and 1.94 ms p95 in-process rank time. Median cold start across
+three cache-miss CLI spawns was 91.3 ms for the 28-skill inventory.
+The runtime dependency audit reported zero vulnerabilities.
+
+Reproduce the comparisons and per-domain tables from the repository root.
+
+```sh
+npm run eval:development
+npm run eval:validation
+npm run eval:ablation
+npm run eval
+npm run benchmark
+```
+
+Run `npm run eval:blind` only at the release gate. It verifies the frozen
+inputs and prints aggregate and per-domain metrics for both scorers. Public
+fixture provenance and licenses are indexed in
+[provenance.json](../tests/eval/public-skills/provenance.json).
+
 ## V2-P1 hardening checks on Linux
 
 On 2026-12-10, `npm run check` passed type checking, lint, the build, and

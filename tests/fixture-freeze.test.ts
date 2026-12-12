@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { assertV2FixturesFrozen } from "./eval/frozen-fixtures.js";
 
 /**
  * The 28 synthetic fixtures in tests/eval/skills are frozen as of the
@@ -12,6 +13,10 @@ import { describe, expect, it } from "vitest";
  * with the decision recorded in the commit message.
  */
 describe("eval fixture freeze", () => {
+  it("freezes the V2 labeled and release-gate fixtures", () => {
+    expect(assertV2FixturesFrozen).not.toThrow();
+  });
+
   it("matches the recorded content hash", () => {
     const root = path.resolve("tests/eval/skills");
     const files: string[] = [];

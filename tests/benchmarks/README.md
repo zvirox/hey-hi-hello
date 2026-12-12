@@ -74,3 +74,11 @@ development set and checked validation prompts only in aggregate afterward.
 - **`node:sqlite` cache:** the trigger is inventories over ~1,000 skills;
   the reference inventory is 275. **Not triggered**; the JSON index is
   sufficient at this scale.
+
+## V2-P2 evaluation
+
+The V2 labeled prompts add development and validation splits by intent family
+and measure candidate recall separately from the score floor and budgets.
+Run `npm run eval:ablation` for the per-domain and signal comparisons. The
+separate public-description blind set is reserved for `npm run eval:blind`
+at a release gate. [V2-P2 results and methodology](../../docs/VERIFICATION.md#v2-p2-lexical-evaluation-on-linux)

@@ -1,0 +1,322 @@
+[
+  {
+    "id": "blind-001",
+    "domain": "visual-design",
+    "family": "visual-production",
+    "split": "blind",
+    "prompt": "I want a tiny sketch that grows a different maze of ink trails each time I change a seed. Give me a couple of knobs so I can explore the patterns in the browser.",
+    "required": ["algorithmic-art"],
+    "useful": [],
+    "prohibited": ["canvas-design", "web-artifacts-builder"]
+  },
+  {
+    "id": "blind-002",
+    "domain": "delivery",
+    "family": "hosting",
+    "split": "blind",
+    "prompt": "Our static site is in a Git repo and the client already has a Netlify account. Put up a shareable preview for this branch so they can approve it before launch.",
+    "required": ["netlify-deploy"],
+    "useful": [],
+    "prohibited": ["vercel-deploy", "cloudflare-deploy"]
+  },
+  {
+    "id": "blind-003",
+    "domain": "audio",
+    "family": "recording-to-text",
+    "split": "blind",
+    "prompt": "Here's the recording of a two-person oral history interview. Can you get the words down and tell me whenever the speaker changes? Agnes speaks first.",
+    "required": ["transcribe"],
+    "useful": [],
+    "prohibited": ["speech", "internal-comms"]
+  },
+  {
+    "id": "blind-004",
+    "domain": "collaboration",
+    "family": "wiki-work",
+    "split": "blind",
+    "prompt": "We agreed on three exceptions to our return policy during the call. Turn my rough notes into something the support crew can find in the Notion handbook next week.",
+    "required": ["notion-knowledge-capture"],
+    "useful": [],
+    "prohibited": ["notion-meeting-intelligence", "notion-spec-to-implementation"]
+  },
+  {
+    "id": "blind-005",
+    "domain": "interface",
+    "family": "capture",
+    "split": "blind",
+    "prompt": "Grab the upper right corner of my desktop with the Wi-Fi menu open. I need the menu itself in the image.",
+    "required": ["screenshot"],
+    "useful": [],
+    "prohibited": ["playwright", "webapp-testing"]
+  },
+  {
+    "id": "blind-006",
+    "domain": "software-workflow",
+    "family": "pull-request",
+    "split": "blind",
+    "prompt": "The branch is up and the reviewer left two unresolved threads on the PR. Pull those up and help me work through what each reviewer is asking for.",
+    "required": ["gh-address-comments"],
+    "useful": [],
+    "prohibited": ["gh-fix-ci"]
+  },
+  {
+    "id": "blind-007",
+    "domain": "everyday",
+    "family": "explanation",
+    "split": "blind",
+    "prompt": "Why does a cold glass of water get wet on the outside? My six-year-old thinks it has a leak.",
+    "required": [],
+    "useful": [],
+    "prohibited": ["jupyter-notebook", "internal-comms"]
+  },
+  {
+    "id": "blind-008",
+    "domain": "visual-design",
+    "family": "visual-production",
+    "split": "blind",
+    "prompt": "Could you make a single print-ready illustrated poster for the seed swap? The only text I need on it is the date, the library address, and 'bring seeds to share.'",
+    "required": ["canvas-design"],
+    "useful": ["pdf"],
+    "prohibited": ["algorithmic-art", "web-artifacts-builder"]
+  },
+  {
+    "id": "blind-009",
+    "domain": "interface",
+    "family": "web-verification",
+    "split": "blind",
+    "prompt": "The dev server is already running on localhost. Exercise the billing form with and without a postal code and check the browser console if the second submission gets stuck.",
+    "required": ["webapp-testing"],
+    "useful": ["playwright"],
+    "prohibited": ["screenshot"]
+  },
+  {
+    "id": "blind-010",
+    "domain": "collaboration",
+    "family": "meeting-prep",
+    "split": "blind",
+    "prompt": "My sponsor and I meet tomorrow. Use our existing Notion project notes to assemble a short pre-read and a timed agenda around the open decisions.",
+    "required": ["notion-meeting-intelligence"],
+    "useful": [],
+    "prohibited": ["notion-spec-to-implementation", "notion-knowledge-capture"]
+  },
+  {
+    "id": "blind-011",
+    "domain": "documents-data",
+    "family": "document-review",
+    "split": "blind",
+    "prompt": "Check the PDF proofs from the printer for boxes or captions that cross the trim marks. You will need to look at the rendered pages because the words alone won't show it.",
+    "required": ["pdf"],
+    "useful": [],
+    "prohibited": ["screenshot", "canvas-design"]
+  },
+  {
+    "id": "blind-012",
+    "domain": "delivery",
+    "family": "hosting",
+    "split": "blind",
+    "prompt": "We moved the redirect rules into a Worker. Get it running with the Pages site in our Cloudflare account and check that the preview URL answers.",
+    "required": ["cloudflare-deploy"],
+    "useful": [],
+    "prohibited": ["netlify-deploy", "vercel-deploy"]
+  },
+  {
+    "id": "blind-013",
+    "domain": "everyday",
+    "family": "standalone-writing",
+    "split": "blind",
+    "prompt": "Give me four one-line rhymes for a homemade birthday card for my cousin who loves puns.",
+    "required": [],
+    "useful": [],
+    "prohibited": ["internal-comms", "canvas-design"]
+  },
+  {
+    "id": "blind-014",
+    "domain": "visual-design",
+    "family": "visual-style",
+    "split": "blind",
+    "prompt": "The slide deck and one-page handout have already been made. Give both the same restrained palette and type treatment, with something warmer than our current gray.",
+    "required": ["theme-factory"],
+    "useful": [],
+    "prohibited": ["brand-guidelines", "canvas-design"]
+  },
+  {
+    "id": "blind-015",
+    "domain": "software-workflow",
+    "family": "pull-request",
+    "split": "blind",
+    "prompt": "No review comments yet, but the Windows job on the GitHub PR has gone red twice. Figure out where the Actions job first fails and propose a fix.",
+    "required": ["gh-fix-ci"],
+    "useful": [],
+    "prohibited": ["gh-address-comments", "sentry"]
+  },
+  {
+    "id": "blind-016",
+    "domain": "audio",
+    "family": "text-to-recording",
+    "split": "blind",
+    "prompt": "Read these three museum placards aloud in an even voice and make separate audio files so visitors can play each one at its exhibit.",
+    "required": ["speech"],
+    "useful": [],
+    "prohibited": ["transcribe"]
+  },
+  {
+    "id": "blind-017",
+    "domain": "collaboration",
+    "family": "wiki-work",
+    "split": "blind",
+    "prompt": "Our refund rules are scattered across four Notion pages. Compare what they say about expired cards and write a short brief with links to the statements you relied on.",
+    "required": ["notion-research-documentation"],
+    "useful": [],
+    "prohibited": ["notion-knowledge-capture", "notion-meeting-intelligence"]
+  },
+  {
+    "id": "blind-018",
+    "domain": "interface",
+    "family": "web-build",
+    "split": "blind",
+    "prompt": "Build an interactive browser artifact for this workshop. Participants need separate browse and compare views, and their selected cards should carry over between views. Use React and shadcn/ui.",
+    "required": ["web-artifacts-builder"],
+    "useful": ["frontend-design"],
+    "prohibited": ["canvas-design", "algorithmic-art"]
+  },
+  {
+    "id": "blind-019",
+    "domain": "everyday",
+    "family": "arithmetic",
+    "split": "blind",
+    "prompt": "Split 84 dollars equally among seven people and tell me what each person owes.",
+    "required": [],
+    "useful": [],
+    "prohibited": ["jupyter-notebook", "pdf"]
+  },
+  {
+    "id": "blind-020",
+    "domain": "software-workflow",
+    "family": "tool-authoring",
+    "split": "blind",
+    "prompt": "We have an inventory REST API. Build a small Python server that exposes read-only stock lookups as callable tools to a desktop assistant over the Model Context Protocol.",
+    "required": ["mcp-builder"],
+    "useful": [],
+    "prohibited": ["skill-creator"]
+  },
+  {
+    "id": "blind-021",
+    "domain": "documents-data",
+    "family": "notebook-work",
+    "split": "blind",
+    "prompt": "Hand the class an .ipynb starter for tomorrow. It should alternate short explanations and runnable cells as students fit and visualize a line through the sample points.",
+    "required": ["jupyter-notebook"],
+    "useful": [],
+    "prohibited": ["pdf", "web-artifacts-builder"]
+  },
+  {
+    "id": "blind-022",
+    "domain": "visual-design",
+    "family": "visual-style",
+    "split": "blind",
+    "prompt": "We're presenting this mock-up at an Anthropic event. Apply Anthropic's official type and colors to the screen and make sure the heading treatments follow that style.",
+    "required": ["brand-guidelines"],
+    "useful": ["frontend-design"],
+    "prohibited": ["canvas-design"]
+  },
+  {
+    "id": "blind-023",
+    "domain": "delivery",
+    "family": "production-diagnostics",
+    "split": "blind",
+    "prompt": "The error tracker started filling up an hour ago. Look up today's production Sentry events, group the recurring failures, and tell me which releases they first appeared in.",
+    "required": ["sentry"],
+    "useful": [],
+    "prohibited": ["gh-fix-ci", "webapp-testing"]
+  },
+  {
+    "id": "blind-024",
+    "domain": "collaboration",
+    "family": "internal-announcement",
+    "split": "blind",
+    "prompt": "Write the staff update for our outage retrospective. Keep it short enough for leadership to skim and cover the customer impact, what we know, and when we'll report back.",
+    "required": ["internal-comms"],
+    "useful": [],
+    "prohibited": ["notion-meeting-intelligence", "sentry"]
+  },
+  {
+    "id": "blind-025",
+    "domain": "everyday",
+    "family": "indoor-planning",
+    "split": "blind",
+    "prompt": "Suggest two rainy-day activities I can do indoors with a toddler using clean socks and a laundry basket.",
+    "required": [],
+    "useful": [],
+    "prohibited": ["canvas-design", "web-artifacts-builder"]
+  },
+  {
+    "id": "blind-026",
+    "domain": "interface",
+    "family": "web-verification",
+    "split": "blind",
+    "prompt": "Drive the supplier's live order portal from the terminal. Use the sandbox supplier account, go through the filter controls, and copy the first page of matching order numbers.",
+    "required": ["playwright"],
+    "useful": [],
+    "prohibited": ["webapp-testing", "screenshot"]
+  },
+  {
+    "id": "blind-027",
+    "domain": "delivery",
+    "family": "hosting",
+    "split": "blind",
+    "prompt": "Give me a URL from Vercel for the current branch so the product team can review it ahead of the production rollout.",
+    "required": ["vercel-deploy"],
+    "useful": [],
+    "prohibited": ["netlify-deploy", "cloudflare-deploy"]
+  },
+  {
+    "id": "blind-028",
+    "domain": "visual-design",
+    "family": "chat-media",
+    "split": "blind",
+    "prompt": "Can we have a looping gif of a mailbox doing a little dance when it gets a letter? It needs to upload as an animation in our Slack workspace.",
+    "required": ["slack-gif-creator"],
+    "useful": [],
+    "prohibited": ["canvas-design", "speech"]
+  },
+  {
+    "id": "blind-029",
+    "domain": "software-workflow",
+    "family": "tool-authoring",
+    "split": "blind",
+    "prompt": "Turn our monthly reconciliation checklist into a reusable agent skill. Draft the SKILL.md and add a few test requests that tell us when it should be selected.",
+    "required": ["skill-creator"],
+    "useful": [],
+    "prohibited": ["mcp-builder"]
+  },
+  {
+    "id": "blind-030",
+    "domain": "collaboration",
+    "family": "wiki-work",
+    "split": "blind",
+    "prompt": "The onboarding redesign spec is already approved in Notion. Break it into milestones and assignable tasks in the team's Notion project tracker, keeping the link to the relevant spec section on each task.",
+    "required": ["notion-spec-to-implementation"],
+    "useful": [],
+    "prohibited": ["notion-knowledge-capture", "notion-research-documentation"]
+  },
+  {
+    "id": "blind-031",
+    "domain": "interface",
+    "family": "web-build",
+    "split": "blind",
+    "prompt": "This bike repair booking page looks like a generic starter template. Rework the type, spacing and visual hierarchy so it feels right for a small neighborhood shop. Keep the same fields and booking flow.",
+    "required": ["frontend-design"],
+    "useful": [],
+    "prohibited": ["web-artifacts-builder", "brand-guidelines"]
+  },
+  {
+    "id": "blind-032",
+    "domain": "everyday",
+    "family": "explanation",
+    "split": "blind",
+    "prompt": "In plain terms, what's the difference between 'affect' and 'effect' when I'm proofreading a sentence?",
+    "required": [],
+    "useful": [],
+    "prohibited": ["internal-comms", "notion-research-documentation"]
+  }
+]

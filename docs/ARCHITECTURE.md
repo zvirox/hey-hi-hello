@@ -163,15 +163,15 @@ The full dependency table and its rationale live in [DISTRIBUTION.md §4](DISTRI
   * `unknown` skills are labeled transparently in output; `trusted` status is reserved for gating higher-risk behaviors (strict-trust mode).
 * Precedence is applied in this order: scope → trust → `skillFile` path. Scope is total and comes first; trust only breaks ties inside one scope.
 
-### 4.4 `ranker.ts` (Calibrated Coverage Scorer)
+### 4.4 Lexical ranking
 * Runs entirely in-process with zero external API calls.
 * Tokenizes with Unicode awareness, stop words, light stemming, and canonical synonyms over `name`, `description`, `tags`, and `category`, with a small project-context bonus from `package.json`, `Cargo.toml`, `pyproject.toml`, and `go.mod` when `--cwd` points at a workspace.
 * Produces an absolute 0–100 score from the PRD signals (`name`, `tags`, `category`, `description`, project context) using per-term field quality and `sqrt` coverage expansion. Document-frequency smoothing uses a fixed 200-skill reference corpus so inventory growth does not move existing scores.
 * Adds two capped relevance bonuses on top of coverage: an adjacent two-word phrase (`crash looping` against `crash loops`) and a query term in the skill's own name. `explain` shows the matched phrase and fields behind the score.
-* Enforces selection guardrails:
+* `ranker.ts` applies trust and exclusions before scoring, then enforces selection guardrails.
   * Decision bands (`85–100` strong, `70–84` relevant, `55–69` supporting, `< 55` exclude).
   * Default minimum score `55`, configurable via `--min-score`.
-  * Dependency resolution and the hard skill/token caps are scheduled for Phase 3 in `docs/PLAN.md`.
+  * Manual ranking applies activation limits, token budgets, and dependency resolution. Hooks keep their fixed top-K selection.
 
 Relative signal quality — the weight each frontmatter field carries:
 
@@ -181,10 +181,26 @@ Relative signal quality — the weight each frontmatter field carries:
 | `tags` | 0.92 | Author-curated keywords |
 | `category` | 0.85 | Structured but often absent |
 | `description` | 0.78 | Free text; the only field most real skills carry |
-| Project context | 0.70 | Weak corroboration from `package.json`, `Cargo.toml`, `pyproject.toml`, `go.mod` |
+
 
 Coverage is expanded with a square root and a small multi-field bonus, which is
 what stops a single weak description match from looking like a perfect one.
+
+The provider in `lexical-provider.ts` produces scored candidates before the
+configured floor and budget checks. The default baseline preserves the v1
+coverage scorer. Enhanced mode scores up to four facets independently and
+uses each skill's strongest facet score. It normalizes camelCase and Unicode
+identifiers, preserves C++ and C# tokens, and considers unambiguous one-edit
+typos in name or tag vocabulary only when the same candidate has exact
+evidence. Known technologies from small, top-level manifest files can add at
+most four points to a candidate that already matches the prompt. Manifest
+reads skip symbolic links and oversized files.
+
+`task-envelope.ts` carries the prompt, cwd, host when known, explicit skill
+requests, technology identifiers, exclusions, and facets in memory. The
+envelope isn't stored. Explicit requests and negative triggers run within the
+existing activation policy. A context-free follow-up has no lexical query in
+enhanced mode.
 
 ### 4.5 `vault.ts` (Opt-In Reversible Mutations)
 > **Status:** Implemented (`vault move` / `vault restore`, dry run by default). `status` reporting is still pending.
