@@ -8,6 +8,7 @@ import type {
   DeferReason,
   DeferredSkill,
   DependencyIssue,
+  HybridEvidence,
   RankBand,
   RankedSkill,
   SkillRecord,
@@ -85,6 +86,7 @@ function selectWithinBudgets(
   const deferred: DeferredSkill[] = [];
   const issues: DependencyIssue[] = [];
   const issueDetails = new Set<string>();
+  const covered = new Set<number>();
   let primary = 0;
   let supporting = 0;
   let tokens = 0;
@@ -108,6 +110,10 @@ function selectWithinBudgets(
     }
     if (isPrimary && primary >= budgets.primaryLimit) {
       deferred.push({ skill: item.skill, score: item.score, band, reason: "primary_limit" });
+      continue;
+    }
+    if (!isPrimary && item.evidence && item.evidence.facets.every((facet) => covered.has(facet))) {
+      deferred.push({ skill: item.skill, score: item.score, band, reason: "facet_covered" });
       continue;
     }
     if (!isPrimary && supporting >= budgets.supportingLimit) {
@@ -153,6 +159,7 @@ function selectWithinBudgets(
     }
 
     selected.push(item);
+    for (const facet of item.evidence?.facets ?? []) covered.add(facet);
     selectedIds.add(item.skill.id);
     tokens += item.skill.estimatedTokens;
     if (isPrimary) primary++;
@@ -181,6 +188,7 @@ function selectWithinBudgets(
 function toRanked(item: ScoredCandidate): RankedSkill {
   return {
     skill: item.skill,
+    ...(item.evidence && { evidence: item.evidence }),
     score: item.score,
     matchedTerms: item.matchedTerms,
     matchedFields: item.matchedFields,
@@ -238,6 +246,7 @@ function bounded(value: number | undefined, fallback: number, min: number, max: 
 
 /** Why one skill was or was not selected, including skills the ranker never scored. */
 export interface RankExplanation {
+  evidence?: HybridEvidence;
   skill: SkillRecord;
   eligible: boolean;
   /** Set when the skill was filtered out before scoring. */
@@ -257,13 +266,9 @@ export interface RankExplanation {
   minScore: number;
 }
 
-export function rankSkills(
-  query: string,
-  skills: SkillRecord[],
-  options: RankOptions = {},
-): {
+export interface RankingResult {
   eligibleCount: number;
-  /** Ranked lexical evidence before the selection floor and budgets. */
+  /** Ranked evidence before the selection floor and budgets. */
   candidates: RankedSkill[];
   selected: RankedSkill[];
   nearMisses: RankedSkill[];
@@ -271,7 +276,8 @@ export function rankSkills(
   dependencyIssues: DependencyIssue[];
   explained?: RankExplanation;
   inProcessRankMs: number;
-} {
+}
+export function prepareRanking(query: string, skills: SkillRecord[], options: RankOptions) {
   const start = performance.now();
   const topK = Math.max(1, Math.min(MAX_TOP_K, Math.trunc(options.topK ?? DEFAULT_TOP_K)));
   const minScore = Math.max(0, Math.min(100, options.minScore ?? DEFAULT_MIN_SCORE));
@@ -307,11 +313,51 @@ export function rankSkills(
     return true;
   });
 
-  const scored = lexicalProvider.score(task, eligible, {
-    baseline,
+  return {
+    start,
+    skills,
+    options,
+    task,
+    eligible,
+    suppressedIds,
+    strictTrust,
+    excludeSet,
+    topK,
+    minScore,
+  };
+}
+
+export function rankSkills(
+  query: string,
+  skills: SkillRecord[],
+  options: RankOptions = {},
+): RankingResult {
+  const prepared = prepareRanking(query, skills, options);
+  const scored = lexicalProvider.score(prepared.task, prepared.eligible, {
+    baseline: options.mode !== "enhanced",
     disabledSignals: new Set(options.disabledSignals),
   });
-  const matches = scored.filter((item) => item.matchedTerms.length > 0);
+  return selectRanking(prepared, scored);
+}
+
+export function selectRanking(
+  prepared: ReturnType<typeof prepareRanking>,
+  scored: ScoredCandidate[],
+): RankingResult {
+  const {
+    start,
+    skills,
+    options,
+    eligible,
+    suppressedIds,
+    strictTrust,
+    excludeSet,
+    topK,
+    minScore,
+  } = prepared;
+  const matches = scored.filter(
+    (item) => item.matchedTerms.length > 0 || item.evidence?.semanticRank !== undefined,
+  );
   const candidates = matches.filter((item) => item.score >= minScore);
 
   let selectedCandidates: ScoredCandidate[];
@@ -363,6 +409,7 @@ export function rankSkills(
           skill,
           eligible: true,
           score: scoredItem.score,
+          ...(scoredItem.evidence && { evidence: scoredItem.evidence }),
           band: scoreBand(scoredItem.score),
           matchedTerms: scoredItem.matchedTerms,
           matchedFields: scoredItem.matchedFields,

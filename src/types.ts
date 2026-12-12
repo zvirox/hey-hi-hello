@@ -84,6 +84,7 @@ export interface ResolvedDependency {
 }
 
 export type DeferReason =
+  | "facet_covered"
   | "primary_limit"
   | "supporting_limit"
   | "max_activated"
@@ -100,7 +101,30 @@ export interface DeferredSkill {
   dependencyIssue?: DependencyIssue;
 }
 
+export interface HybridEvidence {
+  lexicalScore: number;
+  lexicalRank?: number;
+  semanticRank?: number;
+  similarity?: number;
+  rrf: number;
+  facets: number[];
+  adjustment: number;
+}
+
+export interface RetrievalReport {
+  requested: "hybrid";
+  used: "lexical" | "hybrid";
+  threshold: number;
+  fallback?: "model_unavailable" | "timeout" | "inference_error";
+  abstention?: "no_evidence" | "below_threshold" | "selection_limits";
+  model?: string;
+  revision?: string;
+  embedded?: number;
+  reused?: number;
+}
+
 export interface RankedSkill {
+  evidence?: HybridEvidence;
   skill: SkillRecord;
   score: number;
   band: RankBand;
@@ -120,6 +144,7 @@ export interface ScanSummary {
 }
 
 export interface RankOutput {
+  retrieval?: RetrievalReport;
   ok: true;
   query: string;
   discoveredCount: number;

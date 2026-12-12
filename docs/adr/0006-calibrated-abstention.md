@@ -21,6 +21,17 @@ scores to selection decisions. `nearMisses` reporting stays.
 Any floor replacement is a behaviour change requiring migration
 notes and regression evidence on all evaluation sets.
 
+## V2-P3 experiment on 2026-12-12
+
+For manual hybrid ranking, use the greater of the lexical score and the
+semantic score. The latter is the floor of 100 times positive cosine similarity
+plus 10 points when both channels retrieved the skill, capped at 100.
+The bonus was chosen on development data. At the default 55 minimum, a
+semantic-only match needs 0.55 and a corroborated match needs 0.45.
+RRF affects ordering only. Existing score bands and budgets still apply.
+These points have no probabilistic interpretation. [Validation](../VERIFICATION.md#v2-p3-hybrid-evaluation-on-linux)
+leaves calibration and any replacement of the default floor open.
+
 ## Consequences
 
 - The 55 floor and its config key keep working unchanged through V2-P2.

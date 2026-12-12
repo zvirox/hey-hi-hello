@@ -824,6 +824,53 @@ describe("status command", () => {
   });
 });
 
+describe("optional semantic routing", () => {
+  it("previews the installer and refuses an offline download", () => {
+    const preview = run(["model", "install", "--json"]);
+    expectOk(preview);
+    expect(parseJson(preview)).toMatchObject({ action: "preview", installed: false });
+    const offline = run(["model", "install", "--offline", "--yes", "--json"]);
+    expect(offline.status).toBe(2);
+    expect(offline.stdout).toMatch(/offline/i);
+    const status = run(["model", "status", "--json"]);
+    expectOk(status);
+    expect(parseJson(status).installed).toBe(false);
+    expect(fs.existsSync(path.join(home, ".hey-hi-hello"))).toBe(false);
+  });
+
+  it("falls back offline for manual hybrid requests and accepts a lexical override", () => {
+    writeSkill(home, ".agents/skills/docs", "name: docs\ndescription: documentation");
+    const config = path.join(home, "config.yaml");
+    fs.writeFileSync(config, "ranking:\n  strategy: hybrid\n");
+    const result = run(["rank", "--strategy", "hybrid", "--stdin", "--no-cache", "--json"], {
+      input: "documentation",
+    });
+    expectOk(result);
+    expect(parseJson(result)).toMatchObject({
+      retrieval: { used: "lexical", fallback: "model_unavailable", threshold: 55 },
+      selected: [{ skill: { id: "docs" } }],
+    });
+    const explain = run(["explain", "docs", "documentation", "--config", config, "--json"]);
+    expectOk(explain);
+    expect(parseJson(explain)).toMatchObject({
+      selected: true,
+      retrieval: { fallback: "model_unavailable" },
+    });
+    const lexical = run([
+      "rank",
+      "documentation",
+      "--strategy",
+      "lexical",
+      "--config",
+      config,
+      "--json",
+    ]);
+    expectOk(lexical);
+    expect(parseJson(lexical).retrieval).toBeUndefined();
+    expect(run(["rank", "documentation", "--strategy", "invalid", "--json"]).status).toBe(2);
+  });
+});
+
 describe("inventory and explain commands", () => {
   it("uses the configured lexical mode for both rank and explain", () => {
     writeSkill(project, ".agents/skills/docker", "name: docker\ndescription: Docker containers");
@@ -1028,6 +1075,29 @@ describe("hook command", () => {
       cwd: project,
       prompt,
     });
+
+  it("keeps hooks on the configured lexical mode when manual strategy is hybrid", () => {
+    writeSkill(
+      home,
+      ".agents/skills/documentation-writing",
+      "name: documentation-writing\ndescription: documentation writing",
+    );
+    const config = path.join(home, "config.yaml");
+    fs.writeFileSync(config, "ranking:\n  strategy: hybrid\n  lexical_mode: baseline\n");
+    const result = run(["hook"], {
+      env: { HEY_HI_HELLO_CONFIG: config },
+      input: event("documentationWriting tutorial"),
+    });
+    expectOk(result);
+    expect(result.stdout).toBe("");
+    fs.writeFileSync(config, "ranking:\n  strategy: hybrid\n  lexical_mode: enhanced\n");
+    const enhanced = run(["hook"], {
+      env: { HEY_HI_HELLO_CONFIG: config },
+      input: event("documentationWriting tutorial"),
+    });
+    expectOk(enhanced);
+    expect(enhanced.stdout).toContain("- documentation-writing");
+  });
 
   it("prints a short hint block with the matching skill files", () => {
     writeSkill(

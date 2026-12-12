@@ -16,11 +16,25 @@ import {
 import { type DoctorReport, runDoctor } from "./doctor.js";
 import { runHook } from "./hook.js";
 import { type HookAgent, parseAgentList, runInit, runInitRefresh } from "./init.js";
-import { type RankExplanation, rankSkills } from "./ranker.js";
+import {
+  type RankExplanation,
+  type RankOptions,
+  type RankingResult,
+  prepareRanking,
+  rankSkills,
+} from "./ranker.js";
 import { scanSkills } from "./scanner.js";
 import { type StatusReport, collectStatus, formatTokens } from "./status.js";
 import { sanitizeDisplay } from "./text.js";
-import type { DeferReason, ErrorOutput, RankOutput, ScanIssue, ScanResult } from "./types.js";
+import type {
+  DeferReason,
+  ErrorOutput,
+  RankOutput,
+  RetrievalReport,
+  ScanIssue,
+  ScanResult,
+  SkillRecord,
+} from "./types.js";
 import type { UpdateOutcome } from "./update.js";
 import { VaultError, type VaultResult, vaultMove, vaultRestore } from "./vault.js";
 
@@ -144,9 +158,31 @@ function printScan(result: ScanResult): void {
   printIssues(result.issues);
 }
 
+async function manualRank(
+  strategy: string,
+  prompt: string,
+  skills: SkillRecord[],
+  options: RankOptions,
+  rebuild = false,
+): Promise<RankingResult & { retrieval?: RetrievalReport }> {
+  if (strategy === "lexical" || strategy === "bm25") return rankSkills(prompt, skills, options);
+  if (strategy !== "hybrid") throw usageError("--strategy must be lexical or hybrid");
+  const { manualHybrid } = await import("./manual-rank.js");
+  return manualHybrid({ prompt, skills, options, homeDir: os.homedir(), rebuild });
+}
+
+function printRetrieval(report?: RetrievalReport): void {
+  if (!report) return;
+  const details = [`Retrieval: ${report.used}`, `minimum ${report.threshold}`];
+  if (report.fallback) details.push(`fallback ${report.fallback}`);
+  if (report.abstention) details.push(`abstained ${report.abstention}`);
+  writeText(details.join(" · "));
+}
+
 function printRank(output: RankOutput, visibility: ResolvedVisibility): void {
   writeText("Hey-Hi-Hello — Skill Routing Report\n");
   writeText(`Task: ${sanitizeDisplay(output.query)}`);
+  printRetrieval(output.retrieval);
   if (visibility.showActivationStatus) {
     const deferredSuffix =
       output.deferred.length > 0 ? ` | Deferred: ${output.deferred.length}` : "";
@@ -482,6 +518,12 @@ function printExplanation(
     );
   }
 
+  if (explanation.evidence && visibility.showReasons) {
+    const e = explanation.evidence;
+    writeText(
+      `  lexical rank ${e.lexicalRank ?? "—"} · lexical score ${e.lexicalScore} · semantic rank ${e.semanticRank ?? "—"} · cosine ${e.similarity?.toFixed(3) ?? "—"} · RRF ${e.rrf.toFixed(5)}`,
+    );
+  }
   if (explanation.selected) {
     writeText(
       explanation.requiredBy !== undefined
@@ -493,7 +535,7 @@ function printExplanation(
     if (explanation.dependencyIssue !== undefined) {
       writeText(`  dependency: ${sanitizeDisplay(explanation.dependencyIssue.detail)}`);
     }
-  } else if (explanation.matchedTerms.length === 0) {
+  } else if (!explanation.evidence && explanation.matchedTerms.length === 0) {
     writeText("  decision: not selected - no query term matched this skill");
   } else {
     writeText(
@@ -604,6 +646,8 @@ export function normalizeArgv(argv: string[]): string[] {
     "--json",
     "--pretty",
     "--strict-trust",
+    "--no-cache",
+    "--strategy",
     "--stdin",
     "--help",
     "-h",
@@ -615,7 +659,14 @@ export function normalizeArgv(argv: string[]): string[] {
     "--config",
   ]);
 
-  const flagsWithValues = new Set(["--top", "-k", "--min-score", "--cwd", "--config"]);
+  const flagsWithValues = new Set([
+    "--strategy",
+    "--top",
+    "-k",
+    "--min-score",
+    "--cwd",
+    "--config",
+  ]);
 
   for (let index = rankIndex + 1; index < argv.length; index++) {
     const argument = argv[index];
@@ -634,7 +685,7 @@ export function normalizeArgv(argv: string[]): string[] {
       continue;
     }
 
-    if (/^-k\d+$/.test(argument)) continue;
+    if (/^-k\d+$/.test(argument) || argument.startsWith("--strategy=")) continue;
 
     if (argument.startsWith("-")) {
       if (knownFlags.has(argument)) continue;
@@ -718,6 +769,7 @@ program
   .command("rank")
   .description("Rank installed skills for a task prompt")
   .argument("[prompt]", "Task prompt to analyze (or use --stdin)")
+  .option("--strategy <name>", "lexical or experimental offline hybrid")
   .option(
     "--stdin",
     "Read the task prompt from stdin instead of a positional argument (safe for shell metacharacters; use a quoted heredoc)",
@@ -738,6 +790,7 @@ program
       prompt: string | undefined,
       opts: {
         stdin: boolean;
+        strategy?: string;
         top?: string;
         minScore?: string;
         cwd: string;
@@ -777,19 +830,26 @@ program
         useCache: opts.cache,
       });
 
-      const ranked = rankSkills(task, scan.skills, {
-        mode: loaded.config.ranking.lexical_mode,
-        topK,
-        minScore,
-        strictTrust,
-        cwd,
-        budgets: rankBudgets(loaded.config.ranking, topOverride),
-        dependencies: loaded.config.dependencies,
-      });
+      const ranked = await manualRank(
+        opts.strategy ?? loaded.config.ranking.strategy,
+        task,
+        scan.skills,
+        {
+          mode: loaded.config.ranking.lexical_mode,
+          topK,
+          minScore,
+          strictTrust,
+          cwd,
+          budgets: rankBudgets(loaded.config.ranking, topOverride),
+          dependencies: loaded.config.dependencies,
+        },
+        !opts.cache,
+      );
 
       const output: RankOutput = {
         ok: true,
         query: task,
+        ...(ranked.retrieval && { retrieval: ranked.retrieval }),
         discoveredCount: scan.skills.length,
         eligibleCount: ranked.eligibleCount,
         selected: ranked.selected,
@@ -936,15 +996,16 @@ program
   .description("Explain why one skill was or was not selected for a prompt")
   .argument("<skill>", "Skill id")
   .argument("<prompt>", "Task prompt to analyze")
+  .option("--strategy <name>", "lexical or experimental offline hybrid")
   .option("--cwd <dir>", "Project directory to scan", process.cwd())
   .option("--config <file>", "Config file (defaults to the platform config path)")
   .option("--json", "Output machine-readable JSON", false)
   .option("--pretty", "Pretty-print JSON output", false)
   .action(
-    (
+    async (
       skill: string,
       prompt: string,
-      opts: { cwd: string; config?: string; json: boolean; pretty: boolean },
+      opts: { strategy?: string; cwd: string; config?: string; json: boolean; pretty: boolean },
     ) => {
       if (prompt.trim().length === 0) {
         throw usageError("The task prompt must not be empty.");
@@ -952,16 +1013,21 @@ program
       const cwd = resolveCwd(opts.cwd);
       const loaded = loadAppConfig(opts.config);
       const scan = scanSkills({ cwd, config: loaded.config });
-      const ranked = rankSkills(prompt, scan.skills, {
-        mode: loaded.config.ranking.lexical_mode,
-        strictTrust: loaded.config.safety.strict_trust,
-        topK: loaded.config.ranking.primary_limit,
-        minScore: loaded.config.ranking.minimum_score,
-        cwd,
-        explainId: skill,
-        budgets: rankBudgets(loaded.config.ranking),
-        dependencies: loaded.config.dependencies,
-      });
+      const ranked = await manualRank(
+        opts.strategy ?? loaded.config.ranking.strategy,
+        prompt,
+        scan.skills,
+        {
+          mode: loaded.config.ranking.lexical_mode,
+          strictTrust: loaded.config.safety.strict_trust,
+          topK: loaded.config.ranking.primary_limit,
+          minScore: loaded.config.ranking.minimum_score,
+          cwd,
+          explainId: skill,
+          budgets: rankBudgets(loaded.config.ranking),
+          dependencies: loaded.config.dependencies,
+        },
+      );
 
       if (ranked.explained === undefined) {
         throw usageError(`No installed skill with id "${skill}". Try \`hey-hi-hello inventory\`.`);
@@ -969,11 +1035,18 @@ program
 
       if (opts.json) {
         writeJson(
-          { ok: true, query: prompt, ...ranked.explained, nearMisses: ranked.nearMisses },
+          {
+            ok: true,
+            query: prompt,
+            ...ranked.explained,
+            retrieval: ranked.retrieval,
+            nearMisses: ranked.nearMisses,
+          },
           opts.pretty,
         );
         return;
       }
+      printRetrieval(ranked.retrieval);
       printExplanation(ranked.explained, prompt, resolveVisibility(loaded.config));
     },
   );
@@ -1131,6 +1204,83 @@ program
       }
     },
   );
+
+const model = program.command("model").description("Manage the optional offline sentence encoder");
+
+for (const command of ["install", "status", "remove"] as const) {
+  const action = model
+    .command(command)
+    .description(
+      command === "status"
+        ? "Verify the local model"
+        : "Preview the operation or apply it with --yes",
+    )
+    .option("--json", "Output machine-readable JSON", false)
+    .option("--pretty", "Pretty-print JSON output", false);
+  if (command !== "status") action.option("-y, --yes", "Apply the operation", false);
+  if (command === "install") action.option("--offline", "Forbid downloads", false);
+  action.action(
+    async (opts: { yes?: boolean; offline?: boolean; json: boolean; pretty: boolean }) => {
+      const { modelStatus, installModel, removeModel } = await import("./model-installer.js");
+      const homeDir = os.homedir();
+      const preview = command !== "status" && !opts.yes;
+      if (command === "install" && opts.yes) {
+        if (opts.offline) throw usageError("Model installation is disabled in offline mode.");
+        if (!opts.json) writeText(modelStatus(homeDir).disclosure);
+        await installModel(homeDir);
+      }
+      if (command === "remove" && opts.yes) {
+        removeModel(homeDir);
+        const { vectorIndexPath } = await import("./vector-index.js");
+        const file = vectorIndexPath(homeDir);
+        if (fs.lstatSync(path.dirname(file), { throwIfNoEntry: false })?.isDirectory()) {
+          fs.rmSync(file, { force: true });
+        }
+      }
+      const status = modelStatus(homeDir);
+      if (opts.json) {
+        writeJson({ ok: true, action: preview ? "preview" : command, ...status }, opts.pretty);
+        return;
+      }
+      if (command !== "install" || preview) writeText(status.disclosure);
+      writeText(`Model: ${status.installed ? "installed and verified" : "unavailable"}`);
+      if (preview) writeText(`Preview only. Run hey-hi-hello model ${command} --yes to apply.`);
+    },
+  );
+}
+
+program
+  .command("index")
+  .description("Manage the local vector cache")
+  .command("rebuild")
+  .description("Rebuild the metadata vector index using the installed model")
+  .option("--cwd <dir>", "Project directory to scan", process.cwd())
+  .option("--config <file>", "Config file")
+  .option("--json", "Output machine-readable JSON", false)
+  .action(async (opts: { cwd: string; config?: string; json: boolean }) => {
+    const cwd = resolveCwd(opts.cwd);
+    const { config } = loadAppConfig(opts.config);
+    const { loadProvider } = await import("./model-runtime.js");
+    const { buildVectorIndex } = await import("./vector-index.js");
+    const homeDir = os.homedir();
+    const provider = await loadProvider(homeDir);
+    const { skills } = scanSkills({ cwd, config });
+    const { eligible } = prepareRanking("", skills, {
+      cwd,
+      strictTrust: config.safety.strict_trust,
+    });
+    const { embedded, persisted } = await buildVectorIndex(eligible, provider, {
+      homeDir,
+      rebuild: true,
+    });
+    if (!persisted)
+      throw new Error(
+        "Could not save the vector index. Check permissions or retry after concurrent writes finish.",
+      );
+    if (opts.json)
+      writeJson({ ok: true, embedded, model: provider.model, revision: provider.revision }, false);
+    else writeText(`Rebuilt the local vector index for ${embedded} skills.`);
+  });
 
 program
   .command("update")

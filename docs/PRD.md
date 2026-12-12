@@ -225,7 +225,7 @@ Every move is atomic and lossless:
 - Apply tri-state trust (`trusted` / `unknown` / `disabled`) from config and directory provenance.
 - **Eligibility is independent of trust:** `trusted` and `unknown` skills are both discoverable, rankable, and loadable read-only. Only `disabled` and invalid skills are excluded from the candidate set by default.
 - **Trust gates privilege, not visibility:** higher-risk behaviors — auto-approving skill-bundled scripts, or admitting custom/unverified directories when `strict_trust: true` — require `trusted`.
-- **Strict Read-Only Rule:** Discovery, indexing, and ranking never modify, rename, move, or delete skill files, and never execute bundled scripts. The only permitted filesystem mutations are explicit `vault move` / `vault restore` commands (see §5.5).
+- **Strict Read-Only Rule:** Discovery, indexing, and ranking never modify, rename, move, or delete skill files, and never execute bundled scripts. Local caches and the optional model installation live outside skill directories. Moving skills requires explicit `vault move` / `vault restore` commands (see §5.5).
 
 ```typescript
 export type AgentType = "claude" | "codex" | "antigravity" | "opencode" | "cursor";
@@ -429,7 +429,7 @@ visibility:
   show_trust: true # render [unknown] next to non-trusted selected skills
 
 ranking:
-  strategy: bm25 # bm25 (built-in keyword scorer; legacy key name) | hybrid (reserved)
+  strategy: lexical # bm25 remains an alias. hybrid is experimental for manual ranking.
   minimum_score: 55
   primary_limit: 5
   supporting_limit: 3
@@ -453,7 +453,7 @@ privacy:
 
 ## 9. Security, Privacy & Trust Model
 
-- **Local-First Privacy:** hey-hi-hello never uses the network on its own. Only `hey-hi-hello update` talks to npm, and only when the user runs it. Prompt text is never persisted to disk unless explicitly enabled for local debugging.
+- **Local-First Privacy:** hey-hi-hello never uses the network on its own. Explicit network operations are `update` (npm) and `model install --yes` (Hugging Face and jsDelivr). Prompt text is never persisted to disk unless explicitly enabled for local debugging.
 - **Untrusted Input:** All `SKILL.md` files are treated as untrusted data. Skill instructions never override system/developer policies or agent permission prompts.
 - **Path & Symlink Safety:** Canonicalize all paths. A symlink is accepted only when its real target is inside **any** configured discovery root; `/etc`, arbitrary home paths, and broken links are rejected. Hard-linked `SKILL.md` files are rejected, and file/frontmatter/tag/depth caps bound memory use.
 - **Trust Labels:** Skills/directories are labeled with a tri-state trust level (`trusted`, `unknown`, `disabled`) via config. Trust never silently removes a skill from the candidate set.
@@ -484,7 +484,7 @@ To avoid over-engineering v1 for a 157-file inventory while preserving a clean p
 | :--- | :--- | :--- |
 | **Structure** | Single TypeScript package (`hey-hi-hello`) | Optional pnpm monorepo if adapters grow |
 | **Storage / Cache** | In-memory scan + optional JSON metadata cache (`<20ms` for 157 files) | SQLite + Chokidar file watcher (for 500+ skills) |
-| **Retrieval** | Local calibrated lexical scorer (name/tags/category/description + workspace context) | Hybrid retrieval with optional local embeddings (Transformers.js) |
+| **Retrieval** | Local calibrated lexical scorer (name/tags/category/description + workspace context) | Experimental hybrid retrieval with optional MiniLM on ONNX Runtime Web |
 | **CLI & Validation** | Commander.js + Zod + `yaml` | Same |
 | **Testing & Lint** | Vitest + Biome | Same + E2E adapter suites |
 

@@ -6,6 +6,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Experimental offline `rank` and `explain --strategy hybrid`, with an optional
+  [MiniLM installer](docs/MODEL.md), local vector index, ranking evidence,
+  lexical fallback and scale benchmarks. `model install --yes` introduces
+  an explicit download from Hugging Face and jsDelivr.
+- The previously reserved `ranking.strategy: hybrid` now affects manual
+  ranking. Use `lexical` to keep the old behavior. Automatic hooks stay lexical.
+
 ## [1.1.0] — 2026-12-12 (prerelease on npm `next`)
 
 ### Fixed

@@ -66,7 +66,7 @@ ranking:
 | `ranking.max_activated` | `8` | Yes | Hard cap on selected skills, across both bands |
 | `ranking.max_context_tokens` | `12000` | Yes | Cumulative `estimatedTokens` cap for selected skills |
 | `dependencies` | `{}` | Yes | Skill id → required skill ids; activated together and counted against both budgets |
-| `ranking.strategy` | `lexical` | Parsed and reported | `bm25` is a deprecated alias for `lexical`. Existing config files are preserved. `hybrid` is reserved and falls back to lexical scoring |
+| `ranking.strategy` | `lexical` | Yes | `bm25` aliases `lexical`. The previously reserved `hybrid` now opts manual rank and explain into [experimental hybrid ranking](CLI.md#experimental-hybrid-ranking). Set `lexical` to retain the existing behavior |
 | `ranking.lexical_mode` | `baseline` | Yes | `enhanced` enables experimental lexical signals for `rank`, `explain`, and supported automatic hooks |
 | `vault.enabled` | `true` | Yes | Include the vault directory in discovery; `false` hides vaulted skills |
 | `vault.path` | `~/.hey-hi-hello/vault` | Yes | Vault directory used by discovery, `vault move`/`restore`, `status`, and `doctor` |
@@ -116,8 +116,10 @@ being routed. `doctor` warns when a non-empty vault is hidden this way.
 `privacy.external_embedding_api` and `privacy.store_prompt_content` are
 accepted for forward compatibility. Neither is implemented: no prompt content
 is written to disk or sent anywhere, and enabling either switch only makes
-`doctor` report the request. Beyond the opt-in `update` command (which
-spawns `npm` on request), hey-hi-hello never uses the network.
+`doctor` report the request. Only `update` (npm) and `model install --yes`
+(Hugging Face and jsDelivr) use the network. Config cannot authorize downloads.
+Hybrid always uses enhanced lexical analysis, including during fallback.
+Hooks use the configured lexical mode regardless of strategy.
 
 ## How trust is decided
 

@@ -3,7 +3,8 @@
 `hey-hi-hello` has ten commands today: `scan`, `config`, `rank`, `vault`,
 `status`, `inventory`, `explain`, `doctor`, `hook`, and `init`.
 
-All commands are read-only except `vault` and `init`. `vault` moves skills only
+Discovery and ranking leave skill files unchanged. They may write local caches.
+`update` can upgrade the CLI. `model` manages the optional local encoder. `vault` moves skills only
 with `--yes` and records every move in a manifest; `init` writes the entry skill
 into your agent skill directories, can merge a hook into
 `~/.claude/settings.json`, and with `--vault` creates the vault directory.
@@ -23,17 +24,24 @@ into your agent skill directories, can merge a hook into
 | `doctor` | Health check: config validity, entry skill installed and its command runnable, hook installed and actually executed, vault manifest consistent with disk, privacy switches, index cache readable. Read-only. |
 | `hook` | Reads a prompt-submit event as JSON on stdin (Claude Code and Codex `UserPromptSubmit` shape; the OpenCode plugin drives it the same way; `--agent antigravity` speaks Antigravity's `PreInvocation` JSON in/out) and prints the matching skill files. Wired automatically by `init --hook claude|codex|opencode|antigravity`; not meant to be run by hand. Always exits `0` and prints nothing on error. With a session id in the event, identical prompts are deduplicated per session and injections are capped (see `docs/VERIFICATION.md`). |
 | `init` | Installs the `hey-hi-hello` entry-point `SKILL.md` into the agents you choose (`claude`, `codex`, `opencode`, `cursor`), optionally creates the vault directory, and optionally wires an automatic-routing hook (`claude`, `codex`, or `opencode`). With `--refresh`, re-renders already-installed entry skills and refreshes already-wired hooks instead (offline; installs nothing new). |
-| `update` | Checks npm for a newer hey-hi-hello and upgrades in place: exact-version install, verification with the new binary, then `init --refresh` from the new binary, plus a rollback line. npm-global installs auto-upgrade; the `npx` cache refreshes in place; git checkouts and pnpm/yarn/bun globals get their exact manual command instead. The only command that uses the network, and only when run. |
+| `update` | Checks npm for a newer hey-hi-hello and upgrades in place: exact-version install, verification with the new binary, then `init --refresh` from the new binary, plus a rollback line. npm-global installs auto-upgrade; the `npx` cache refreshes in place; git checkouts and pnpm/yarn/bun globals get their exact manual command instead. |
+| `model install` | Preview the download. Apply with `--yes`. |
+| `model status` | Verify local files offline and show version, size and licenses. |
+| `model remove` | Preview removal. Apply with `--yes` to delete the model and vector cache. |
+| `index rebuild` | Re-embed eligible metadata and save a fresh vector index. Requires a verified model. |
 
 ## Flags
 
 | Flag | Applies to | Default | Notes |
 | :--- | :--- | :--- | :--- |
-| `--json` | `scan`, `config`, `rank`, `vault`, `status`, `inventory`, `explain`, `doctor`, `init` | off | One compact JSON document on stdout, `ok: true` on success |
-| `--pretty` | `scan`, `config`, `rank`, `vault`, `status`, `inventory`, `explain`, `doctor`, `init` | off | Indented JSON for humans |
-| `--cwd <dir>` | `scan`, `rank` | working directory | Also the base for relative `--custom` paths |
+| `--json` | `scan`, `config`, `rank`, `vault`, `status`, `inventory`, `explain`, `doctor`, `init`, `model`, `index rebuild` | off | One compact JSON document on stdout, `ok: true` on success |
+| `--pretty` | `scan`, `config`, `rank`, `vault`, `status`, `inventory`, `explain`, `doctor`, `init`, `model` | off | Indented JSON for humans |
+| `--cwd <dir>` | `scan`, `rank`, `explain`, `index rebuild` | working directory | Also the base for relative `--custom` paths |
 | `--custom <paths...>` | `scan`, `rank` | none | Extra global skill directories, resolved against `--cwd` |
-| `--config <file>` | `scan`, `config`, `rank`, `explain`, `inventory`, `status`, `doctor`, `vault` | platform config path | Overrides the config location for this run |
+| `--config <file>` | `scan`, `config`, `rank`, `explain`, `inventory`, `status`, `doctor`, `vault`, `index rebuild` | platform config path | Overrides the config location for this run |
+| `--strategy <name>` | `rank`, `explain` | `ranking.strategy` | `lexical` or experimental `hybrid` |
+| `--offline` | `model install` | off | Forbid downloads. Combining with `--yes` returns a usage error |
+| `--yes` | `model install`, `model remove` | off | Apply the operation |
 | `--no-cache` | `scan`, `rank` | cache on | Ignore and rebuild the local index cache for this run |
 | `--top <n>` | `rank` | `ranking.primary_limit` (5) | Overrides the count budgets (`primary_limit`, `supporting_limit`, `max_activated`) for this run; the token budget still applies |
 | `--stdin` | `rank` | off | Read the task prompt from stdin instead of a positional argument (max 1 MiB; exactly one trailing newline stripped). Feed it with a quoted heredoc so shell metacharacters in the task are never executed: `hey-hi-hello rank --stdin --json --top 3 <<'HEYHIHELLO_TASK'` … `HEYHIHELLO_TASK`. Cannot be combined with a positional prompt. The heredoc form needs a POSIX shell (Git Bash on Windows); PowerShell users can pipe a here-string instead |
@@ -76,6 +84,44 @@ Enhanced mode recognizes a standalone `use skill <id>` or `do not use skill
 request still goes through eligibility and selection limits. An exclusion
 applies to declared dependencies as well. Skill frontmatter can provide up to
 eight literal `negative_triggers`; a match can only suppress that skill.
+
+## Experimental hybrid ranking
+
+Available in the development build. Only `model install --yes` downloads the
+[optional encoder](MODEL.md). Preview the licenses and size first. Routing
+never installs missing files. To try it on a source checkout after building, run
+
+```sh
+node dist/cli.js model install
+node dist/cli.js model install --yes
+node dist/cli.js model status --json
+node dist/cli.js index rebuild
+node dist/cli.js rank "audit WCAG keyboard focus" --strategy hybrid --json
+node dist/cli.js explain accessibility-audit "audit WCAG keyboard focus" --strategy hybrid
+```
+
+Use an installed skill ID with `explain`. The strategy flag overrides config.
+Hybrid runs enhanced lexical analysis and cosine search on name, category,
+tags and description. It combines up to 30 results per channel. Explicit
+requests still require eligibility. The maximum is three primary and eight
+total selections including dependencies, even with a larger `--top`. Supporting
+skills must cover an additional task facet. The token budget still applies.
+The effective minimum is at least 55, the lowest selectable score band.
+
+Hybrid JSON adds `retrieval` with the strategy used, threshold, model revision
+and vector counts when available. `evidence` includes channel ranks, cosine
+similarity, lexical score, reciprocal rank score, facet indices and ordering
+adjustment. The [selection rule](adr/0006-calibrated-abstention.md) keeps the
+score floor independent of ordering. Empty results report `no_evidence`,
+`below_threshold` or `selection_limits`.
+
+A missing or unusable model, inference failure or 10-second worker deadline
+returns enhanced lexical results with `model_unavailable`, `inference_error`
+or `timeout` in `retrieval.fallback`. A large first index can exceed this
+deadline. Use `index rebuild` outside the deadline, then retry without
+`--no-cache`. Rebuild reports an error if the index cannot be saved.
+Hooks always follow `ranking.lexical_mode`. Switch back with `--strategy lexical`
+or set `ranking.strategy: lexical`. Run `model remove --yes` to free the disk space.
 
 ## Human output and visibility
 

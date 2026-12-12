@@ -1,6 +1,6 @@
 # ADR 0001 — Hybrid retrieval with a lexical baseline
 
-- **Status:** Proposed (direction recorded 2026-12-09; implementation V2-P2/P3)
+- **Status:** Accepted for experimental manual ranking on 2026-12-12
 - **Date:** 2026-12-09
 
 ## Context
@@ -20,6 +20,15 @@ k=60, tuned on development data only) plus a bounded-feature reranker.
 True BM25 is added only if an ablation beats the current scorer.
 Hybrid enables by default only if the V2-P3 quality/latency gates pass;
 otherwise it stays opt-in/experimental with results published.
+
+## V2-P3 implementation
+
+Reciprocal ranks use equal weights and k=60. A bounded adjustment considers
+name matches, lexical score, cosine similarity, technologies, scope, facet
+coverage, estimated cost and duplicate descriptions. Explicit requests take
+priority after eligibility checks. The worker falls back to enhanced lexical
+ranking. The [measured results](../VERIFICATION.md#v2-p3-hybrid-evaluation-on-linux)
+keep hybrid opt-in.
 
 ## Consequences
 

@@ -8,7 +8,7 @@
 
 ## 1. Architectural Overview
 
-**Hey-Hi-Hello** is a local-first, zero-native-dependency skill router for AI coding agents. It bridges a user's natural-language task prompt and a large local library of `SKILL.md` files (100+ skills) without requiring cloud LLM calls or bloating the agent's system prompt. It never uses the network on its own; only the opt-in `update` command talks to npm, and only when the user runs it.
+**Hey-Hi-Hello** is a local-first, zero-native-dependency skill router for AI coding agents. It bridges a user's natural-language task prompt and a large local library of `SKILL.md` files (100+ skills) without requiring cloud LLM calls or bloating the agent's system prompt. Network use requires explicit `update` (npm) or `model install --yes` (Hugging Face and jsDelivr).
 
 The system is built around four core architectural pillars:
 
@@ -274,6 +274,8 @@ envelope stays at version 2 for compatibility with older installed hooks.
 ### Local State Files (`~/.hey-hi-hello/`)
 > **Status:** Phase 1. Phase 0 keeps no durable state beyond the optional `vault/` directory.
 * `index.json` — Parsed metadata, content hashes, token estimates, and file signatures.
+* `models/all-MiniLM-L6-v2/` — Optional verified runtime, tokenizer and weights.
+* `vectors.json` — Atomic snapshot of metadata embeddings keyed by ID, source hash, metadata, model revision, tokenizer, pooling, dimensions and schema. Exact cosine search runs locally.
 * `vault-manifest.json` — Atomic record of all Vault moves for lossless restoration.
 * `vault/` — Optional directory holding offloaded skill folders.
 
@@ -288,7 +290,7 @@ loading but not shell spawn overhead.
 
 ### Scaling Path (v2+)
 * **Storage:** Upgrade `index.json` to Node's built-in `node:sqlite` only if user inventories exceed ~1,000 skills (preserving the zero-native-dependency guarantee).
-* **Retrieval:** Add optional local semantic embeddings behind a feature flag if 50-prompt benchmark testing reveals keyword-recall gaps in the built-in scorer.
+* **Retrieval:** Manual [hybrid ranking](CLI.md#experimental-hybrid-ranking) runs in a disposable worker with a 10-second deadline. Prompts and metadata go over IPC. The parent falls back to enhanced lexical ranking. Hooks stay lexical.
 * **UI:** Add an optional `hey-hi-hello ui` local web server (`localhost`) if users request a visual browser—avoiding OS-signed desktop binaries.
 
 ---

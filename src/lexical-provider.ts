@@ -1,6 +1,6 @@
 import { readProjectSignals } from "./project-signals.js";
 import { type TaskEnvelope, splitIdentifiers } from "./task-envelope.js";
-import type { SkillRecord } from "./types.js";
+import type { HybridEvidence, SkillRecord } from "./types.js";
 
 const STOP_WORDS = new Set([
   "a",
@@ -149,6 +149,7 @@ const SUPPORTING_FLOOR = 55;
 const RELEVANT_FLOOR = 70;
 
 export interface ScoredCandidate {
+  evidence?: HybridEvidence;
   skill: SkillRecord;
   score: number;
   matchedTerms: string[];

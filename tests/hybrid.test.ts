@@ -1,0 +1,178 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { rankHybrid } from "../src/hybrid.js";
+import { manualHybrid } from "../src/manual-rank.js";
+import type { SemanticProvider } from "../src/semantic.js";
+import type { SkillRecord } from "../src/types.js";
+import { cleanup, makeTempDir } from "./helpers.js";
+
+let homeDir: string;
+beforeEach(() => {
+  homeDir = makeTempDir("hhh-hybrid-");
+});
+afterEach(() => cleanup(homeDir));
+
+function skill(id: string, description = id): SkillRecord {
+  return {
+    id,
+    name: id,
+    description,
+    tags: [],
+    sourcePath: homeDir,
+    skillFile: homeDir,
+    scope: "shared",
+    trust: "trusted",
+    estimatedTokens: 10,
+    contentHash: `sha256:${"a".repeat(64)}`,
+    extraFrontmatter: {},
+  };
+}
+
+const fake: SemanticProvider = {
+  model: "test",
+  revision: "a",
+  tokenizer: "test",
+  pooling: "mean",
+  dimensions: 3,
+  async embed(texts) {
+    return texts.map((text) => {
+      if (/slow|latency/.test(text)) return [1, 0, 0];
+      if (/manual|guide/.test(text)) return [0, 1, 0];
+      return [0, 0, 1];
+    });
+  },
+};
+const opts = () => ({ cwd: homeDir, budgets: {} });
+const skills = () => [skill("latency"), skill("guide"), skill("backup")];
+
+it("falls back within a deadline and keeps explicit exclusions in force", async () => {
+  const result = await manualHybrid(
+    {
+      prompt: "use skill guide; do not use skill backup; use skill backup",
+      skills: skills(),
+      options: opts(),
+      homeDir,
+      rebuild: false,
+    },
+    1,
+  );
+  expect(result.retrieval).toMatchObject({ used: "lexical", fallback: "timeout" });
+  expect(result.selected.map(({ skill }) => skill.id)).toEqual(["guide"]);
+});
+
+it("retrieves semantic matches for independent facets and explains the rank evidence", async () => {
+  const result = await rankHybrid(
+    "slow; manual",
+    skills(),
+    { ...opts(), explainId: "latency" },
+    fake,
+    { homeDir },
+  );
+  expect(result.selected.map((x) => x.skill.id).sort()).toEqual(["guide", "latency"]);
+  expect(result.retrieval.used).toBe("hybrid");
+  expect(result.explained?.evidence).toMatchObject({ similarity: 1, lexicalScore: 0 });
+  expect(result.explained?.evidence?.rrf).toBeGreaterThan(0);
+});
+
+it("never promotes weak evidence on the strength of a channel rank alone", async () => {
+  const provider = {
+    ...fake,
+    async embed(texts: readonly string[]) {
+      return texts.map((t) => (t === "unrelated" ? [0.2, 1, 0] : [1, 0, 0]));
+    },
+  };
+  const result = await rankHybrid("unrelated", skills(), { ...opts(), minScore: 0 }, provider, {
+    homeDir,
+  });
+  expect(result.selected).toEqual([]);
+  expect(result.nearMisses.length).toBeGreaterThan(0);
+  expect(result.retrieval.threshold).toBe(55);
+  expect(result.retrieval.abstention).toBe("below_threshold");
+});
+
+it("requires lexical corroboration for a marginal cosine match and honors higher thresholds", async () => {
+  const prompt = "investigate latency distribution changes across several endpoints";
+  const provider = {
+    ...fake,
+    async embed(texts: readonly string[]) {
+      return texts.map((text) =>
+        text === prompt ? [0.48, Math.sqrt(1 - 0.48 ** 2), 0] : [1, 0, 0],
+      );
+    },
+  };
+  const inventory = [skill("monitoring", "measure latency"), skill("backup")];
+  const result = await rankHybrid(prompt, inventory, opts(), provider, { homeDir });
+  expect(result.selected.map(({ skill }) => skill.id)).toEqual(["monitoring"]);
+  expect(result.selected[0]?.score).toBe(58);
+  expect(result.nearMisses[0]?.score).toBe(48);
+  const strict = await rankHybrid(prompt, inventory, { ...opts(), minScore: 59 }, provider, {
+    homeDir,
+  });
+  expect(strict.selected).toEqual([]);
+});
+
+it("filters private and contradicted skills before embedding even for explicit requests", async () => {
+  const embed = vi.fn(fake.embed);
+  const inventory: SkillRecord[] = [
+    { ...skill("private"), trust: "unknown" },
+    { ...skill("off"), trust: "disabled" },
+    { ...skill("ignored"), extraFrontmatter: { negative_triggers: ["slow"] } },
+    skill("hey-hi-hello"),
+    skill("skipme"),
+    skill("latency"),
+  ];
+  const result = await rankHybrid(
+    "slow; use skill private; do not use skill skipme",
+    inventory,
+    { ...opts(), strictTrust: true },
+    { ...fake, embed },
+    { homeDir },
+  );
+  expect(result.selected.map((x) => x.skill.id)).toEqual(["latency"]);
+  expect(JSON.stringify(embed.mock.calls)).not.toMatch(
+    /private|ignored|hey-hi-hello|skipme|\boff\b/,
+  );
+});
+
+it("retains explicit requests and dependency checks, even without query text", async () => {
+  const embed = vi.fn(fake.embed);
+  const result = await rankHybrid(
+    "use skill guide; do not use skill backup",
+    skills(),
+    { ...opts(), dependencies: { guide: ["backup"] } },
+    { ...fake, embed },
+    { homeDir },
+  );
+  expect(result.selected).toEqual([]);
+  expect(result.dependencyIssues).toHaveLength(1);
+  expect(embed).not.toHaveBeenCalled();
+});
+
+it("abstains on a context-free follow-up without embedding", async () => {
+  const embed = vi.fn(fake.embed);
+  expect(
+    (await rankHybrid("do it", skills(), opts(), { ...fake, embed }, { homeDir })).selected,
+  ).toEqual([]);
+  expect(embed).not.toHaveBeenCalled();
+});
+
+it("respects the configured score, token and activation ceilings", async () => {
+  const result = await rankHybrid(
+    "slow; manual",
+    skills(),
+    { ...opts(), budgets: { maxContextTokens: 10 } },
+    fake,
+    { homeDir },
+  );
+  expect(result.selected).toHaveLength(1);
+  expect(result.deferred[0]?.reason).toBe("token_budget");
+  const many = Array.from({ length: 50 }, (_, i) => skill(`latency-${i}`));
+  const limited = await rankHybrid(
+    "slow",
+    many,
+    { ...opts(), topK: 50, budgets: { primaryLimit: 50, maxActivated: 50 } },
+    fake,
+    { homeDir },
+  );
+  expect(limited.candidates).toHaveLength(30);
+  expect(limited.selected.length).toBeLessThanOrEqual(3);
+});

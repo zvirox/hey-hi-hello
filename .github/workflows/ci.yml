@@ -80,12 +80,14 @@ jobs:
             const parsed = JSON.parse(fs.readFileSync('pack-meta.json', 'utf8'));
             const meta = Array.isArray(parsed) ? parsed[0] : parsed[Object.keys(parsed)[0]];
             const files = (meta.files || []).map((entry) => entry.path).sort();
-            const leaked = files.filter((file) => file.startsWith('docs/') || file.startsWith('tests/'));
+            const leaked = files.filter((file) =>
+              file.startsWith('docs/') || file.startsWith('tests/') ||
+              file.endsWith('.onnx') || file.endsWith('.wasm'));
             if (leaked.length > 0) {
-              console.error('docs/ or tests/ leaked into the tarball: ' + leaked.join(', '));
+              console.error('Unexpected package files: ' + leaked.join(', '));
               process.exit(1);
             }
-            for (const required of ['dist/cli.js', 'package.json', 'README.md', 'SKILL.md']) {
+            for (const required of ['dist/cli.js', 'dist/hybrid-worker.js', 'package.json', 'README.md', 'SKILL.md']) {
               if (!files.includes(required)) {
                 console.error('missing ' + required + '; tarball has: ' + files.join(', '));
                 process.exit(1);
