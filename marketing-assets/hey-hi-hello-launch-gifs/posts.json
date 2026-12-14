@@ -1,0 +1,222 @@
+[
+  {
+    "id": "x1",
+    "step": 1,
+    "platform": "x",
+    "variant": "x",
+    "design": "launch",
+    "slug": "x1-launch",
+    "headline": "163 skills installed. I could name maybe thirty.",
+    "schedule": "2026-12-08T12:00:00+05:30",
+    "text": "163 skills installed on my machine. Last week I hit a task my agent already knew how to do and I could not name the skill 😅 So I built hey-hi-hello: describe the task, it picks the 2-3 that fit and shows why. Local, MIT, reversible 🧩 github.com/zvirox/hey-hi-hello"
+  },
+  {
+    "id": "li1",
+    "step": 1,
+    "platform": "linkedin",
+    "variant": "li",
+    "design": "launch",
+    "slug": "li1-launch",
+    "headline": "The skill I forgot I had already installed",
+    "schedule": "2026-12-09T12:00:00+05:30",
+    "text": "Last month I ran `hey-hi-hello status` on my own machine and the number stared back at me. 163 skills installed across four agent folders, and I could name maybe thirty of them. That is the part nobody warns you about with AI coding agents. The skills pile up quietly. You install `web-motion` in March because a landing page needed polish, you add `better-accessibility` in June after a rough review, and by December neither one crosses your mind when the task arrives. So I built a tool that solves my own bad memory: hey-hi-hello scans every skill folder it knows, scores each skill against whatever you are about to do, and hands your agent the two or three that fit, with the reason attached. No cloud, no account, no telemetry. The repo is MIT and it lives at github.com/zvirox/hey-hi-hello. Try it with one command: npx hey-hi-hello rank \"your task here\""
+  },
+  {
+    "id": "x2",
+    "step": 2,
+    "platform": "x",
+    "variant": "x",
+    "design": "pile",
+    "slug": "x2-pile",
+    "headline": "It reads every skill folder on your machine",
+    "schedule": "2026-12-10T12:00:00+05:30",
+    "text": "It discovers what you own: ~/.claude/skills, ~/.agents/skills, ~/.cursor/skills, ~/.config/opencode/skills and every project folder. Read only, so nothing is written until you ask 🔍 github.com/zvirox/hey-hi-hello"
+  },
+  {
+    "id": "li2",
+    "step": 2,
+    "platform": "linkedin",
+    "variant": "li",
+    "design": "pile",
+    "slug": "li2-pile",
+    "headline": "Two things break when skills pile up",
+    "schedule": "2026-12-11T12:00:00+05:30",
+    "text": "If you use an AI coding agent, you collect skills. They are small instruction files that teach the agent to design a UI, review security or deploy a service. After a few weeks you have dozens of them, and after a few months you have hundreds, spread across several agent folders and several tools on the same machine. Two things break at that size. First, you forget what you installed. The skill that would have nailed today's task is sitting on disk with a name you cannot recall. Second, every skill costs tokens on every turn, because the agent loads the name and description of each one before you type a single word. Installing more skills quietly works against you, since the agent carries context it does not need and you remember less of what you put there. hey-hi-hello is my attempt at that tension. It scans what you have, scores it against the task in front of you, and hands the agent the two or three files that matter. The repository is MIT licensed and lives at github.com/zvirox/hey-hi-hello"
+  },
+  {
+    "id": "x3",
+    "step": 3,
+    "platform": "x",
+    "variant": "x",
+    "design": "cost",
+    "slug": "x3-cost",
+    "headline": "~5,000 tokens before you type a word",
+    "schedule": "2026-12-14T12:00:00+05:30",
+    "text": "Heads up: your agent loads the name and description of every installed skill on every turn, needed or not. 100 skills is roughly 5,000 tokens gone before you type anything 😬 github.com/zvirox/hey-hi-hello"
+  },
+  {
+    "id": "li3",
+    "step": 3,
+    "platform": "linkedin",
+    "variant": "li",
+    "design": "scan",
+    "slug": "li3-scan",
+    "headline": "Keyword scoring, done offline",
+    "schedule": "2026-12-15T12:00:00+05:30",
+    "text": "Matching is a keyword scorer. It runs entirely on your machine, with no embedding model, no API call and no magic. Hits in a skill's name carry the most weight, rare words outrank common ones, and short phrases like \"crash looping\" count extra because they are recognisably multi-word. A small synonym list handles the abbreviations developers actually type, so a11y and accessible both point at accessibility and k8s means Kubernetes. On the project's 50 test prompts it put a correct skill in the top three 90% of the time. I should be straight with you about that number, because it comes with a caveat. Those prompts were used while tuning. So treat 90% as a promising early figure for the project, and a reason to keep measuring. A guarantee needs the unseen test set. The `explain` command shows the score, the words that matched and the path, so you can check the reasoning yourself without trusting me. The repository is MIT licensed and lives at github.com/zvirox/hey-hi-hello"
+  },
+  {
+    "id": "x4",
+    "step": 4,
+    "platform": "x",
+    "variant": "x",
+    "design": "scan",
+    "slug": "x4-scan",
+    "headline": "task in, two skills back",
+    "schedule": "2026-12-16T12:00:00+05:30",
+    "text": "hey-hi-hello rank \"design an accessible settings dashboard\" → checked 163 skills, picked 2, with the matched words and the file paths. Your agent reads those two files 🎯 github.com/zvirox/hey-hi-hello"
+  },
+  {
+    "id": "li4",
+    "step": 4,
+    "platform": "linkedin",
+    "variant": "li",
+    "design": "explain",
+    "slug": "li4-explain",
+    "headline": "Every pick comes with its receipts",
+    "schedule": "2026-12-17T12:00:00+05:30",
+    "text": "Every recommendation comes with its receipts. When it picks `refero-design` for a dashboard task you see the score and the matched words. If you disagree with the pick, `explain` tells you exactly why it lost. The useful half runs the other direction, where `explain` tells you why a skill did not match, and that is how you find your own dead weight. Skill authors get something out of it too, since a vague description stops matching real prompts, which is a signal you can act on instead of a mystery. Matching quality gets measured and reported openly. The repository is MIT licensed and lives at github.com/zvirox/hey-hi-hello"
+  },
+  {
+    "id": "x5",
+    "step": 5,
+    "platform": "x",
+    "variant": "x",
+    "design": "explain",
+    "slug": "x5-explain",
+    "headline": "why it picked, and why it did not",
+    "schedule": "2026-12-18T12:00:00+05:30",
+    "text": "`explain` answers the question that matters: why did it pick that? You get the score, the matched words and the file path. The other half tells you why a skill did not match, which is how you find dead weight 🧠 github.com/zvirox/hey-hi-hello"
+  },
+  {
+    "id": "li5",
+    "step": 5,
+    "platform": "linkedin",
+    "variant": "li",
+    "design": "agents",
+    "slug": "li5-agents",
+    "headline": "A single router for four agents",
+    "schedule": "2026-12-21T12:00:00+05:30",
+    "text": "One router, four agents. `hey-hi-hello init` installs a tiny entry skill into Claude Code, Codex, OpenCode and Cursor from a single run, so a team that mixes agents shares one skill library rather than keeping a copy per tool. The entry skill costs about 39 estimated tokens in the project's own setup. That is the whole idea, and the door stays thin. Shared skills living in a project folder get found when the task calls for them, which matters more than it sounds after someone leaves the team. The same ranking code runs for all four agents, because skill discovery has no reason to care which editor you opened this morning. The repository is MIT licensed and lives at github.com/zvirox/hey-hi-hello"
+  },
+  {
+    "id": "x6",
+    "step": 6,
+    "platform": "x",
+    "variant": "x",
+    "design": "agents",
+    "slug": "x6-agents",
+    "headline": "One router, four agents",
+    "schedule": "2027-01-05T12:00:00+05:30",
+    "text": "One router, four agents. A single `hey-hi-hello init` installs the entry skill into Claude Code, Codex, OpenCode and Cursor, so a team that mixes agents shares one skill library 🧰 github.com/zvirox/hey-hi-hello"
+  },
+  {
+    "id": "li6",
+    "step": 6,
+    "platform": "linkedin",
+    "variant": "li",
+    "design": "hook",
+    "slug": "li6-hook",
+    "headline": "A hook that can never hurt you",
+    "schedule": "2027-01-06T12:00:00+05:30",
+    "text": "Automatic routing in Claude Code is one command. `hey-hi-hello init --hook claude` and every prompt you type is routed with no command at all, and a two line hint appears before Claude answers, naming the skills worth reading before you spend a word. The constraint that mattered was simple. If anything goes wrong it prints nothing and your prompt goes through untouched. Greetings and one-word prompts get skipped. Your Claude settings file is backed up before the hook is written, and `init --hook claude --remove` puts it back exactly as it was, with your other hooks intact. Codex, OpenCode and Cursor get the entry skill instead, so you type `/hey-hi-hello` or let the agent call it. The repository is MIT licensed and lives at github.com/zvirox/hey-hi-hello"
+  },
+  {
+    "id": "x7",
+    "step": 7,
+    "platform": "x",
+    "variant": "x",
+    "design": "hook",
+    "slug": "x7-hook",
+    "headline": "Your prompt always gets through",
+    "schedule": "2027-01-07T12:00:00+05:30",
+    "text": "hey-hi-hello init --hook claude and every prompt in Claude Code gets routed for you, no command needed. It backs up your settings first and fails silent, so your prompt always gets through 🔌 github.com/zvirox/hey-hi-hello"
+  },
+  {
+    "id": "li7",
+    "step": 7,
+    "platform": "linkedin",
+    "variant": "li",
+    "design": "vault",
+    "slug": "li7-vault",
+    "headline": "Where the tokens come back",
+    "schedule": "2027-01-08T12:00:00+05:30",
+    "text": "The vault is where the tokens come back. `hey-hi-hello vault move --all` moves skills you are not using out of your agent's folders and into a local vault, so the agent can no longer see them and they stop costing tokens on every turn. The router still finds them in the vault, and when a task needs one, its path is handed to the agent and the file is read at that moment. Moves are a dry run by default. Nothing is ever deleted and every move lands in a manifest. `vault restore --all --yes` puts things back with a hash check, and in testing 28 of 28 restored skills were byte-identical to the originals. The repository is MIT licensed and lives at github.com/zvirox/hey-hi-hello"
+  },
+  {
+    "id": "x8",
+    "step": 8,
+    "platform": "x",
+    "variant": "x",
+    "design": "vault",
+    "slug": "x8-vault",
+    "headline": "Move unused skills out, restore with one command",
+    "schedule": "2027-01-09T12:00:00+05:30",
+    "text": "The vault is where the tokens come back. Unused skills move out of your agent folders, the router still finds them, and `vault restore --all --yes` puts them back with a hash check 🔐 github.com/zvirox/hey-hi-hello"
+  },
+  {
+    "id": "li8",
+    "step": 8,
+    "platform": "linkedin",
+    "variant": "li",
+    "design": "cost",
+    "slug": "li8-cost",
+    "headline": "~930 tok per turn, down to ~39",
+    "schedule": "2027-01-12T12:00:00+05:30",
+    "text": "Run `hey-hi-hello status` and you get the number for your machine, per agent: how many skills still sit in native folders, how many are in the vault, and the estimated tokens injected per turn before and after. The estimate comes from characters divided by four. On the project's 28-skill test setup the before and after was about 930 tokens down to about 39, a saving of roughly 891 tokens per turn. One hundred skills averaging 50 tokens each would be around 5,000 tokens at the start of every conversation, which is the shape of the problem for anyone running a large library. So here is the command, and you can run it on your own machine in a second. The repository is MIT licensed and lives at github.com/zvirox/hey-hi-hello"
+  },
+  {
+    "id": "x9",
+    "step": 9,
+    "platform": "x",
+    "variant": "x",
+    "design": "safety",
+    "slug": "x9-safety",
+    "headline": "No network. No account. No telemetry.",
+    "schedule": "2027-01-13T12:00:00+05:30",
+    "text": "It runs on your machine: no network calls, no account, no daemon, no telemetry. Trust comes from the folder a skill lives in, and nothing inside a skill ever gets executed 🛡 github.com/zvirox/hey-hi-hello"
+  },
+  {
+    "id": "li9",
+    "step": 9,
+    "platform": "linkedin",
+    "variant": "li",
+    "design": "safety",
+    "slug": "li9-safety",
+    "headline": "Local-first, and it stays that way",
+    "schedule": "2027-01-14T12:00:00+05:30",
+    "text": "The whole thing runs on your machine. There is no network call, no account, no API key, no daemon and no telemetry anywhere in the tool, and prompts are never stored to disk. Scanning and ranking stay read only. The vault and init are the only commands that write files, and both are opt in. If the hook breaks it stays silent rather than blocking your prompt, and if it cannot safely edit your settings file it leaves that file untouched and prints a warning. Symlinks are checked, hard links are refused, and oversized or malformed skill files get skipped. Trust comes from where a skill lives, not from what it claims about itself, and nothing bundled inside a skill is ever executed. The npm package is published from GitHub with signed provenance, with automated test runs on Linux, Windows and macOS. The repository is at github.com/zvirox/hey-hi-hello"
+  },
+  {
+    "id": "x10",
+    "step": 10,
+    "platform": "x",
+    "variant": "x",
+    "design": "start",
+    "slug": "x10-start",
+    "headline": "npx hey-hi-hello rank \"your task here\"",
+    "schedule": "2027-01-15T12:00:00+05:30",
+    "text": "Try it with no install: npx hey-hi-hello rank \"your task here\" Needs Node 20.12+. Matching is keyword based, Claude Code is the only fully automatic mode today. Early, MIT, issues welcome 🚀 github.com/zvirox/hey-hi-hello"
+  },
+  {
+    "id": "li10",
+    "step": 10,
+    "platform": "linkedin",
+    "variant": "li",
+    "design": "start",
+    "slug": "li10-start",
+    "headline": "v0.1.x, with the edges listed",
+    "schedule": "2027-01-16T12:00:00+05:30",
+    "text": "This is v0.1.x, so here are the edges. Matching is keyword based, and it leans hard on skill names and descriptions being clear. Fully automatic routing exists for Claude Code only, so the other three agents get the entry skill. Token savings are estimates. The saving needs the vault, because routing alone helps you find skills, while moving them out of the way is what actually removes their token cost on every turn. Linux is the most tested platform. Requires Node 20.12 or newer, MIT licensed, and `npx hey-hi-hello rank \"your task here\"` runs with no install at all. If you live in an agent with a skill pile, I want your feedback. The repository is at github.com/zvirox/hey-hi-hello"
+  }
+]
