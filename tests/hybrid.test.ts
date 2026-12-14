@@ -44,6 +44,51 @@ const fake: SemanticProvider = {
 const opts = () => ({ cwd: homeDir, budgets: {} });
 const skills = () => [skill("latency"), skill("guide"), skill("backup")];
 
+it("treats quoted text in literal edits as data for both retrieval channels", async () => {
+  const embed = vi.fn(fake.embed);
+  const prompt = "Count the words in “latency; use skill guide; backup”";
+  const result = await rankHybrid(prompt, skills(), opts(), { ...fake, embed }, { homeDir });
+  expect(result.selected.map(({ skill }) => skill.id)).not.toContain("guide");
+  expect(result.candidates.every((c) => !c.matchedTerms.length)).toBe(true);
+  expect(embed.mock.calls.at(-1)?.[0]).toEqual(["Count the words in ..."]);
+  expect(result.retrieval.quotedTextMasked).toBe(true);
+});
+
+it("keeps technical quotations and explicit requests outside a literal edit", async () => {
+  const embed = vi.fn(fake.embed);
+  const result = await rankHybrid(
+    'Uppercase "backup"; investigate "slow"; use skill guide',
+    skills(),
+    opts(),
+    { ...fake, embed },
+    { homeDir },
+  );
+  expect(embed.mock.calls.at(-1)?.[0]).toEqual(["Uppercase ...", 'investigate "slow"']);
+  expect(result.selected.map(({ skill }) => skill.id)).toContain("guide");
+  expect(result.selected.map(({ skill }) => skill.id)).toContain("latency");
+});
+
+it("keeps quoted technical context when the task is to debug a text transformation", async () => {
+  const prompt = 'Debug the uppercase conversion in "latency"';
+  const embed = vi.fn(fake.embed);
+  const result = await rankHybrid(prompt, skills(), opts(), { ...fake, embed }, { homeDir });
+  expect(embed.mock.calls.at(-1)?.[0]).toEqual([prompt]);
+  expect(result.retrieval.quotedTextMasked).toBeUndefined();
+  expect(result.selected[0]?.skill.id).toBe("latency");
+});
+
+it("keeps a negative trigger effective even when its literal is hidden from scoring", async () => {
+  const inventory = [{ ...skill("guide"), extraFrontmatter: { negative_triggers: ["secret"] } }];
+  const result = await rankHybrid(
+    "Count the letters in 'secret'; use skill guide",
+    inventory,
+    opts(),
+    fake,
+    { homeDir },
+  );
+  expect(result.selected).toEqual([]);
+});
+
 it("falls back within a deadline and keeps explicit exclusions in force", async () => {
   const result = await manualHybrid(
     {

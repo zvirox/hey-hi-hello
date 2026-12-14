@@ -4,6 +4,7 @@ import { type HybridResult, hybridOptions, rankHybrid, reportRetrieval } from ".
 import { miniLMIdentity } from "./model-runtime.js";
 import { DEFAULT_MIN_SCORE, type RankOptions, rankSkills } from "./ranker.js";
 import type { SemanticProvider } from "./semantic.js";
+import { maskQuotedOperands } from "./task-envelope.js";
 import type { RetrievalReport, SkillRecord } from "./types.js";
 
 export interface InferenceRequest {
@@ -106,6 +107,7 @@ export async function manualHybrid(
     const result = reportRetrieval(rankSkills(prompt, skills, lexical), {
       requested: "hybrid",
       used: "lexical",
+      ...(maskQuotedOperands(prompt) !== prompt && { quotedTextMasked: true }),
       threshold: lexical.minScore ?? DEFAULT_MIN_SCORE,
       fallback,
     });

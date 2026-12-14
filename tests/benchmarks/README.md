@@ -89,6 +89,26 @@ Run `npm run eval:ablation` for the per-domain and signal comparisons. The
 separate public-description blind set is reserved for `npm run eval:blind`
 at a release gate. [V2-P2 results and methodology](../../docs/VERIFICATION.md#v2-p2-lexical-evaluation-on-linux)
 
+## Negative development controls
+
+`npm run eval:negatives` tests 80 [development prompts](../eval/negative-controls.json)
+against the 28 synthetic skills. Every prompt should produce an empty selection.
+`npm run eval:development` prints this same report after the original split,
+with separate denominators. For real hybrid results, append
+`-- --model-home "$MODEL_HOME"` to either command. Use a temporary home with
+the [verified model](../../docs/MODEL.md) already installed.
+
+Each group has ten distinct requests. One prompt can activate several skills.
+The report counts that prompt once for false activation and checks every
+selected skill against the recorded errors for that mode. A new prompt/skill
+pair fails the run even when another error disappeared. A successful run
+means no additional errors against those bounds. The 5% target is evaluated
+separately. Retire fixed errors from the bounds when a fix lands.
+
+The supplement has its own SHA-256 check. The test suite also compares
+normalized prompt text and family IDs with the non-blind datasets.
+See [results and limitations](../../docs/VERIFICATION.md#v2-p3-negative-controls-and-quoted-text).
+
 ## V2-P3 scale benchmark
 
 Run from the repository root. The default run uses lexical ranking only.

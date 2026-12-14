@@ -7,6 +7,75 @@ hardware: Windows and macOS run in CI on every push, but nobody has installed
 the package on a real Mac or Windows machine yet. The maintainer deferred
 those real-device checks until after v1.0.0.
 
+## V2-P3 negative controls and quoted text
+
+On 2026-12-14, Linux x64 with Node 26.15.0 ran the [pinned MiniLM
+provider](MODEL.md) against the 28 synthetic skills in temporary homes.
+The original development split has only four negative prompts. The new
+[supplement](../tests/eval/negative-controls.json) adds 80 separately written
+requests across eight groups, each with its own intent ID. The author
+had access to the ranker. The supplement was hashed before scoring and
+then used for development. It supplies no blind or independent release
+evidence. Existing fixtures and manifests are unchanged.
+
+### Supplemental development results
+
+| Mode | False activations | Wrong skills selected | Empty |
+| --- | ---: | ---: | ---: |
+| Baseline lexical | 10/80 (12.5%) | 11 | 70/80 |
+| Enhanced lexical | 10/80 (12.5%) | 11 | 70/80 |
+| Hybrid before the fix | 12/80 (15.0%) | 12 | 68/80 |
+| Hybrid after the fix | 7/80 (8.8%) | 7 | 73/80 |
+
+The five corrected requests asked for text operations on quoted input.
+All seven remaining hybrid errors involve writing requests that mention a
+technical topic. Six also occur in lexical mode. The additional hybrid error
+selects a Kubernetes skill for a podcast interview about work-life balance.
+The 5% false activation target remains unmet. The [regression check](../tests/eval/negative-controls.ts)
+compares all selected prompt/skill pairs to recorded errors per mode.
+It allows improvements and fails on a new pair even if totals are unchanged.
+
+### Frozen split comparison
+
+| Hybrid validation metric | Previous | After quoted text handling |
+| --- | ---: | ---: |
+| Candidate required Recall@5 | 73/78 | 73/78 |
+| Selected precision@5 | 38/48 (79.2%) | 38/47 (80.9%) |
+| Selected required Recall@5 | 34/78 (43.6%) | 34/78 (43.6%) |
+| Hit@3 | 38/80 (47.5%) | 38/80 (47.5%) |
+| Negative false activation | 4/32 (12.5%) | 3/32 (9.4%) |
+| Prohibited selections | 3 | 2 |
+| Empty | 64/112 | 65/112 |
+
+The original development split retained 59/108 Hit@3, 58/107 selected
+required Recall@5, 59/63 precision and 49/112 empty. Neither original split
+added prohibited pairs or newly activated negatives relative to baseline.
+No score or agreement threshold changed. The release-only blind run was skipped.
+
+### Verification and rollback
+
+- `npm run check` passed type checking, lint, build and all 22 suites with
+  436 passing tests and 2 platform skips in an isolated project copy.
+  Whole-directory lint still flags the unrelated untracked launch GIF
+  `posts.json`, excluded from that copy.
+- `eval:development`, `eval:negatives` and `eval:validation` ran with
+  `--model-home` pointing at the temporary installation. `eval:ablation`
+  and the historical `eval` ran separately. Historical Hit@3 remained
+  48/50 on tuning and 15/30 on validation. The curated benchmark retained
+  99% Recall@5 and 50/50 Hit@3, with 14/50 empty at the selection floor.
+  Lexical in-process p95 was 1.39 ms and median cold CLI startup was 83.3 ms
+  over three runs. These timings do not measure hybrid startup.
+- The built CLI selected nothing for “Count the words in ‘machine learning’”.
+  A separate CPU profiling request with a quoted symptom selected
+  `performance-profiling` and reused all 28 vectors.
+
+The edit detector recognizes a limited set of direct English operations
+with paired quotes on one line. It can miss other wording or hide useful
+context in a mixed request. Separate distinct tasks with a semicolon.
+No migration is needed. Use `--strategy lexical` to bypass hybrid behavior
+or build `d64f865` for the previous hybrid behavior with the supplement.
+Automatic hooks remain lexical.
+
 ## V2-P3 calibration and CLI latency
 
 On 2026-12-12, the follow-up used Linux x64, Node 26.15.0, Intel Core

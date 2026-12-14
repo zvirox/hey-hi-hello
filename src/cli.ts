@@ -175,6 +175,7 @@ function printRetrieval(report?: RetrievalReport): void {
   if (!report) return;
   const details = [`Retrieval: ${report.used}`, `minimum ${report.threshold}`];
   if (report.fallback) details.push(`fallback ${report.fallback}`);
+  if (report.quotedTextMasked) details.push("quoted text omitted from scoring");
   if (report.abstention) details.push(`abstained ${report.abstention}`);
   writeText(details.join(" · "));
 }

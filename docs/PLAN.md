@@ -232,9 +232,11 @@ Every phase must preserve these reconciled rules from the core specifications:
 - [x] Add manual strategy controls, JSON evidence and `explain`. Keep hooks lexical and enforce a ten-second inference deadline with lexical fallback.
 - [x] Record [cold and warm latency, RSS, disk, rebuild and concurrent hooks](../tests/benchmarks/README.md#linux-scale-measurements-on-2026-12-12) for 134, 442 and 1,000 skills.
 - [x] Overlap encoder startup with scoring and cache validation. The [fresh CLI benchmark](VERIFICATION.md#v2-p3-calibration-and-cli-latency) met the one-second warm p95 target on Linux for 1,000 synthetic skills.
-- [ ] Expand independent development negatives before further calibration. The [semantic margin experiment](adr/0006-calibrated-abstention.md) added three safety regressions in validation and was discarded. Leave frozen evaluation sets intact.
+- [x] Add 80 distinct negative development cases, freeze their content before scoring, and check for new false selections per prompt and skill. Keep original development, validation and release sets unchanged.
+- [x] Exclude quoted input from scoring for direct text edits in hybrid requests, including lexical fallback. Keep negative triggers and explicit requests outside the edit in force.
+- [ ] Investigate writing tasks that mention technical topics. Compare similar requests for actual technical work and writing about that work before changing ranking. Preserve the fixed evaluation splits.
 
-**Experimental only, 2026-12-12.** [Linux validation](VERIFICATION.md#v2-p3-hybrid-evaluation-on-linux) measured 47.5% Hit@3, 79.2% selected precision, 43.6% selected required Recall@5 and 12.5% false activation. No new prohibited pairs or negative activations appeared relative to baseline. Keep lexical defaults. Further calibration, a release-only blind evaluation and platform verification remain open.
+**Experimental only, 2026-12-14.** [Linux validation](VERIFICATION.md#v2-p3-negative-controls-and-quoted-text) measured 47.5% Hit@3, 80.9% selected precision, 43.6% selected required Recall@5 and 9.4% false activation. The separate development supplement had 7/80 false activations. Keep lexical defaults. Further calibration, a release-only blind evaluation and platform verification remain open.
 
 **Exit gate:** blind Hit@3 ≥85%, selected precision ≥85%, required Recall@5 ≥85%, false activation ≤5% on negatives (proposed targets — if missed, ship experimental and publish numbers, never lower the bar silently).
 

@@ -838,6 +838,22 @@ describe("optional semantic routing", () => {
     expect(fs.existsSync(path.join(home, ".hey-hi-hello"))).toBe(false);
   });
 
+  it("omits quoted operands in offline hybrid fallback without changing the displayed prompt", () => {
+    writeSkill(home, ".agents/skills/docs", "name: docs\ndescription: documentation");
+    const prompt = 'Please count the letters in "documentation"';
+    const result = run(["explain", "docs", prompt, "--strategy", "hybrid", "--json"]);
+    expectOk(result);
+    expect(parseJson(result)).toMatchObject({
+      query: prompt,
+      selected: false,
+      matchedTerms: [],
+      retrieval: { used: "lexical", fallback: "model_unavailable", quotedTextMasked: true },
+    });
+    const plain = run(["explain", "docs", prompt, "--strategy", "lexical", "--json"]);
+    expectOk(plain);
+    expect(parseJson(plain).matchedTerms).toContain("documentation");
+  });
+
   it("falls back offline for manual hybrid requests and accepts a lexical override", () => {
     writeSkill(home, ".agents/skills/docs", "name: docs\ndescription: documentation");
     const config = path.join(home, "config.yaml");

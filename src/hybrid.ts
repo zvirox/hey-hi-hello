@@ -137,6 +137,7 @@ export function hybridOptions(options: RankOptions): RankOptions {
   return {
     ...options,
     mode: "enhanced",
+    maskLiteralEdits: true,
     // Budgeted selection always excludes scores below the supporting band.
     // Report that effective threshold so these hits still appear as near misses.
     minScore: Math.max(DEFAULT_MIN_SCORE, options.minScore ?? DEFAULT_MIN_SCORE),
@@ -157,6 +158,7 @@ export async function rankHybrid(
 ): Promise<HybridResult> {
   const prepared = prepareRanking(query, skills, hybridOptions(options));
   const { task, eligible, minScore } = prepared;
+  const masking = task.prompt === query ? {} : { quotedTextMasked: true as const };
   const provider =
     task.facets.length && eligible.length
       ? typeof source === "function"
@@ -171,6 +173,7 @@ export async function rankHybrid(
     return reportRetrieval(selectRanking(prepared, lexical), {
       requested: "hybrid",
       used: "lexical",
+      ...masking,
       threshold: minScore,
     });
   const index = await buildVectorIndex(eligible, provider, cache);
@@ -181,6 +184,7 @@ export async function rankHybrid(
   return reportRetrieval(selectRanking(prepared, scored), {
     requested: "hybrid",
     used: "hybrid",
+    ...masking,
     threshold: minScore,
     model: provider.model,
     revision: provider.revision,

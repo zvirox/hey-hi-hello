@@ -47,6 +47,14 @@ The development split has only four negative examples. Future calibration
 needs more independent negatives before trying another threshold.
 See the [comparison](../VERIFICATION.md#v2-p3-calibration-and-cli-latency).
 
+## Development controls on 2026-12-14
+
+The [separate 80-prompt supplement](../VERIFICATION.md#v2-p3-negative-controls-and-quoted-text)
+exposed false matches on quoted input to literal text edits. Hybrid now
+omits those spans before scoring. The fixed floor, agreement bonus and
+eligibility rules stay in place. The remaining writing requests require
+further study. No rejected margin rule was reintroduced.
+
 ## Consequences
 
 - The 55 floor and its config key keep working unchanged through V2-P2.

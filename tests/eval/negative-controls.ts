@@ -35,19 +35,22 @@ const common = [
   "career-reflection/mobile-android",
   "course-name/sql-optimization",
   "fictional-dialogue/code-review",
-  "letter-frequency/performance-profiling",
   "meeting-apology/security-audit",
-  "remove-punctuation/python-testing",
-  "reverse-words/api-design",
   "sprint-toast/database-migrations",
   "team-mascot/ci-pipelines",
+];
+const lexical = [
+  ...common,
+  "letter-frequency/performance-profiling",
+  "letter-frequency/react-performance",
+  "remove-punctuation/python-testing",
+  "reverse-words/api-design",
   "title-capitalization/machine-learning",
 ];
-const lexical = [...common, "letter-frequency/react-performance"];
 const observed = {
   baseline: lexical,
   enhanced: lexical,
-  hybrid: [...common, "extract-initials/ci-pipelines", "podcast-interview/kubernetes-ops"],
+  hybrid: [...common, "podcast-interview/kubernetes-ops"],
 };
 
 export function newPairs(current: string[], previous: string[]) {

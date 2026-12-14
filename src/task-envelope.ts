@@ -6,6 +6,52 @@ const FOLLOW_UP =
   /^(?:ok(?:ay)?[, ]+)?(?:please +)?(?:do (?:it|that|this)|go ahead|continue|carry on|proceed|same again|try again|yes|yep)(?: +please)?[.!? ]*$/iu;
 const FACET_BOUNDARY =
   /[;\n]+|\band\s+then\s+|,\s*and\s+(?=(?:add|audit|build|create|debug|design|document|fix|implement|optimi[sz]e|profile|review|test|write)\b)/giu;
+const QUOTED = /“[^”\n]+”|‘[^’\n]+’|"[^"\n]+"|(?<![\p{L}\p{N}])'[^'\n]+'(?![\p{L}\p{N}])/gu;
+// Limit masking to direct text operations. For example, "debug the uppercase
+// conversion in ..." still needs its technical context.
+const LITERAL_EDIT = [
+  /^(?:uppercase|lowercase|capitali[sz]e)\b/iu,
+  /^(?:convert|change|put|turn|rewrite|format)\b.*\b(?:capitalization|capitalisation|(?:title|sentence|upper|lower) case|uppercase|lowercase)\b/iu,
+  /^(?:count|reverse|sort|reorder) (?:the )?(?:words?|letters?|characters?|lines?|syllables?)\b/iu,
+  /^(?:give|show|return|extract|list)\b.*\b(?:first|last) (?:letter|character|word)\b/iu,
+  /^(?:remove|strip) (?:the )?(?:parentheses|punctuation|spaces|commas|quotes)\b/iu,
+  /^how many (?:letters|characters|words|syllables|times does (?:the )?(?:letter|word|character))\b/iu,
+];
+
+function isLiteralEdit(clause: string) {
+  const request = clause.trim().replace(/^(?:(?:can|could|would) you )?(?:please )?/iu, "");
+  return LITERAL_EDIT.some((pattern) => pattern.test(request));
+}
+
+/** Hide text being edited before parsing controls or scoring hybrid facets. */
+export function maskQuotedOperands(prompt: string): string {
+  const bounded = prompt.slice(0, MAX_ANALYZED_LENGTH);
+  if (!/["“‘']/u.test(bounded)) return prompt;
+  const quotes: string[] = [];
+  // Protect delimiters inside quotes while identifying each edit's scope.
+  const marked = bounded.replaceAll("\0", " ").replace(QUOTED, (quote) => {
+    quotes.push(quote);
+    return "\0";
+  });
+  if (!quotes.length) return prompt;
+  let next = 0;
+  let changed = false;
+  const boundary = new RegExp(`(${FACET_BOUNDARY.source})`, FACET_BOUNDARY.flags);
+  const masked = marked
+    .split(boundary)
+    .map((part) => {
+      const edit = isLiteralEdit(part);
+      return part.replaceAll("\0", () => {
+        const quote = quotes[next++] ?? "";
+        if (!edit) return quote;
+        changed = true;
+        return "...";
+      });
+    })
+    .join("");
+  return changed ? masked : prompt;
+}
+
 const SKILL_CONTROL =
   /^(?:please\s+)?(?:(do not use|don't use|skip|avoid|without)|use)\s+skill\s+([a-z0-9][a-z0-9_-]{0,63})[.!]?$/iu;
 const TECHNOLOGY =

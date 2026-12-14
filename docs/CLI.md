@@ -108,6 +108,13 @@ total selections including dependencies, even with a larger `--top`. Supporting
 skills must cover an additional task facet. The token budget still applies.
 The effective minimum is at least 55, the lowest selectable score band.
 
+For a direct English text edit such as `Count the words in “machine learning”`,
+hybrid omits the quoted input from keyword and embedding scores. The original
+prompt stays visible in the result. JSON reports `retrieval.quotedTextMasked`
+when this happens. The same handling applies during hybrid fallback. A
+separate clause such as `use skill guide` still works, and negative triggers
+can still match the original text. Plain lexical routing and hooks are unchanged.
+
 Hybrid JSON adds `retrieval` with the strategy used, threshold, model revision
 and vector counts when available. `evidence` includes channel ranks, cosine
 similarity, lexical score, reciprocal rank score, facet indices and ordering

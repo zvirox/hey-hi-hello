@@ -113,6 +113,7 @@ export interface HybridEvidence {
 
 export interface RetrievalReport {
   requested: "hybrid";
+  quotedTextMasked?: true;
   used: "lexical" | "hybrid";
   threshold: number;
   fallback?: "model_unavailable" | "timeout" | "inference_error";
