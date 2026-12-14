@@ -39,6 +39,7 @@
     "eval:tuning": "node --import tsx tests/eval/run.ts tuning",
     "eval:heldout": "node --import tsx tests/eval/run.ts heldout",
     "eval:development": "node --import tsx tests/eval/lexical.ts development",
+    "eval:negatives": "node --import tsx tests/eval/lexical.ts negatives",
     "eval:validation": "node --import tsx tests/eval/lexical.ts validation",
     "eval:ablation": "node --import tsx tests/eval/lexical.ts ablations",
     "eval:blind": "node --import tsx tests/eval/lexical.ts release-gate",

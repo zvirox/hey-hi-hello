@@ -9,6 +9,7 @@ import { scanSkills } from "../../src/scanner.js";
 import type { SemanticProvider } from "../../src/semantic.js";
 import type { SkillRecord } from "../../src/types.js";
 import { assertV2FixturesFrozen } from "./frozen-fixtures.js";
+import { measureControls } from "./negative-controls.js";
 
 interface LabeledPrompt {
   id: string;
@@ -208,8 +209,8 @@ function diagnoseHistoricalValidation(
 }
 
 const mode = process.argv[2] ?? "development";
-if (!["development", "validation", "ablations", "release-gate"].includes(mode)) {
-  throw new Error("Use development, validation, ablations, or release-gate");
+if (!["development", "validation", "ablations", "release-gate", "negatives"].includes(mode)) {
+  throw new Error("Use development, validation, ablations, release-gate, or negatives");
 }
 const blind = mode === "release-gate";
 const modelHome = process.argv[4];
@@ -228,6 +229,35 @@ try {
     customPaths: [path.join(here, blind ? "public-skills" : "skills")],
     useCache: false,
   });
+  let provider: SemanticProvider | undefined;
+  if (modelHome) {
+    const { loadProvider } = await import("../../src/model-runtime.js");
+    provider = await loadProvider(path.resolve(modelHome));
+    console.log(`Model ${provider.model} @ ${provider.revision}`);
+  }
+  if (mode !== "negatives") await runLabeled(workspace, skills, provider);
+  if (mode === "development" || mode === "negatives") {
+    console.log("Supplemental development negatives (separate from the frozen splits)");
+    for (const scorer of ["baseline", "enhanced", provider] as const) {
+      if (!scorer) continue;
+      const report = await measureControls(workspace, skills, scorer);
+      const { mode, total, activated, domains, pairs, added } = report;
+      console.log(
+        `${mode} negatives | false activation ${ratio(activated, total)} | empty ${total - activated}/${total} | ${pairs.length} wrong selections | ${added.length} new pairs`,
+      );
+      for (const [domain, counts] of domains)
+        console.log(`  ${domain} | ${ratio(counts.activated, counts.total)}`);
+      if (added.length) {
+        console.error(`New ${mode} negative pairs: ${added.join(", ")}`);
+        process.exitCode = 1;
+      }
+    }
+  }
+} finally {
+  fs.rmSync(workspace, { recursive: true, force: true });
+}
+
+async function runLabeled(workspace: string, skills: SkillRecord[], provider?: SemanticProvider) {
   const cases = readCases(blind ? "blind/prompts.json" : "labeled-prompts.json");
   validateCases(cases, skills, blind);
   if (!blind && cases.length < 200) throw new Error("Labeled corpus requires at least 200 cases");
@@ -246,10 +276,7 @@ try {
   const regressions = [...enhanced].filter((violation) => !baseline.has(violation));
   console.log(`New prohibited pairs or newly activated negative prompts: ${regressions.length}`);
   if (regressions.length > 0) process.exitCode = 1;
-  if (modelHome) {
-    const { loadProvider } = await import("../../src/model-runtime.js");
-    const provider = await loadProvider(path.resolve(modelHome));
-    console.log(`Model ${provider.model} @ ${provider.revision}`);
+  if (provider) {
     const hybrid = await evaluate(workspace, skills, selected, "hybrid", {}, provider);
     const added = [...hybrid].filter((violation) => !baseline.has(violation));
     console.log(`Hybrid new prohibited pairs or newly activated negative prompts: ${added.length}`);
@@ -266,6 +293,4 @@ try {
     diagnoseHistoricalValidation(workspace, skills, "baseline");
     diagnoseHistoricalValidation(workspace, skills, "enhanced");
   }
-} finally {
-  fs.rmSync(workspace, { recursive: true, force: true });
 }

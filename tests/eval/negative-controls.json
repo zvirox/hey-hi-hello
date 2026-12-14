@@ -1,0 +1,215 @@
+{
+  "ambiguous-terms": [
+    ["iron-stains", "What's a gentle way to lift rust from the inside of a porcelain sink?"],
+    ["shell-collection", "Help me tell a scallop shell from an oyster shell by the ridges."],
+    ["python-shedding", "Why does a ball python look cloudy just before it sheds its skin?"],
+    ["board-game", "In Go, explain the ko rule using a small board position."],
+    [
+      "cargo-insurance",
+      "Explain the difference between declared value and cargo insurance for a box of ceramics."
+    ],
+    ["branch-grafting", "When is the best time to graft a pear branch onto a quince rootstock?"],
+    ["react-on-stage", "How should I react on stage when my scene partner forgets a line?"],
+    [
+      "docker-biography",
+      "My grandfather was a docker in Liverpool. What would a typical shift have looked like in the 1950s?"
+    ],
+    ["cache-in-woods", "Suggest a waterproof container for a geocache hidden under a fallen log."],
+    ["pipeline-plumbing", "What's the purpose of an expansion loop in a long steam pipeline?"]
+  ],
+  "physical-design": [
+    [
+      "quilt-layout",
+      "Design a quilt layout with alternating navy and cream squares and a narrow border."
+    ],
+    [
+      "storefront-display",
+      "Help me arrange a shop window display for a tiny bakery selling winter treats."
+    ],
+    [
+      "flower-arrangement",
+      "Which flowers would work as a low centerpiece for a round table set for eight?"
+    ],
+    [
+      "garden-path",
+      "Sketch an accessible garden path between the patio and the vegetable beds for a wheelchair user."
+    ],
+    ["lighting-plan", "Plan the lighting for a portrait session against a black backdrop."],
+    ["car-dashboard", "How can I keep the dashboard in my old car from cracking in direct sun?"],
+    [
+      "concert-poster",
+      "Suggest a typeface pairing for a printed jazz concert poster with a 1960s feel."
+    ],
+    [
+      "pottery-profile",
+      "Talk me through shaping the profile of a tall, narrow vase on a pottery wheel."
+    ],
+    [
+      "seating-chart",
+      "Make a seating chart for a wedding with two long tables and a separate kids' table."
+    ],
+    [
+      "costume-pattern",
+      "I want to turn a curtain into a cape. What pattern should I trace before cutting it?"
+    ]
+  ],
+  "quoted-technology": [
+    [
+      "shirt-slogan",
+      "Give me a funny T-shirt slogan for a group of Python developers who meet for brunch."
+    ],
+    [
+      "sprint-toast",
+      "Write a two-line toast to the team that finally finished the database migration."
+    ],
+    ["course-name", "Name a beginner workshop about SQL queries. I only need the course title."],
+    [
+      "podcast-interview",
+      "Draft three questions about work-life balance for a podcast guest who works on Kubernetes."
+    ],
+    [
+      "fictional-dialogue",
+      "Write dialogue between two rivals waiting for their code review to finish in a space station cafeteria."
+    ],
+    [
+      "conference-icebreaker",
+      "What would be a good icebreaker for strangers at a React conference?"
+    ],
+    [
+      "career-reflection",
+      "I worked on Android apps for a decade and want to teach art. Help me explain the career change in one sentence."
+    ],
+    ["team-mascot", "Suggest an animal mascot for our CI pipeline team and explain the joke."],
+    [
+      "meeting-apology",
+      "I was late for our security audit kickoff. Help me apologize to the organizer without making excuses."
+    ],
+    [
+      "gift-engraving",
+      "A friend just shipped her first iOS app. What should I engrave on a small silver bookmark?"
+    ]
+  ],
+  "text-operations": [
+    [
+      "acronym-order",
+      "Put these acronyms in alphabetical order and return nothing else — SQL, API, CSS, HTML."
+    ],
+    ["letter-frequency", "How many times does the letter e appear in ‘performance profiling’?"],
+    [
+      "title-capitalization",
+      "Convert ‘introduction to machine learning’ to Chicago headline capitalization."
+    ],
+    [
+      "extract-initials",
+      "Give me just the first letter of each word in ‘Continuous Integration Pipeline’."
+    ],
+    ["singular-noun", "What is the singular form of ‘dependencies’?"],
+    [
+      "remove-punctuation",
+      "Remove the parentheses from ‘Testing (in Python) is fun’ and keep everything else."
+    ],
+    ["rhyme-list", "List five English words that rhyme with ‘cache’."],
+    ["pronunciation", "How do you pronounce the word ‘schema’ in British English?"],
+    ["syllable-division", "Break ‘accessibility’ into syllables and mark the stressed one."],
+    [
+      "reverse-words",
+      "Reverse the word order of ‘design a secure API’ without reversing any letters."
+    ]
+  ],
+  "office-logistics": [
+    [
+      "venue-reservation",
+      "Draft a request to reserve a meeting room with a projector every other Tuesday."
+    ],
+    [
+      "expense-reimbursement",
+      "Write a polite follow-up about a train ticket reimbursement that hasn't arrived."
+    ],
+    [
+      "interview-reschedule",
+      "Ask a job candidate if they can move their interview from noon to 3 pm."
+    ],
+    [
+      "archive-boxes",
+      "Suggest a labeling system for boxes of old paper invoices stored in a basement."
+    ],
+    [
+      "key-handover",
+      "Make a checklist for handing over the physical keys to a new building manager."
+    ],
+    ["name-badge", "Should I put my nickname or my full name on a conference badge?"],
+    [
+      "shift-coverage",
+      "Our cafe opens at six. Help me ask a colleague to cover the first hour on Friday."
+    ],
+    [
+      "supply-count",
+      "We have 18 notebooks and 27 pencils. How many identical welcome packs can we make without leftovers?"
+    ],
+    [
+      "lost-parcel",
+      "Draft a short notice for the office lobby about a parcel delivered to the wrong suite."
+    ],
+    [
+      "room-etiquette",
+      "Give me a tactful way to remind coworkers to clean the shared kitchen after lunch."
+    ]
+  ],
+  "arts-and-performance": [
+    [
+      "music-key",
+      "What key is a piece in if the key signature has three sharps and the final chord is F sharp minor?"
+    ],
+    [
+      "keyboard-pedals",
+      "My digital piano has a sustain pedal. How should I use it when playing slow chords on the keyboard?"
+    ],
+    ["film-edit", "Explain the difference between a jump cut and a match cut in film editing."],
+    [
+      "gallery-review",
+      "Review this one-line gallery caption for tone — ‘A city seen from a child's height.’"
+    ],
+    [
+      "dance-rehearsal",
+      "How can I improve my performance in a dance audition when the studio has no mirrors?"
+    ],
+    ["poem-meter", "Show me the meter of a limerick using stressed and unstressed beats."],
+    ["camera-focus", "How do I keep a moving cyclist in focus when photographing a race?"],
+    ["choir-parts", "What's the difference between singing harmony and singing in unison?"],
+    [
+      "story-architecture",
+      "Outline the narrative architecture of a mystery told backwards in five scenes."
+    ],
+    ["theater-cue", "What does a stage manager mean by ‘stand by’ before calling a lighting cue?"]
+  ],
+  "multilingual": [
+    ["fruit-ripeness", "¿Cómo sé si un mango está maduro sin cortarlo?"],
+    ["bicycle-storage", "Où ranger mon vélo dans un petit appartement sans balcon ?"],
+    ["birthday-wishes", "मेरी छोटी बहन के लिए जन्मदिन की दो पंक्तियाँ लिखो।"],
+    ["station-lockers", "駅のコインロッカーの使い方を簡単に教えてください。"],
+    ["herb-drying", "Wie trockne ich frische Minze für Tee?"],
+    ["picnic-list", "Faça uma lista curta para um piquenique na praia com duas crianças."],
+    ["moon-phases", "اشرح لطفل لماذا يتغير شكل القمر خلال الشهر."],
+    ["tea-ceremony", "한국의 전통 다례에서 손님에게 차를 내는 순서를 알려 주세요."],
+    ["paper-folding", "怎样把一张正方形的纸折成一只小船？"],
+    ["train-etiquette", "ઝડપી ટ્રેનમાં મુસાફરી કરતી વખતે કઈ શિષ્ટાચારની બાબતો ધ્યાનમાં રાખવી જોઈએ?"]
+  ],
+  "everyday-questions": [
+    ["time-arithmetic", "What time is 95 minutes after 11.40 in the morning?"],
+    [
+      "soup-balance",
+      "My tomato soup is too acidic. How can I balance the flavor without adding sugar?"
+    ],
+    ["map-scale", "A hiking map uses a scale of 1 to 25,000. How far is 4 cm on the ground?"],
+    ["rainbow-shape", "Why do rainbows look like arcs from the ground?"],
+    ["pet-name", "Give me three names for a ginger kitten inspired by breakfast foods."],
+    [
+      "language-puzzle",
+      "What's a five-letter word that means both a bird and a construction machine?"
+    ],
+    ["travel-packing", "What should I pack for a two-night stay in a cabin with no electricity?"],
+    ["chess-endgame", "Can a lone king and bishop force checkmate against a lone king?"],
+    ["plant-propagation", "Can I grow another pothos from a single leaf with no node?"],
+    ["postal-address", "Where do I write the return address on an envelope mailed within Canada?"]
+  ]
+}
