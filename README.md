@@ -211,7 +211,7 @@ node dist/cli.js model remove --yes  # remove model and cached vectors
 ```
 
 Automatic hooks and the default strategy stay lexical. The experimental
-strategy improved retrieval on the [validation set](docs/VERIFICATION.md#v2-p3-hybrid-evaluation-on-linux)
+strategy improved retrieval on the [validation set](docs/VERIFICATION.md#v2-p3-writing-and-technical-requests)
 but missed the selection and false activation targets. See the
 [CLI guide](docs/CLI.md#experimental-hybrid-ranking) for fallback behavior.
 

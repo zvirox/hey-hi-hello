@@ -1,0 +1,42 @@
+{
+  "shirt-slogan": [
+    "python-testing",
+    "Write pytest fixtures for the Python developers' brunch signup form."
+  ],
+  "sprint-toast": [
+    "database-migrations",
+    "Write a reversible database migration for the team to add an index without downtime."
+  ],
+  "course-name": [
+    "sql-optimization",
+    "Optimize the slow SQL queries for the beginner workshop and explain the query plans."
+  ],
+  "podcast-interview": [
+    "kubernetes-ops",
+    "Help our podcast guest debug a Kubernetes deployment with pods stuck in CrashLoopBackOff."
+  ],
+  "fictional-dialogue": [
+    "code-review",
+    "Do a code review of the dialogue editor diff and flag bugs and missing tests."
+  ],
+  "conference-icebreaker": [
+    "react-performance",
+    "Diagnose slow React renders in the conference icebreaker app with the profiler."
+  ],
+  "career-reflection": [
+    "mobile-android",
+    "I teach art now. Help me debug the Jetpack Compose layout in my Android app."
+  ],
+  "team-mascot": [
+    "ci-pipelines",
+    "Build a CI pipeline for our mascot site with a GitHub Actions matrix and dependency caching."
+  ],
+  "meeting-apology": [
+    "security-audit",
+    "Help me conduct the security audit of our meeting organizer app for credential leaks in logs."
+  ],
+  "gift-engraving": [
+    "mobile-ios",
+    "Fix the SwiftUI navigation crash in my friend's iOS app for ordering engraved gifts."
+  ]
+}

@@ -4,7 +4,12 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { rankHybrid } from "../../src/hybrid.js";
 import type { LexicalSignal } from "../../src/lexical-provider.js";
-import { DEFAULT_MIN_SCORE, type RankOptions, rankSkills } from "../../src/ranker.js";
+import {
+  DEFAULT_MIN_SCORE,
+  type RankOptions,
+  type RankingResult,
+  rankSkills,
+} from "../../src/ranker.js";
 import { scanSkills } from "../../src/scanner.js";
 import type { SemanticProvider } from "../../src/semantic.js";
 import type { SkillRecord } from "../../src/types.js";
@@ -131,6 +136,18 @@ function row(label: string, value: ReturnType<typeof emptyCounts>): string {
   ].join(" | ");
 }
 
+// Attribute each missed required skill once, in pipeline order. Candidate
+// top-K is a reporting window, so selection can also recover hits outside it.
+function requiredMiss(id: string, ranked: RankingResult, floor: number) {
+  const candidate = ranked.candidates.find(({ skill }) => skill.id === id);
+  if (!candidate) return "outside candidate top 5";
+  if (candidate.score < floor) return "below score floor";
+  if (ranked.selected.some(({ skill }) => skill.id === id)) return "selected beyond top 5";
+  const deferred = ranked.deferred.find(({ skill }) => skill.id === id);
+  if (!deferred) throw new Error("Missing reason for eligible development candidate");
+  return `deferred (${deferred.reason})`;
+}
+
 async function evaluate(
   cwd: string,
   skills: SkillRecord[],
@@ -140,6 +157,8 @@ async function evaluate(
   provider?: SemanticProvider,
 ): Promise<Set<string>> {
   const all = emptyCounts();
+  const misses = new Map<string, number>();
+  let recovered = 0;
   const violations = new Set<string>();
   const domains = new Map<string, ReturnType<typeof emptyCounts>>();
   for (const entry of cases) {
@@ -158,12 +177,29 @@ async function evaluate(
     }
     const selected = ranked.selected.slice(0, TOP_K).map(({ skill }) => skill.id);
     const candidates = ranked.candidates.map(({ skill }) => skill.id);
+    if (mode === "development") {
+      for (const id of entry.required) {
+        if (selected.includes(id)) {
+          if (!candidates.includes(id)) recovered++;
+          continue;
+        }
+        const reason = requiredMiss(id, ranked, config.minScore ?? DEFAULT_MIN_SCORE);
+        misses.set(reason, (misses.get(reason) ?? 0) + 1);
+      }
+    }
     const domain = domains.get(entry.domain) ?? emptyCounts();
     count(all, entry, candidates, selected);
     count(domain, entry, candidates, selected);
     domains.set(entry.domain, domain);
   }
   console.log(row(label, all));
+  if (mode === "development") {
+    const total = [...misses.values()].reduce((sum, n) => sum + n, 0);
+    if (total + all.requiredSelected !== all.required)
+      throw new Error("Development misses do not reconcile with selected recall");
+    console.log(`  Required misses (${total}): ${JSON.stringify(Object.fromEntries(misses))}`);
+    console.log(`  Required selections recovered outside candidate top 5: ${recovered}`);
+  }
   for (const [domain, value] of [...domains.entries()].sort())
     console.log(row(`  ${domain}`, value));
   return violations;
@@ -247,6 +283,14 @@ try {
       );
       for (const [domain, counts] of domains)
         console.log(`  ${domain} | ${ratio(counts.activated, counts.total)}`);
+      const comparison = report.comparison;
+      console.log(
+        `  technical Hit@3 ${ratio(comparison.total - comparison.misses.length, comparison.total)} | writing empty and technical hit ${comparison.bothCorrect}/${comparison.total}`,
+      );
+      if (comparison.misses.length) {
+        console.error(`Technical misses: ${comparison.misses.join(", ")}`);
+        process.exitCode = 1;
+      }
       if (added.length) {
         console.error(`New ${mode} negative pairs: ${added.join(", ")}`);
         process.exitCode = 1;

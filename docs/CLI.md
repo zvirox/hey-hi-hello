@@ -115,6 +115,14 @@ when this happens. The same handling applies during hybrid fallback. A
 separate clause such as `use skill guide` still works, and negative triggers
 can still match the original text. Plain lexical routing and hooks are unchanged.
 
+For some English creative requests, hybrid scores the writing task and
+omits the audience, subject or personal background. For example, it scores
+`Write a haiku about SQL` as `Write a haiku`. A request to write SQL queries
+keeps its technical context. JSON reports `retrieval.writingContextMasked`
+when the text changes, including during offline fallback. The full prompt
+remains visible and negative triggers still apply. The patterns can miss
+mixed requests. Separate independent tasks with a semicolon or newline.
+
 Hybrid JSON adds `retrieval` with the strategy used, threshold, model revision
 and vector counts when available. `evidence` includes channel ranks, cosine
 similarity, lexical score, reciprocal rank score, facet indices and ordering

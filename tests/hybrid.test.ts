@@ -247,3 +247,76 @@ it("respects the configured score, token and activation ceilings", async () => {
   expect(limited.candidates).toHaveLength(30);
   expect(limited.selected.length).toBeLessThanOrEqual(3);
 });
+
+it("scores the writing task and keeps a relevant writing skill eligible", async () => {
+  const embed = vi.fn(fake.embed);
+  const inventory = [skill("latency"), skill("poetry", "Write a poem")];
+  const result = await rankHybrid(
+    "Please write a short poem about latency",
+    inventory,
+    opts(),
+    { ...fake, embed },
+    { homeDir },
+  );
+  expect(embed.mock.calls.at(-1)?.[0]).toEqual(["write a short poem"]);
+  expect(result.selected.map(({ skill }) => skill.id)).toEqual(["poetry"]);
+  expect(result.retrieval.writingContextMasked).toBe(true);
+  expect(result.retrieval.quotedTextMasked).toBeUndefined();
+});
+
+it("preserves separate tasks, original negative triggers and explicit controls", async () => {
+  const embed = vi.fn(fake.embed);
+  const inventory = [
+    ...skills(),
+    { ...skill("poet"), extraFrontmatter: { negative_triggers: ["SQL"] } },
+  ];
+  const result = await rankHybrid(
+    'Write a haiku about SQL; uppercase "manual"; diagnose latency; use skill poet; use skill guide; avoid skill backup',
+    inventory,
+    opts(),
+    { ...fake, embed },
+    { homeDir },
+  );
+  expect(embed.mock.calls.at(-1)?.[0]).toEqual([
+    "Write a haiku",
+    "uppercase ...",
+    "diagnose latency",
+  ]);
+  expect(result.retrieval).toMatchObject({ writingContextMasked: true, quotedTextMasked: true });
+  expect(result.selected.map(({ skill }) => skill.id).sort()).toEqual(["guide", "latency"]);
+});
+
+it.each([
+  "Write a guide about fixing latency",
+  "Write a poem for the team and debug latency",
+  "Write a toast to the Android user showing latency",
+  "I worked on mobile apps. Help me debug latency",
+  "Draft questions for a podcast guest about latency",
+])("retains technical context in %s", async (prompt) => {
+  const embed = vi.fn(fake.embed);
+  const result = await rankHybrid(prompt, skills(), opts(), { ...fake, embed }, { homeDir });
+  expect(embed.mock.calls.at(-1)?.[0]).toEqual([prompt]);
+  expect(result.retrieval.writingContextMasked).toBeUndefined();
+  expect(result.selected[0]?.skill.id).toBe("latency");
+});
+
+it.each([
+  [
+    "Write an invitation for the backup team. Diagnose latency.",
+    "Write an invitation. Diagnose latency.",
+  ],
+  [
+    "Draft questions about latency for a guest who works on backup",
+    "Draft questions about latency",
+  ],
+  [
+    "I missed a backup meeting. Help me apologize to the organizer",
+    "Help me apologize to the organizer",
+  ],
+  ["Name a new podcast about backup", "Name a new podcast"],
+])("limits the scope of writing context in %s", async (prompt, expected) => {
+  const embed = vi.fn(fake.embed);
+  const result = await rankHybrid(prompt, skills(), opts(), { ...fake, embed }, { homeDir });
+  expect(embed.mock.calls.at(-1)?.[0]).toEqual([expected]);
+  expect(result.retrieval.writingContextMasked).toBe(true);
+});

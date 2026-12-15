@@ -7,6 +7,83 @@ hardware: Windows and macOS run in CI on every push, but nobody has installed
 the package on a real Mac or Windows machine yet. The maintainer deferred
 those real-device checks until after v1.0.0.
 
+## V2-P3 writing and technical requests
+
+On 2026-12-15, Linux x64 with Node 26.15.0 ran the [pinned MiniLM
+provider](MODEL.md) in a temporary home against the same 28 synthetic skills.
+Before changing the ranker at `2fa7c0f`, we paired ten existing writing
+prompts with [technical requests](../tests/eval/technical-counterparts.json)
+and recorded their SHA-256. The pairs share topics. For example, one
+request asks for a toast celebrating a database migration and its partner
+asks for a reversible migration. We used these pairs for development.
+
+| Mode | Writing empty | Technical target in top 3 | Both correct | All supplemental negatives empty |
+| --- | ---: | ---: | ---: | ---: |
+| Baseline lexical | 4/10 | 10/10 | 4/10 | 70/80 |
+| Enhanced lexical | 4/10 | 10/10 | 4/10 | 70/80 |
+| Hybrid before | 3/10 | 10/10 | 3/10 | 73/80 |
+| Hybrid after | 10/10 | 10/10 | 10/10 | 80/80 |
+
+All technical prompts returned selections. The writing prompts are a
+subset of the 80 negatives. No extra cases enter the fixed splits.
+The [evaluation](../tests/benchmarks/README.md#negative-development-controls)
+now fails for any hybrid selection on the supplement or a missed technical
+target in the top three. This inventory has no creative writing specialist.
+A matching writing skill can still be selected when installed.
+
+### Frozen results and verification
+
+| Hybrid metric | Development | Validation |
+| --- | ---: | ---: |
+| Candidate required Recall@5 | 103/107 | 73/78 |
+| Selected required Recall@5 | 58/107 | 34/78 |
+| Selected precision@5 | 59/63 | 38/47 |
+| Hit@3 | 59/108 | 38/80 |
+| Negative false activation | 0/4 | 3/32 |
+| Prohibited selections | 1 | 2 |
+| Empty | 49/112 | 65/112 |
+
+These results match the previous measurements. Neither split added
+prohibited pairs or newly activated negatives relative to baseline.
+Validation false activation is still 9.4% against a 5% target. The blind
+release set was left for the release gate.
+
+- `npm run check` passed in the checkout with 448 tests passing and two
+  platform skips. Type checking, lint and build passed.
+- `eval:development`, `eval:negatives` and `eval:validation` ran with
+  `-- --model-home "$MODEL_HOME"`. The built CLI selected nothing for the
+  toast, reported `writingContextMasked`, then reused 28 vectors and
+  selected `database-migrations` for the technical request.
+- `eval:ablation`, historical `eval` and `benchmark` completed separately.
+  The curated lexical benchmark retained 99% Recall@5 and 50/50 Hit@3
+  with 14/50 empty at the selection floor.
+
+The [English patterns](../src/task-envelope.ts) can miss paraphrases or
+hide useful information when instructions share a sentence. Use separate
+clauses for distinct requests. Choose `--strategy lexical` to bypass the
+hybrid rules or build `2fa7c0f` for the earlier hybrid behavior.
+No migration is needed.
+
+### Development selection misses
+
+Each row accounts for 107 required prompt/skill pairs from the fixed
+development split. For every missing selection, `eval:development` first
+checks the top five candidates, then the score floor and the recorded
+selection decision. A skill outside the first five candidates can still be
+selected. This run had zero such recoveries.
+
+| Mode | Selected in top 5 | Outside candidate top 5 | In top 5 below 55 | Deferred |
+| --- | ---: | ---: | ---: | ---: |
+| Baseline lexical | 51 | 11 | 45 | 0 |
+| Enhanced lexical | 53 | 11 | 43 | 0 |
+| Hybrid | 58 | 4 | 44 | 1 |
+
+The hybrid deferral came from a task facet already covered by another
+skill. The largest group of misses was below the score floor. Lowering
+that floor would also admit unrelated candidates. The [previous margin
+experiment](adr/0006-calibrated-abstention.md#rejected-semantic-margin-experiment-on-2026-12-12)
+introduced safety regressions, so this change keeps the existing threshold.
+
 ## V2-P3 negative controls and quoted text
 
 On 2026-12-14, Linux x64 with Node 26.15.0 ran the [pinned MiniLM

@@ -854,6 +854,22 @@ describe("optional semantic routing", () => {
     expect(parseJson(plain).matchedTerms).toContain("documentation");
   });
 
+  it("reports writing context in hybrid fallback and preserves the lexical override", () => {
+    writeSkill(home, ".agents/skills/latency", "name: latency\ndescription: latency");
+    const prompt = "Write a limerick about latency";
+    const result = run(["explain", "latency", prompt, "--strategy", "hybrid", "--json"]);
+    expectOk(result);
+    expect(parseJson(result)).toMatchObject({
+      query: prompt,
+      selected: false,
+      matchedTerms: [],
+      retrieval: { used: "lexical", fallback: "model_unavailable", writingContextMasked: true },
+    });
+    const plain = run(["explain", "latency", prompt, "--strategy", "lexical", "--json"]);
+    expectOk(plain);
+    expect(parseJson(plain).matchedTerms).toContain("latency");
+  });
+
   it("falls back offline for manual hybrid requests and accepts a lexical override", () => {
     writeSkill(home, ".agents/skills/docs", "name: docs\ndescription: documentation");
     const config = path.join(home, "config.yaml");

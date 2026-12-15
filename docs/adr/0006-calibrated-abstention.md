@@ -55,6 +55,17 @@ omits those spans before scoring. The fixed floor, agreement bonus and
 eligibility rules stay in place. The remaining writing requests require
 further study. No rejected margin rule was reintroduced.
 
+## Writing context on 2026-12-15
+
+In the [paired comparison](../VERIFICATION.md#v2-p3-writing-and-technical-requests),
+all ten technical requests already selected their target skill. Seven
+writing requests triggered a technical skill simply by mentioning the topic.
+For recognizable English writing requests, hybrid now narrows the text
+used for lexical matches, technology hints and embeddings. The same
+preprocessing applies during fallback. Original negative triggers and
+explicit skill controls still apply. Keep the existing threshold and
+agreement bonus. Validation showed no improvement on the fixed splits.
+
 ## Consequences
 
 - The 55 floor and its config key keep working unchanged through V2-P2.

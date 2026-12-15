@@ -137,7 +137,7 @@ export function hybridOptions(options: RankOptions): RankOptions {
   return {
     ...options,
     mode: "enhanced",
-    maskLiteralEdits: true,
+    hybridPreprocessing: true,
     // Budgeted selection always excludes scores below the supporting band.
     // Report that effective threshold so these hits still appear as near misses.
     minScore: Math.max(DEFAULT_MIN_SCORE, options.minScore ?? DEFAULT_MIN_SCORE),
@@ -153,12 +153,11 @@ export async function rankHybrid(
   query: string,
   skills: SkillRecord[],
   options: RankOptions,
-  source: SemanticProvider | (() => SemanticProvider),
+  source: SemanticProvider | (() => SemanticProvider) | undefined,
   cache: { homeDir: string; rebuild?: boolean; signal?: AbortSignal },
 ): Promise<HybridResult> {
   const prepared = prepareRanking(query, skills, hybridOptions(options));
-  const { task, eligible, minScore } = prepared;
-  const masking = task.prompt === query ? {} : { quotedTextMasked: true as const };
+  const { task, eligible, minScore, masking } = prepared;
   const provider =
     task.facets.length && eligible.length
       ? typeof source === "function"

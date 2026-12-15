@@ -1,7 +1,12 @@
 import { performance } from "node:perf_hooks";
 import { resolveDependencies } from "./dependencies.js";
 import { type LexicalSignal, type ScoredCandidate, lexicalProvider } from "./lexical-provider.js";
-import { analyzeTask, maskQuotedOperands, matchesNegativeTrigger } from "./task-envelope.js";
+import {
+  analyzeTask,
+  focusWriting,
+  maskQuotedOperands,
+  matchesNegativeTrigger,
+} from "./task-envelope.js";
 export { tokenize, tokenizeWords } from "./lexical-provider.js";
 import type {
   AgentType,
@@ -201,7 +206,7 @@ function toRanked(item: ScoredCandidate): RankedSkill {
 export interface RankOptions {
   mode?: "baseline" | "enhanced";
   /** Hybrid-only preprocessing, including its offline lexical fallback. */
-  maskLiteralEdits?: boolean;
+  hybridPreprocessing?: boolean;
   agent?: AgentType;
   /** Internal evaluation switches for single-signal ablations. */
   disabledSignals?: readonly LexicalSignal[];
@@ -290,12 +295,16 @@ export function prepareRanking(query: string, skills: SkillRecord[], options: Ra
 
   const baseline = options.mode !== "enhanced";
   const cwd = options.cwd ?? process.cwd();
-  const routingQuery = options.maskLiteralEdits ? maskQuotedOperands(query) : query;
-  const task = analyzeTask(routingQuery, cwd, options.agent);
-  const triggerFacets =
-    routingQuery === query
-      ? task.facets
-      : [...task.facets, ...analyzeTask(query, cwd, options.agent).facets];
+  const routingQuery = options.hybridPreprocessing ? maskQuotedOperands(query) : query;
+  const original = analyzeTask(routingQuery, cwd, options.agent);
+  const task = options.hybridPreprocessing ? focusWriting(original) : original;
+  const masking = {
+    ...(routingQuery !== query && { quotedTextMasked: true as const }),
+    ...(task !== original && { writingContextMasked: true as const }),
+  };
+  const triggerFacets = [...original.facets];
+  if (task !== original) triggerFacets.push(...task.facets);
+  if (routingQuery !== query) triggerFacets.push(...analyzeTask(query, cwd, options.agent).facets);
   const suppressedIds = new Set<string>();
   if (!baseline) {
     for (const skill of skills) {
@@ -326,6 +335,7 @@ export function prepareRanking(query: string, skills: SkillRecord[], options: Ra
     skills,
     options,
     task,
+    masking,
     eligible,
     suppressedIds,
     strictTrust,

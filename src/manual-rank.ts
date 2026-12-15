@@ -1,10 +1,9 @@
 import { fork } from "node:child_process";
 import { performance } from "node:perf_hooks";
-import { type HybridResult, hybridOptions, rankHybrid, reportRetrieval } from "./hybrid.js";
+import { type HybridResult, rankHybrid } from "./hybrid.js";
 import { miniLMIdentity } from "./model-runtime.js";
-import { DEFAULT_MIN_SCORE, type RankOptions, rankSkills } from "./ranker.js";
+import type { RankOptions } from "./ranker.js";
 import type { SemanticProvider } from "./semantic.js";
-import { maskQuotedOperands } from "./task-envelope.js";
 import type { RetrievalReport, SkillRecord } from "./types.js";
 
 export interface InferenceRequest {
@@ -103,14 +102,9 @@ export async function manualHybrid(
     return await rankHybrid(prompt, skills, options, start, { homeDir, rebuild });
   } catch (err) {
     const fallback = err instanceof EncoderFailure ? err.reason : "inference_error";
-    const lexical = hybridOptions(options);
-    const result = reportRetrieval(rankSkills(prompt, skills, lexical), {
-      requested: "hybrid",
-      used: "lexical",
-      ...(maskQuotedOperands(prompt) !== prompt && { quotedTextMasked: true }),
-      threshold: lexical.minScore ?? DEFAULT_MIN_SCORE,
-      fallback,
-    });
+    // Reuse the same preprocessing and selection path with the encoder disabled.
+    const result = await rankHybrid(prompt, skills, options, undefined, { homeDir });
+    result.retrieval.fallback = fallback;
     result.inProcessRankMs = Number((performance.now() - started).toFixed(2));
     return result;
   } finally {

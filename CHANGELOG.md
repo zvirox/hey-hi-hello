@@ -8,6 +8,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Hybrid ranking and its offline fallback can now distinguish some creative
+  writing requests from technical work on the same topic. JSON reports
+  `retrieval.writingContextMasked` when background text is omitted from
+  scoring. Automatic hooks remain lexical.
 - Manual hybrid ranking now ignores quoted input to direct text edits when
   scoring. `rank` and `explain` report `retrieval.quotedTextMasked` when used.
 - Manual hybrid routing overlaps model startup with lexical scoring and
@@ -18,7 +22,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 
 - `npm run eval:negatives` checks 80 supplemental development requests for
-  unintended skill selections, including regressions hidden by aggregate counts.
+  unintended skill selections and checks ten paired technical requests for
+  missed matches.
 - Experimental offline `rank` and `explain --strategy hybrid`, with an optional
   [MiniLM installer](docs/MODEL.md), local vector index, ranking evidence,
   lexical fallback and scale benchmarks. `model install --yes` introduces

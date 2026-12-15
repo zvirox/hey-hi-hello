@@ -89,6 +89,11 @@ Run `npm run eval:ablation` for the per-domain and signal comparisons. The
 separate public-description blind set is reserved for `npm run eval:blind`
 at a release gate. [V2-P2 results and methodology](../../docs/VERIFICATION.md#v2-p2-lexical-evaluation-on-linux)
 
+Only `eval:development` prints a [breakdown of required misses](../../docs/VERIFICATION.md#development-selection-misses).
+It counts each missing required skill once and reports selections recovered
+from outside the first five candidates separately. The breakdown is omitted
+from validation and blind runs.
+
 ## Negative development controls
 
 `npm run eval:negatives` tests 80 [development prompts](../eval/negative-controls.json)
@@ -105,9 +110,14 @@ pair fails the run even when another error disappeared. A successful run
 means no additional errors against those bounds. The 5% target is evaluated
 separately. Retire fixed errors from the bounds when a fix lands.
 
-The supplement has its own SHA-256 check. The test suite also compares
-normalized prompt text and family IDs with the non-blind datasets.
-See [results and limitations](../../docs/VERIFICATION.md#v2-p3-negative-controls-and-quoted-text).
+The ten writing prompts in `quoted-technology` each have a
+[technical counterpart](../eval/technical-counterparts.json). Each one
+must select its target skill in the first three results. A pair passes
+when the writing request also returns an empty selection. Technical
+requests are counted separately from the 80 negatives. Both files have
+SHA-256 checks. The test suite checks the pairing and compares normalized
+prompts against the non-blind datasets.
+See [results and limitations](../../docs/VERIFICATION.md#v2-p3-writing-and-technical-requests).
 
 ## V2-P3 scale benchmark
 

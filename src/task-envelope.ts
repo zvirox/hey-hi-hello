@@ -57,6 +57,39 @@ const SKILL_CONTROL =
 const TECHNOLOGY =
   /(?:^|[^\p{L}\p{N}_])(?<tech>c\+\+|c#|\.net|node\.js|tsx?|typescript|javascript|python|kotlin|rust|sql|k8s|kubernetes|docker|react)(?![\p{L}\p{N}_+#])/giu;
 
+// Score the requested form of writing. A subject, recipient or personal
+// backstory can mention a technology without asking for help using it.
+const CREATIVE_REQUEST =
+  /^(?:write|draft|compose|suggest|give me) (?:[\w-]+ ){0,3}(?:poem|limerick|joke|slogan|mascot|dialogue|haiku|greeting|invitation|eulogy|speech|pun|toast(?= to (?:the|our|my|a|an) ))(?= (?:for|to|about|between|celebrating|featuring) )/iu;
+const NAMING_REQUEST =
+  /^name (?:[\w-]+ ){0,2}(?:workshop|course|conference|podcast|newsletter|event|meetup)(?= (?:about|on|for) )/iu;
+const INTERVIEW_REQUEST =
+  /^(?:write|draft|suggest|prepare) (?:[\w-]+ ){0,3}questions? (?:about|on) [^.!?]+?(?= for (?:an? |the |our )?(?:podcast |interview |conference )?(?:guest|speaker|panelist|audience)\b)/iu;
+const PERSONAL_REPLY =
+  /^I (?:was|used to|worked|spent|missed|forgot|had|left|joined) [^.!?]+[.!?] ((?:please )?help me (?:apologi[sz]e|thank|congratulate|introduce myself|explain (?:my|the) (?:career|life|personal)\b).*)$/iu;
+const OTHER_INSTRUCTION =
+  /\b(?:and|then|also|but|before|after|to) (?:please )?(?:add|audit|build|change|check|create|debug|deploy|design|document|fix|implement|investigate|optimi[sz]e|profile|review|run|test|update|write)\b/iu;
+
+function writingFocus(facet: string): string {
+  const reply = PERSONAL_REPLY.exec(facet)?.[1];
+  if (reply && !OTHER_INSTRUCTION.test(facet)) return reply;
+  const request = facet.replace(/^(?:(?:can|could|would) you )?(?:please )?/iu, "");
+  const form =
+    CREATIVE_REQUEST.exec(request) ??
+    NAMING_REQUEST.exec(request) ??
+    INTERVIEW_REQUEST.exec(request);
+  if (!form || OTHER_INSTRUCTION.test(request)) return facet;
+  // A toast may be a UI control. Preserve implementation context in that case.
+  if (
+    /\btoast$/iu.test(form[0]) &&
+    /\b(?:android|ios|ui|app|screen|button|notification|component|user|browser)\b/iu.test(request)
+  )
+    return facet;
+  // Keep subsequent sentences, which may contain independent technical work.
+  const next = request.search(/[.!?]\s/u);
+  return form[0] + (next < 0 ? "" : request.slice(next));
+}
+
 export interface TaskEnvelope {
   /** Short-lived input for ranking and explanations. Never serialized by this module. */
   prompt: string;
@@ -92,20 +125,31 @@ export function analyzeTask(prompt: string, cwd: string, agent?: AgentType): Tas
       facets.push(text);
     }
   }
-  const technologies = new Set<string>();
-  for (const match of splitIdentifiers(facets.join(" ")).matchAll(TECHNOLOGY)) {
-    const tech = match.groups?.tech;
-    if (tech) technologies.add(tech.toLowerCase());
-  }
   return {
     prompt,
     cwd,
     ...(agent && { agent }),
     explicitRequests,
-    technologies,
+    technologies: technologiesFor(facets),
     constraints: { excludedSkillIds },
     facets,
   };
+}
+
+function technologiesFor(facets: readonly string[]) {
+  const technologies = new Set<string>();
+  for (const match of splitIdentifiers(facets.join(" ")).matchAll(TECHNOLOGY)) {
+    const tech = match.groups?.tech;
+    if (tech) technologies.add(tech.toLowerCase());
+  }
+  return technologies;
+}
+
+export function focusWriting(task: TaskEnvelope): TaskEnvelope {
+  const facets = task.facets.map(writingFocus);
+  return facets.some((facet, i) => facet !== task.facets[i])
+    ? { ...task, facets, technologies: technologiesFor(facets) }
+    : task;
 }
 
 export function matchesNegativeTrigger(

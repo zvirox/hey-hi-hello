@@ -4,7 +4,7 @@ import fs from "node:fs";
 import { rankHybrid } from "../../src/hybrid.js";
 import { rankSkills } from "../../src/ranker.js";
 import type { SemanticProvider } from "../../src/semantic.js";
-import type { RankedSkill, SkillRecord } from "../../src/types.js";
+import type { SkillRecord } from "../../src/types.js";
 
 // Fixed before the first run. These cases are development-only and never
 // contribute to the original evaluation counts or the release set.
@@ -28,19 +28,27 @@ export function loadControls() {
   });
 }
 
+export function loadCounterparts() {
+  const bytes = fs.readFileSync(new URL("./technical-counterparts.json", import.meta.url));
+  assert.equal(
+    createHash("sha256").update(bytes).digest("hex"),
+    "22e37c4586491ae4691d47d8435e63311093eea577c1567dd7f19cfbb53c03bf",
+    "Technical counterparts changed",
+  );
+  const entries: Record<string, [string, string]> = JSON.parse(bytes.toString("utf8"));
+  return new Map(Object.entries(entries));
+}
+
 // The correct answer is always an empty selection. These are previously
 // measured errors, never positive labels or exceptions to the quality target.
 // Measured on b18ed96. Remove pairs as fixes land so they cannot recur.
-const common = [
+const lexical = [
   "career-reflection/mobile-android",
   "course-name/sql-optimization",
   "fictional-dialogue/code-review",
   "meeting-apology/security-audit",
   "sprint-toast/database-migrations",
   "team-mascot/ci-pipelines",
-];
-const lexical = [
-  ...common,
   "letter-frequency/performance-profiling",
   "letter-frequency/react-performance",
   "remove-punctuation/python-testing",
@@ -50,7 +58,7 @@ const lexical = [
 const observed = {
   baseline: lexical,
   enhanced: lexical,
-  hybrid: [...common, "podcast-interview/kubernetes-ops"],
+  hybrid: [],
 };
 
 export function newPairs(current: string[], previous: string[]) {
@@ -66,15 +74,31 @@ export async function measureControls(cwd: string, skills: SkillRecord[], scorer
   const domains = new Map<string, { total: number; activated: number }>();
   let activated = 0;
   const pairs: string[] = [];
-  for (const { domain, family, prompt } of controls) {
+  const counterparts = loadCounterparts();
+  const misses: string[] = [];
+  let bothCorrect = 0;
+  async function select(prompt: string) {
     const options = { cwd, topK: 5, budgets: {} };
-    let selected: RankedSkill[];
-    if (typeof scorer === "string") {
-      selected = rankSkills(prompt, skills, { ...options, mode: scorer }).selected;
-    } else {
-      const result = await rankHybrid(prompt, skills, options, scorer, { homeDir: cwd });
-      assert.equal(result.retrieval.used, "hybrid", "Expected real hybrid scoring");
-      selected = result.selected;
+    if (typeof scorer === "string")
+      return rankSkills(prompt, skills, { ...options, mode: scorer }).selected;
+    const result = await rankHybrid(prompt, skills, options, scorer, { homeDir: cwd });
+    assert.equal(result.retrieval.used, "hybrid", "Expected real hybrid scoring");
+    return result.selected;
+  }
+  for (const { domain, family, prompt } of controls) {
+    const selected = await select(prompt);
+    if (domain === "quoted-technology") {
+      const counterpart = counterparts.get(family);
+      assert(counterpart, family);
+      const [target, technicalPrompt] = counterpart;
+      assert(
+        skills.some((skill) => skill.id === target),
+        target,
+      );
+      const technical = await select(technicalPrompt);
+      if (!technical.slice(0, 3).some(({ skill }) => skill.id === target)) {
+        misses.push(family);
+      } else if (!selected.length) bothCorrect++;
     }
     const counts = domains.get(domain) ?? { total: 0, activated: 0 };
     counts.total++;
@@ -93,6 +117,7 @@ export async function measureControls(cwd: string, skills: SkillRecord[], scorer
     activated,
     domains,
     pairs,
+    comparison: { total: counterparts.size, misses, bothCorrect },
     added: newPairs(pairs, observed[mode]),
   };
 }

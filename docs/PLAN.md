@@ -3,7 +3,7 @@
 **Repository:** `https://github.com/zvirox/hey-hi-hello`  
 **Package:** `hey-hi-hello` (TypeScript / Node.js 20+ LTS)  
 **Aligned With:** `docs/PRD.md`, `docs/DISTRIBUTION.md`, `docs/ARCHITECTURE.md`  
-**Status:** V2-P0 shipped in v1.0.1 (2026-12-09). V2-P1 hardening is included in v1.0.9 (2026-12-10). V2-P2 passed the v1.1.0 prerelease gate on 2026-12-12. The release uses npm `next` and keeps enhanced ranking opt-in. V2-P3 is implemented locally for experimental use. Validation is below target and the blind release gate remains open.
+**Status:** V2-P0 shipped in v1.0.1 (2026-12-09). V2-P1 hardening is included in v1.0.9 (2026-12-10). V2-P2 passed the v1.1.0 prerelease gate on 2026-12-12. The release uses npm `next` and keeps enhanced ranking opt-in. V2-P3 is available in source builds for experimental use. Validation is below target and the blind release gate remains open.
 
 ---
 
@@ -234,9 +234,10 @@ Every phase must preserve these reconciled rules from the core specifications:
 - [x] Overlap encoder startup with scoring and cache validation. The [fresh CLI benchmark](VERIFICATION.md#v2-p3-calibration-and-cli-latency) met the one-second warm p95 target on Linux for 1,000 synthetic skills.
 - [x] Add 80 distinct negative development cases, freeze their content before scoring, and check for new false selections per prompt and skill. Keep original development, validation and release sets unchanged.
 - [x] Exclude quoted input from scoring for direct text edits in hybrid requests, including lexical fallback. Keep negative triggers and explicit requests outside the edit in force.
-- [ ] Investigate writing tasks that mention technical topics. Compare similar requests for actual technical work and writing about that work before changing ranking. Preserve the fixed evaluation splits.
+- [x] Compare writing requests with ten technical requests on the same topics before changing hybrid ranking. Keep the fixed splits unchanged and check both sides of every pair.
+- [x] [Account for development misses](VERIFICATION.md#development-selection-misses) before changing calibration. Of 49 missed required skills in hybrid mode, 44 fell below the score floor, four were outside the first five candidates and one was deferred.
 
-**Experimental only, 2026-12-14.** [Linux validation](VERIFICATION.md#v2-p3-negative-controls-and-quoted-text) measured 47.5% Hit@3, 80.9% selected precision, 43.6% selected required Recall@5 and 9.4% false activation. The separate development supplement had 7/80 false activations. Keep lexical defaults. Further calibration, a release-only blind evaluation and platform verification remain open.
+**Experimental only, 2026-12-15.** [Linux validation](VERIFICATION.md#v2-p3-writing-and-technical-requests) remained at 47.5% Hit@3, 80.9% selected precision, 43.6% selected required Recall@5 and 9.4% false activation, with 65/112 empty. On the development supplement, hybrid false activations fell from 7/80 to 0/80 and technical Hit@3 stayed at 10/10. Keep lexical defaults. Further calibration, a release-only blind evaluation and platform verification remain open.
 
 **Exit gate:** blind Hit@3 ≥85%, selected precision ≥85%, required Recall@5 ≥85%, false activation ≤5% on negatives (proposed targets — if missed, ship experimental and publish numbers, never lower the bar silently).
 
