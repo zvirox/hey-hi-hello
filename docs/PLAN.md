@@ -3,7 +3,7 @@
 **Repository:** `https://github.com/zvirox/hey-hi-hello`  
 **Package:** `hey-hi-hello` (TypeScript / Node.js 20+ LTS)  
 **Aligned With:** `docs/PRD.md`, `docs/DISTRIBUTION.md`, `docs/ARCHITECTURE.md`  
-**Status:** V2-P0 shipped in v1.0.1 (2026-12-09). V2-P1 hardening is included in v1.0.9 (2026-12-10). V2-P2 passed the v1.1.0 prerelease gate on 2026-12-12. The release uses npm `next` and keeps enhanced ranking opt-in. V2-P3 is available in source builds for experimental use. Validation is below target and the blind release gate remains open.
+**Status:** V2-P0 shipped in v1.0.1 (2026-12-09). V2-P1 hardening is included in v1.0.9 (2026-12-10). V2-P2 passed the v1.1.0 prerelease gate on 2026-12-12 (npm `next`). v1.2.0 (2026-12-19) promotes V2-P2 to `latest` and ships experimental opt-in V2-P3 hybrid ranking. Lexical `baseline` remains the default; validation is below target and the blind release gate remains open.
 
 ---
 

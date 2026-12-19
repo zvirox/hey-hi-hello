@@ -1,6 +1,6 @@
 {
   "name": "hey-hi-hello",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Cross-agent skill discovery, local lexical ranking, and activation router for AI coding agents",
   "license": "MIT",
   "author": "zvirox",

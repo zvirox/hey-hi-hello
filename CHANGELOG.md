@@ -4,7 +4,12 @@ All notable changes to this project are documented here, newest first. The forma
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.2.0] — 2026-12-19
+
+First stable release after `1.0.9`, promoting the opt-in V2-P2 lexical
+improvements from the `1.1.0` prerelease and adding experimental opt-in V2-P3
+manual hybrid ranking. The default scorer remains `baseline` lexical, and
+automatic hooks stay lexical.
 
 ### Changed
 

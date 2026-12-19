@@ -245,8 +245,9 @@ Working today, verified on Linux:
   **50/50 Hit@3**, with 14 empty results at the production floor. The
   maintainer-reported OpenCode field test had **4/10 exact top-1 hits** and
   5 empty results. See [verification and methodology](docs/VERIFICATION.md).
-- v1.1.0 is available on the npm `next` channel. Try it with
-  `npx -y hey-hi-hello@1.1.0 --version`. The default scorer is `baseline`.
+- v1.2.0 promotes the opt-in V2-P2 lexical mode from the `1.1.0` prerelease
+  to `latest` and adds experimental opt-in offline hybrid ranking
+  (`rank` / `explain --strategy hybrid`). The default scorer is `baseline`.
   Set `ranking.lexical_mode: enhanced` to try identifier matching, explicit
   requests, and independent scoring for multi-part tasks.
 - On the V2-P2 validation split, enhanced mode improved Hit@3 from 31/80
