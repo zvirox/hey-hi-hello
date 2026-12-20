@@ -1,6 +1,6 @@
 <p align="center">
   <a href="https://github.com/zvirox/hey-hi-hello">
-    <img src=".github/assets/logo.png" alt="hey-hi-hello logo: a white cat waving a sign that reads Hi!" width="500" />
+    <img src=".github/assets/logo.png" alt="hey-hi-hello logo" width="140" height="140" />
   </a>
 </p>
 
@@ -109,7 +109,7 @@ hey-hi-hello init --yes
 That installs a small entry skill into every coding agent it finds (Claude
 Code, Codex, OpenCode, Cursor, Antigravity). In Codex, mention
 `$hey-hi-hello` or use `/skills`. In OpenCode, attach `@hey-hi-hello` through
-the skill picker. In Claude Code, use `/hey-hi-hello`.
+the skill picker. In Claude Code and Antigravity CLI, use `/hey-hi-hello`.
 
 On Claude Code you can go one step further and route every prompt with no
 command typed at all:
@@ -156,7 +156,7 @@ installed.
 | Claude Code | `init --yes` / `init --hook claude` | Yes, via its `UserPromptSubmit` hook |
 | Codex | `init --yes` | Yes, via its `UserPromptSubmit` hook (`init --hook codex`; trust it via `/hooks` in Codex) |
 | OpenCode | `init --yes` | Yes, via a local plugin (`init --hook opencode`) |
-| Cursor | `init --yes` | Not yet — use `/hey-hi-hello` in a prompt |
+| Cursor | `init --agents cursor` | Manual only. The documented `/hey-hi-hello` menu needs [signed-in verification](docs/VERIFICATION.md#antigravity-and-cursor-follow-up). |
 | Antigravity | `init --yes` | Yes, via its `PreInvocation` hook (`init --hook antigravity`) |
 
 ## Commands
@@ -257,7 +257,8 @@ Working today, verified on Linux:
 ### Native activation in the development build
 
 Run `node dist/cli.js agents --json` after building to compare host
-capabilities and local hook registration. Only a matching OpenCode skill
+capabilities, the evidence from each client check and local hook registration.
+Only a matching OpenCode skill
 tool result can verify loading. A ranking or a hint alone cannot.
 When the user names a vaulted skill and routing abstains, use
 `node dist/cli.js inventory --vault-id <id> --json` for its read-only path.
