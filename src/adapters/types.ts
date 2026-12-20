@@ -1,4 +1,5 @@
 import type { HookChange } from "../hook-settings.js";
+import type { ActivationEvent } from "../types.js";
 
 /** Agents with an automatic prompt-hook adapter. Cursor has none (see below). */
 export type HookAgent = "claude" | "codex" | "opencode" | "antigravity";
@@ -6,21 +7,20 @@ export type HookAgent = "claude" | "codex" | "opencode" | "antigravity";
 /**
  * How a selected skill reaches the model:
  * - `direct_api`: the host loads the skill itself (not implemented by any
- *   current adapter; none of them may claim `loaded_verified`).
+ *   current adapter; native tool observation is separate).
  * - `prompt_injection`: we inject a hint block into the prompt/context.
  * - `cli_directive`: the entry skill tells the agent to run our CLI (the
- *   manual `/hey-hi-hello` path every agent supports).
+ *   host-specific manual entry path).
  */
 export type ActivationMode = "direct_api" | "prompt_injection" | "cli_directive";
 
 export interface AgentCapabilities {
   /**
    * How automatic routing delivers its hint block, or `null` when the
-   * host's prompt hook cannot inject context (Cursor's
-   * `beforeSubmitPrompt` can only block — hence no adapter for it).
+   * host has no supported automatic adapter.
    */
   automatic: "command-stdout" | "command-json" | "plugin-text-append" | null;
-  /** Manual entry-skill routing, supported by every agent. */
+  /** Manual entry-skill routing where the host discovers the entry. */
   manualFallback: "cli_directive";
   /** The user must trust/approve the hook in the host UI before it runs. */
   requiresTrustStep: boolean;
@@ -34,6 +34,9 @@ export interface ActivationResult {
   text?: string;
   /** Ids of the skills the hint points at, in rank order. */
   skillIds: string[];
+  events: ActivationEvent[];
+  /** Non-vault matches to compare with the OpenCode host catalog. */
+  candidates?: { id: string; path: string }[];
 }
 
 export interface AdapterPathOptions {

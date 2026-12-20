@@ -4,6 +4,8 @@ import path from "node:path";
 import { performance } from "node:perf_hooks";
 import { fileURLToPath } from "node:url";
 import { Command, CommanderError } from "commander";
+import { routingEvents } from "./activation.js";
+import { agentReport } from "./adapters/capabilities.js";
 import { HOOK_ADAPTER_LIST } from "./adapters/index.js";
 import {
   type AppConfig,
@@ -16,6 +18,7 @@ import {
 import { type DoctorReport, runDoctor } from "./doctor.js";
 import { runHook } from "./hook.js";
 import { type HookAgent, parseAgentList, runInit, runInitRefresh } from "./init.js";
+import { slugifySkillId } from "./parser.js";
 import {
   type RankExplanation,
   type RankOptions,
@@ -618,7 +621,12 @@ function printStatus(report: StatusReport): void {
       unsupported: "unavailable",
       config_error: "configuration error; run doctor",
     }[hook];
-    const entrySkill = agent.agent === "opencode" ? "@hey-hi-hello" : "/hey-hi-hello";
+    const entrySkill =
+      agent.agent === "opencode"
+        ? "@hey-hi-hello"
+        : agent.agent === "codex"
+          ? "$hey-hi-hello"
+          : "/hey-hi-hello";
     writeText(`    Routing: automatic ${hookLabel}; manual via ${entrySkill}`);
   }
 
@@ -854,6 +862,7 @@ program
         discoveredCount: scan.skills.length,
         eligibleCount: ranked.eligibleCount,
         selected: ranked.selected,
+        activation: routingEvents(ranked.selected.length ? "selected" : "no_match"),
         nearMisses: ranked.nearMisses,
         deferred: ranked.deferred,
         dependencyIssues: ranked.dependencyIssues,
@@ -883,7 +892,7 @@ program
   .argument("[skill]", "Skill id (omit with --all)")
   .option("--all", "Every skill (move skips the entry skill and --keep)", false)
   .option("--keep <ids...>", "Skill ids never moved (only with move --all)")
-  .option("--agent <list>", "Comma-separated agents: claude,codex,opencode,cursor")
+  .option("--agent <list>", "Comma-separated agents: claude,codex,opencode,cursor,antigravity")
   .option("--config <file>", "Config file (defaults to the platform config path)")
   .option("--yes", "Apply the plan (default is a dry run)", false)
   .option("--json", "Output machine-readable JSON", false)
@@ -976,20 +985,53 @@ program
   });
 
 program
+  .command("agents")
+  .description("Show documented host capabilities and local hook registration")
+  .option("--json", "Output machine-readable JSON", false)
+  .option("--pretty", "Pretty-print JSON output", false)
+  .action((opts: { json: boolean; pretty: boolean }) => {
+    const agents = agentReport();
+    if (opts.json) return writeJson({ ok: true, agents }, opts.pretty);
+    for (const { agent, routing, capabilities: c } of agents) {
+      writeText(
+        `${agent} · hook ${routing.hook}${routing.requiresTrustStep ? " · review trust in /hooks" : ""} · checked version ${c.checkedVersion ?? "unknown"}`,
+      );
+      writeText(
+        `  Discovery ${c.nativeDiscovery} · invocation ${c.nativeInvocation ?? "manual"} · prompt ${c.promptInterception ?? "unconfirmed"} · context ${c.contextInjection ?? "unconfirmed"}`,
+      );
+      writeText(
+        `  Tool events ${c.toolEventObservation ?? "unconfirmed"} · verification ${c.activationVerification}`,
+      );
+    }
+  });
+
+program
   .command("inventory")
+  .option("--vault-id <id>", "Look up one eligible skill by exact canonical ID in the vault")
   .description("List every discovered skill with scope, trust, and native/vault location")
   .option("--config <file>", "Config file (defaults to the platform config path)")
   .option("--json", "Output machine-readable JSON", false)
   .option("--pretty", "Pretty-print JSON output", false)
-  .action((opts: { config?: string; json: boolean; pretty: boolean }) => {
-    const loaded = loadAppConfig(opts.config);
-    const scan = scanSkills({ cwd: process.cwd(), config: loaded.config });
-    const entries = inventoryEntries(scan);
+  .action((opts: { config?: string; vaultId?: string; json: boolean; pretty: boolean }) => {
+    const { config } = loadAppConfig(opts.config);
+    const id = opts.vaultId;
+    if (id !== undefined && slugifySkillId(id) !== id)
+      throw usageError("Expected a canonical skill ID for --vault-id.");
+    const scan = scanSkills({ cwd: process.cwd(), config, vaultOnly: id !== undefined });
+    const entries = inventoryEntries(scan).filter(
+      (entry) =>
+        id === undefined ||
+        (entry.id === id &&
+          id !== "hey-hi-hello" &&
+          entry.trust !== "disabled" &&
+          (!config.safety.strict_trust || entry.trust === "trusted") &&
+          !scan.collisions.some((c) => c.skillId === id)),
+    );
     if (opts.json) {
       writeJson({ ok: true, skills: entries }, opts.pretty);
       return;
     }
-    printInventory(entries, resolveVisibility(loaded.config));
+    printInventory(entries, resolveVisibility(config));
   });
 
 program
@@ -1077,17 +1119,21 @@ program
     "Hook host: claude, codex, opencode, or antigravity (PreInvocation JSON in/out)",
   )
   .option("--retry", "Allow an explicit retry of a prompt while keeping the session cap", false)
-  .action(async (opts: { agent?: string; retry: boolean }) => {
-    await runHook(opts.agent, opts.retry);
+  .option("--plugin-json", "Return structured hints to the OpenCode plugin", false)
+  .action(async (opts: { agent?: string; retry: boolean; pluginJson: boolean }) => {
+    await runHook(opts.agent, opts.retry, opts.pluginJson);
   });
 
 program
   .command("init")
   .description("Install the hey-hi-hello entry-point skill into detected agents")
   .option("-y, --yes", "Install to all detected agents", false)
-  .option("--agents <list>", "Comma-separated agents: claude,codex,opencode,cursor")
+  .option("--agents <list>", "Comma-separated agents: claude,codex,opencode,cursor,antigravity")
   .option("--vault", "Create the optional skill vault directory", false)
-  .option("--hook <agent>", "Wire the automatic prompt hook (supported: claude, codex, opencode)")
+  .option(
+    "--hook <agent>",
+    "Wire the automatic prompt hook (supported: claude, codex, opencode, antigravity)",
+  )
   .option("--remove", "Remove the hook instead of installing it (requires --hook)", false)
   .option("--no-hooks", "Refuse hook wiring (cannot be combined with --hook)")
   .option(
@@ -1146,7 +1192,7 @@ program
       const supportedHooks: HookAgent[] = HOOK_ADAPTER_LIST.map((adapter) => adapter.id);
       if (requestedHook !== undefined && !supportedHooks.includes(requestedHook as HookAgent)) {
         throw usageError(
-          `Hooks are supported for claude, codex, and opencode (got "${opts.hook}").`,
+          `Hooks are supported for claude, codex, opencode, and antigravity (got "${opts.hook}").`,
         );
       }
       let hookAgents: HookAgent[] = requestedHook !== undefined ? [requestedHook as HookAgent] : [];

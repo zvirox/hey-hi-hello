@@ -7,6 +7,64 @@ hardware: Windows and macOS run in CI on every push, but nobody has installed
 the package on a real Mac or Windows machine yet. The maintainer deferred
 those real-device checks until after v1.0.0.
 
+## V2-P4 host verification
+
+On 2026-12-20, Linux x64 with Node 26.15.0 tested the unreleased source
+build against v1.2.0 (`552bf01`). The [activation contract](ACTIVATION.md)
+defines the states. **The phase remains open** for Antigravity and Cursor.
+
+### Reproducing the host checks
+
+Use disposable homes, including separate `XDG_CONFIG_HOME`, `CODEX_HOME`
+and project directories. Install a synthetic `quasar-photometry` skill with
+a unique marker in its body. Run `init --hook <agent>` from the built CLI.
+Use a loopback model stub to inspect whether the outgoing request includes
+the skill name, routing hint or body marker. Submit “Calibrate quasar
+photometry for observatories” and repeat with the host's native mention.
+The installed clients built the requests. These tests provide no evidence
+of a live model choosing or following instructions. No personal agent
+configuration or real provider credentials were used.
+
+| Installed client | Observed result |
+| --- | --- |
+| Codex CLI 0.179.0-alpha.5.1 | Before review, `codex exec --ephemeral --sandbox read-only` saw the skill name without a hint or body. `$quasar-photometry` included the body. In `codex --no-daemon`, reviewing only the test hook changed its state from one pending to one active. After restart an ordinary prompt got a hint without the body. An explicit mention originally duplicated the hint. After the fix it included the body without the hint. |
+| Claude Code 2.1.353 | `claude -p --no-session-persistence --model sonnet --max-turns 1` sent the hint without the body for the ordinary prompt. `/quasar-photometry` included the body without a duplicate hint. |
+| OpenCode 2.6.4 | `opencode run --standalone -m fixture/sample --format json` sent the hint first. The stub requested the native `skill` tool with `id=quasar-photometry`. The next request contained the unique body marker. The completed tool result's `part.state.metadata.metadata.heyHiHello.activation` recorded `discovered → selected → invocation_requested → loaded_verified`. |
+| Antigravity 2.42.0-2 | Linux package version checked. The launcher needed a display and a virtual-display attempt timed out. Only configuration and automated contract checks ran this time. Earlier hint observations do not verify native loading. |
+| Cursor | No installed client was available. The documentation URLs redirected during review. Manual entry still needs a client check. |
+
+Codex and Claude Code exposed the body to the fixture provider. Their
+routing adapters only see prompt submission and still report
+`not_verifiable`. OpenCode verified the tool result independently of the
+stub's request. Regression tests rejected replayed calls, mismatches,
+errors, truncation, empty wrappers and a heading with only a directory footer.
+
+### Installation, upgrades and regression checks
+
+- Installed the local npm tarball into a clean prefix. For Claude Code,
+  Codex, OpenCode and Antigravity, `agents --json` showed
+  `not_configured → configured → configured → not_configured` across
+  install, `init --refresh` and `init --hook <agent> --remove`. Cursor
+  stayed unsupported for automatic routing.
+- Installed published v1.2.0 in a separate prefix. Refreshing its four
+  registrations with the development package updated entry files and hook
+  commands or plugins with backups. All four still reported configured.
+- Restarted Codex, Claude Code and OpenCode with the refreshed source
+  build. Ordinary prompts received hints again. Codex reused the previously
+  reviewed command path. After removal and another restart all three lost
+  the hints. Native mentions in Codex and Claude Code still included the
+  body. OpenCode's native tool still returned content, without router
+  verification metadata.
+- `npm run check` passed type checking, lint, build and 472 tests in 22
+  files with two skips. `npm run eval:development` output was identical
+  to `552bf01` for both lexical modes. Baseline Hit@3 stayed at 49.1%
+  and enhanced at 50.0% on the 112-prompt set. Each retained one
+  prohibited selection. The blind release set was left untouched.
+
+Remaining checks include Antigravity native invocation, restart after
+upgrade and removal, and Cursor manual discovery. Real Windows and macOS
+installations remain deferred. See [upgrade and rollback](ACTIVATION.md#vault-fallback-and-upgrade).
+
 ## V2-P3 writing and technical requests
 
 On 2026-12-15, Linux x64 with Node 26.15.0 ran the [pinned MiniLM

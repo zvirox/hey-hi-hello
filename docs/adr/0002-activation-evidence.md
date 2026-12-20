@@ -7,8 +7,7 @@
 
 "Selected" does not mean "loaded": a hint block, a vault path, or a CLI
 exit code is not evidence the host agent loaded a skill or followed it.
-Cursor's hook cannot inject context at all; other hosts differ in what
-they expose.
+Host capabilities vary. Cursor remains manual pending verification.
 
 ## Decision
 
@@ -22,8 +21,9 @@ limitations, and status says `not_verifiable`.
 
 ## Consequences
 
-- No adapter implements `direct_api` today, and none claims
-  `loaded_verified` (enforced by the adapter contract tests).
+- The [V2-P4 OpenCode observer](../ACTIVATION.md) can report
+  `loaded_verified` from paired native tool events. All prompt hooks
+  retain their hint fallback. No adapter forces direct invocation.
 - A host tool-read event proves loading, not instruction compliance —
   reports must keep those separate.
 - Capability records (V2-P4) are validated against official docs and

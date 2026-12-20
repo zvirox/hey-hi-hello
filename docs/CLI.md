@@ -1,7 +1,7 @@
 # CLI reference
 
-`hey-hi-hello` has ten commands today: `scan`, `config`, `rank`, `vault`,
-`status`, `inventory`, `explain`, `doctor`, `hook`, and `init`.
+This reference covers the source build. The [activation commands](ACTIVATION.md)
+are in development for V2-P4.
 
 Discovery and ranking leave skill files unchanged. They may write local caches.
 `update` can upgrade the CLI. `model` manages the optional local encoder. `vault` moves skills only
@@ -19,11 +19,13 @@ into your agent skill directories, can merge a hook into
 | `vault move <skill> \| --all` | Moves skill folders from the native agent directories into the configured vault (default `~/.hey-hi-hello/vault/`), recording each move in `vault/manifest.json`. Dry run unless `--yes`. |
 | `vault restore <skill> \| --all` | Puts vaulted skills back exactly where they were after verifying their content hashes. Dry run unless `--yes`. |
 | `status` | Native and vaulted skill counts, estimated tokens per turn, per-agent routing capabilities and hook configuration, and resolved settings. Read-only. |
+| `agents` | Five host capability records with local hook registration and trust requirements. |
+| `inventory --vault-id <id>` | Find a single eligible, unambiguous vault skill by exact ID. A miss returns an empty list. |
 | `inventory` | Every discovered skill with scope, trust, agent, and whether it lives natively or in the vault. Read-only. |
 | `explain <skill> "<prompt>"` | Why one skill was or was not selected for a prompt: score, band, matched terms and fields, or the reason it was excluded (disabled, strict trust, no match, below minimum). |
 | `doctor` | Health check: config validity, entry skill installed and its command runnable, hook installed and actually executed, vault manifest consistent with disk, privacy switches, index cache readable. Read-only. |
 | `hook` | Reads a prompt-submit event as JSON on stdin (Claude Code and Codex `UserPromptSubmit` shape; the OpenCode plugin drives it the same way; `--agent antigravity` speaks Antigravity's `PreInvocation` JSON in/out) and prints the matching skill files. Wired automatically by `init --hook claude|codex|opencode|antigravity`; not meant to be run by hand. Always exits `0` and prints nothing on error. With a session id in the event, identical prompts are deduplicated per session and injections are capped (see `docs/VERIFICATION.md`). |
-| `init` | Installs the `hey-hi-hello` entry-point `SKILL.md` into the agents you choose (`claude`, `codex`, `opencode`, `cursor`), optionally creates the vault directory, and optionally wires an automatic-routing hook (`claude`, `codex`, or `opencode`). With `--refresh`, re-renders already-installed entry skills and refreshes already-wired hooks instead (offline; installs nothing new). |
+| `init` | Installs the `hey-hi-hello` entry-point `SKILL.md` into the agents you choose (`claude`, `codex`, `opencode`, `cursor`, `antigravity`), optionally creates the vault directory, and optionally wires an automatic-routing hook (`claude`, `codex`, `opencode`, or `antigravity`). With `--refresh`, re-renders already-installed entry skills and refreshes already-wired hooks instead (offline; installs nothing new). |
 | `update` | Checks npm for a newer hey-hi-hello and upgrades in place: exact-version install, verification with the new binary, then `init --refresh` from the new binary, plus a rollback line. npm-global installs auto-upgrade; the `npx` cache refreshes in place; git checkouts and pnpm/yarn/bun globals get their exact manual command instead. |
 | `model install` | Preview the download. Apply with `--yes`. |
 | `model status` | Verify local files offline and show version, size and licenses. |
@@ -34,8 +36,8 @@ into your agent skill directories, can merge a hook into
 
 | Flag | Applies to | Default | Notes |
 | :--- | :--- | :--- | :--- |
-| `--json` | `scan`, `config`, `rank`, `vault`, `status`, `inventory`, `explain`, `doctor`, `init`, `model`, `index rebuild` | off | One compact JSON document on stdout, `ok: true` on success |
-| `--pretty` | `scan`, `config`, `rank`, `vault`, `status`, `inventory`, `explain`, `doctor`, `init`, `model` | off | Indented JSON for humans |
+| `--json` | `scan`, `config`, `rank`, `vault`, `status`, `agents`, `inventory`, `explain`, `doctor`, `init`, `model`, `index rebuild` | off | One compact JSON document on stdout, `ok: true` on success |
+| `--pretty` | `scan`, `config`, `rank`, `vault`, `status`, `agents`, `inventory`, `explain`, `doctor`, `init`, `model` | off | Indented JSON for humans |
 | `--cwd <dir>` | `scan`, `rank`, `explain`, `index rebuild` | working directory | Also the base for relative `--custom` paths |
 | `--custom <paths...>` | `scan`, `rank` | none | Extra global skill directories, resolved against `--cwd` |
 | `--config <file>` | `scan`, `config`, `rank`, `explain`, `inventory`, `status`, `doctor`, `vault`, `index rebuild` | platform config path | Overrides the config location for this run |
@@ -52,8 +54,8 @@ into your agent skill directories, can merge a hook into
 | `--vault` | `init` | off | Create `~/.hey-hi-hello/vault/` |
 | `--all` | `vault` | off | Every skill (move skips the entry skill and `--keep`) |
 | `--keep <ids...>` | `vault move --all` | none | Skill ids that are never moved |
-| `--agent <list>` | `vault` | all | Restrict to agents: claude,codex,opencode,cursor |
-| `--hook <agent>` | `init` | none | Wire the automatic prompt hook (`claude`, `codex`, `opencode`, or `antigravity`). Implies `--agents <agent>` when neither `--yes` nor `--agents` is given (Antigravity wires the hook only; its entry-skill install path is unverified). Codex additionally requires trusting the hook via `/hooks` in Codex |
+| `--agent <list>` | `vault` | all | Restrict to agents: claude,codex,opencode,cursor,antigravity |
+| `--hook <agent>` | `init` | none | Wire the automatic prompt hook (`claude`, `codex`, `opencode`, or `antigravity`). Implies `--agents <agent>` when neither `--yes` nor `--agents` is given. Codex additionally requires trusting the hook via `/hooks` in Codex |
 | `--remove` | `init` | off | Remove the hook instead of installing it; requires `--hook` and skips skill installation |
 | `--no-hooks` | `init` | hooks on | Refuse hook wiring; cannot be combined with `--hook` |
 | `--refresh` | `init` | off | Re-render entry skills that are already installed and refresh already-wired hook commands, from the packaged template. Offline; installs nothing new and never adds a hook. Cannot be combined with `--yes`, `--agents`, `--vault`, `--hook`, or `--no-hooks` |
@@ -189,7 +191,7 @@ hey-hi-hello init --yes --vault              # also create the vault directory
 hey-hi-hello init --hook claude              # entry skill + automatic Claude Code hook
 hey-hi-hello init --hook codex --remove      # remove the Codex hook again
 hey-hi-hello init --hook opencode            # entry skill + local OpenCode plugin
-hey-hi-hello init --hook antigravity         # Antigravity PreInvocation hook (no entry skill)
+hey-hi-hello init --hook antigravity         # Antigravity entry skill and PreInvocation hook
 hey-hi-hello init --hook claude --remove     # remove the hook again
 hey-hi-hello init --refresh                  # refresh installed entry skills/hooks (offline)
 hey-hi-hello update --check                  # report current vs latest, change nothing
@@ -252,6 +254,11 @@ the local hook configuration (`configured`, `not_configured`, `unsupported`,
 or `config_error`). `configured` means the hook was registered. Confirm hook
 trust and live delivery in the host agent.
 
+The [activation contract](ACTIVATION.md) describes `rank --json` events,
+OpenCode tool evidence, Codex trust and named vault lookup. Ordinary
+`inventory` still reports disabled entries for inspection. The exact lookup
+excludes them and honors `safety.strict_trust`.
+
 ## Automatic mode (the Claude Code hook)
 
 `init --hook claude` adds one `UserPromptSubmit` hook to
@@ -296,7 +303,7 @@ locked. A fresh host session has its own state.
 
 Set `hooks.diagnostics: true` to save the latest outcome to
 `~/.hey-hi-hello/hook-diagnostics.json`. The file records elapsed milliseconds,
-skill IDs, and an error category when applicable. Prompt text, session IDs,
+skill IDs, timestamped activation events and an error category when applicable. Prompt text, session IDs,
 and workspace paths are excluded. POSIX permissions are `0600`.
 
 ## The command inside the installed entry skill

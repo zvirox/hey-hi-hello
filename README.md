@@ -107,9 +107,9 @@ hey-hi-hello init --yes
 ```
 
 That installs a small entry skill into every coding agent it finds (Claude
-Code, Codex, OpenCode, Cursor, Antigravity). After that, start a task with
-`/hey-hi-hello` and the agent routes it for you — you never have to remember a
-skill name. In OpenCode, attach `@hey-hi-hello` to the prompt through the skill picker.
+Code, Codex, OpenCode, Cursor, Antigravity). In Codex, mention
+`$hey-hi-hello` or use `/skills`. In OpenCode, attach `@hey-hi-hello` through
+the skill picker. In Claude Code, use `/hey-hi-hello`.
 
 On Claude Code you can go one step further and route every prompt with no
 command typed at all:
@@ -130,9 +130,8 @@ Codex gets the same treatment: `hey-hi-hello init --hook codex` merges a
 you to review and trust it via `/hooks`). `hey-hi-hello init --hook opencode`
 installs a small local OpenCode plugin that appends the same hint block to
 admitted prompts. Antigravity gets the same via `init --hook antigravity`
-(its `PreInvocation` hook injects through JSON steps). Cursor's prompt hook
-can block a submission but cannot add context, so Cursor stays on the entry
-skill below.
+(its `PreInvocation` hook injects through JSON steps). Cursor uses the
+manual entry skill.
 
 After `hey-hi-hello init --hook claude`, just type your task normally:
 
@@ -255,9 +254,14 @@ Working today, verified on Linux:
   enhanced returned 69/112. Both made the same three prohibited selections.
   [See the release evaluation](docs/VERIFICATION.md#v2-p2-lexical-evaluation-on-linux).
 
-Still manual: Cursor keeps using the entry skill — its `beforeSubmitPrompt`
-hook can block a prompt but cannot inject context (see
-[docs/VERIFICATION.md](docs/VERIFICATION.md)).
+### Native activation in the development build
+
+Run `node dist/cli.js agents --json` after building to compare host
+capabilities and local hook registration. Only a matching OpenCode skill
+tool result can verify loading. A ranking or a hint alone cannot.
+When the user names a vaulted skill and routing abstains, use
+`node dist/cli.js inventory --vault-id <id> --json` for its read-only path.
+See [host support, evidence and upgrade instructions](docs/ACTIVATION.md).
 
 CI covers Windows and macOS. The maintainer deferred clean installs on real
 Windows and macOS devices until after v1.0.0.

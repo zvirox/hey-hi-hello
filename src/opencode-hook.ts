@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { OPEN_CODE_OBSERVER } from "./adapters/opencode-observer.js";
 import type { HookChange } from "./hook-settings.js";
 
 /** Plugin id registered with OpenCode; also the on-disk directory name. */
@@ -46,13 +47,15 @@ export function renderOpenCodePlugin(commandArgv: readonly string[]): string {
     "// command and appends its hint block to the admitted prompt.",
     'import { Plugin } from "@opencode/plugin";',
     'import { execFile } from "node:child_process";',
+    'import { join } from "node:path";',
+    OPEN_CODE_OBSERVER,
     "",
     `const COMMAND: string[] = ${JSON.stringify(commandArgv)};`,
     'const MARKER = "Relevant skills for this task (read before starting):";',
     "",
     "function runHookCli(prompt: string, cwd: string, sessionID: string): Promise<string> {",
     "  return new Promise((resolve) => {",
-    '    const child = execFile(COMMAND[0] ?? "", [...COMMAND.slice(1), "hook", "--agent", "opencode"], { timeout: 15000 }, (error, stdout) => {',
+    '    const child = execFile(COMMAND[0] ?? "", [...COMMAND.slice(1), "hook", "--agent", "opencode", "--plugin-json"], { timeout: 15000 }, (error, stdout) => {',
     '      resolve(error ? "" : stdout);',
     "    });",
     "    const payload: Record<string, unknown> = {",
@@ -69,13 +72,21 @@ export function renderOpenCodePlugin(commandArgv: readonly string[]): string {
     "export default Plugin.define({",
     `  id: "${OPENCODE_PLUGIN_ID}",`,
     "  async setup(ctx) {",
+    "    const observer = observe(ctx);",
+    "    try { await observer.install(); } catch { /* older hosts keep hints */ }",
     '    await ctx.session.hook("prompt", async (event) => {',
     "      try {",
+    "        const current = observer.begin(event.sessionID);",
     "        const text = event.prompt.text;",
     '        if (typeof text !== "string" || text.trim().length === 0 || text.includes(MARKER)) return;',
     "        // Prompt hooks run for the session's location, even on a shared server.",
-    "        const hint = (await runHookCli(text, ctx.location.directory, event.sessionID)).trim();",
-    '        if (hint) event.prompt.text = text + "\\n\\n" + hint;',
+    "        const raw = (await runHookCli(text, ctx.location.directory, event.sessionID)).trim();",
+    "        if (!raw) return;",
+    "        const { text: hint, candidates } = JSON.parse(raw);",
+    '        if (typeof hint !== "string" || !hint.trim()) return;',
+    "        const ids = await observer.match(event.sessionID, current, candidates ?? []);",
+    '        const native = ids.length ? "\\nUse the native skill tool for these IDs if permitted: " + ids.join(", ") : "";',
+    '        event.prompt.text = text + "\\n\\n" + hint.trim() + native;',
     "      } catch {",
     "        // Fail silent: a broken install must never break a prompt.",
     "      }",

@@ -3,7 +3,7 @@
 **Repository:** `https://github.com/zvirox/hey-hi-hello`  
 **Package:** `hey-hi-hello` (TypeScript / Node.js 20+ LTS)  
 **Aligned With:** `docs/PRD.md`, `docs/DISTRIBUTION.md`, `docs/ARCHITECTURE.md`  
-**Status:** V2-P0 shipped in v1.0.1 (2026-12-09). V2-P1 hardening is included in v1.0.9 (2026-12-10). V2-P2 passed the v1.1.0 prerelease gate on 2026-12-12 (npm `next`). v1.2.0 (2026-12-19) promotes V2-P2 to `latest` and ships experimental opt-in V2-P3 hybrid ranking. Lexical `baseline` remains the default; validation is below target and the blind release gate remains open.
+**Status:** V2-P0 shipped in v1.0.1 (2026-12-09). V2-P1 hardening is included in v1.0.9 (2026-12-10). V2-P2 passed the v1.1.0 prerelease gate on 2026-12-12 (npm `next`). v1.2.0 (2026-12-19) promotes V2-P2 to `latest` and ships experimental opt-in V2-P3 hybrid ranking. Lexical `baseline` remains the default. Hybrid missed its blind recall and Hit@3 targets. V2-P4 is in progress in the source build. See [host verification](VERIFICATION.md#v2-p4-host-verification).
 
 ---
 
@@ -237,15 +237,22 @@ Every phase must preserve these reconciled rules from the core specifications:
 - [x] Compare writing requests with ten technical requests on the same topics before changing hybrid ranking. Keep the fixed splits unchanged and check both sides of every pair.
 - [x] [Account for development misses](VERIFICATION.md#development-selection-misses) before changing calibration. Of 49 missed required skills in hybrid mode, 44 fell below the score floor, four were outside the first five candidates and one was deferred.
 
-**Experimental only, 2026-12-15.** [Linux validation](VERIFICATION.md#v2-p3-writing-and-technical-requests) remained at 47.5% Hit@3, 80.9% selected precision, 43.6% selected required Recall@5 and 9.4% false activation, with 65/112 empty. On the development supplement, hybrid false activations fell from 7/80 to 0/80 and technical Hit@3 stayed at 10/10. Keep lexical defaults. Further calibration, a release-only blind evaluation and platform verification remain open.
+**Experimental only, 2026-12-15.** [Linux validation](VERIFICATION.md#v2-p3-writing-and-technical-requests) remained at 47.5% Hit@3, 80.9% selected precision, 43.6% selected required Recall@5 and 9.4% false activation, with 65/112 empty. On the development supplement, hybrid false activations fell from 7/80 to 0/80 and technical Hit@3 stayed at 10/10. Keep lexical defaults. Further calibration and platform verification remain open.
+
+The [v1.2.0 release evaluation](https://github.com/zvirox/hey-hi-hello/releases/tag/v1.2.0) recorded 88.2% selected precision, 55.6% Hit@3, 55.6% selected required Recall@5 and 0/5 false activations on the frozen blind set. Hybrid stays experimental.
 
 **Exit gate:** blind Hit@3 ≥85%, selected precision ≥85%, required Recall@5 ≥85%, false activation ≤5% on negatives (proposed targets — if missed, ship experimental and publish numbers, never lower the bar silently).
 
 #### V2-P4 — Native activation & cross-agent verification (1.3.0)
 
-- [ ] Capability records per host (native discovery, native invocation, prompt interception, context injection, tool-event observation, activation verification), validated against current official docs **and installed versions** — never invent a host API. Hosts: Claude Code (verify native invocation/evidence, retain hook fallback), Codex (real-session + trust workflow, native mechanisms), OpenCode (live testing priority, native skill tool where documented), Antigravity (contract + live session, native loading investigation), Cursor (manual unless documented context injection/native invocation appears).
-- [ ] Explicit activation states — `discovered → selected → invocation_requested → loaded_verified | not_verifiable | failed | skipped` — with evidence type + timestamp. Only host evidence justifies `loaded_verified`; file existence, hints, and CLI exit status never do.
-- [ ] Vaulted-skill native visibility: scoped temporary exposure only if the host supports it; otherwise explicit read fallback, plus a documented named-skill vault lookup (`inventory`-style) when routing abstains but the user named a vaulted skill. Never silently move global files per prompt; keep dedupe/recursion guards per host.
+- [x] Record native discovery, invocation, prompt interception, context injection, tool events and verification for all five hosts in [the capability matrix](ACTIVATION.md) and `agents --json`. Distinguish documented support from local hook registration.
+- [x] Exercise Claude Code and Codex native mentions and automatic hints in isolated CLI sessions, including Codex hook review and restart. Verify OpenCode's native skill tool against its host catalog and paired tool events.
+- [ ] Complete installed-host checks. Recheck Antigravity's `PreInvocation` contract and native loading in a live session. Verify Cursor manual entry against an installed client and current documentation before expanding support.
+- [x] Report timestamped `discovered`, `selected`, `invocation_requested`, `loaded_verified`, `not_verifiable`, `failed` and `skipped` events with evidence. Only matching host tool results can verify a load.
+- [x] Keep vaulted files in place. Use permitted direct reads and exact `inventory --vault-id <id> --json` lookup for an explicitly named vault skill after abstention. Preserve recursion and duplicate guards.
+- [x] Test local package installation, refresh from published v1.2.0 and removal for all four automatic adapters in temporary Linux profiles.
+- [x] Confirm restart behavior after upgrade and removal for Claude Code, Codex and OpenCode. Codex reused its reviewed command path.
+- [ ] Repeat the restart checks in Antigravity. See [observations and limits](VERIFICATION.md#v2-p4-host-verification).
 
 **Exit gate:** real-session smoke evidence per advertised integration; unsupported capabilities documented; zero false verified statuses; install/remove/restart/trust/upgrade flows tested.
 
@@ -289,8 +296,11 @@ hey-hi-hello model status
 hey-hi-hello model remove                           # preview, add --yes to remove
 hey-hi-hello index rebuild
 
-# Later proposals
+# V2-P4 source build
 hey-hi-hello agents --json
+hey-hi-hello inventory --vault-id <id> --json
+
+# Later proposals
 hey-hi-hello profile list
 hey-hi-hello profile validate                       # + the explicit trust action from V2-P5
 hey-hi-hello vault verify

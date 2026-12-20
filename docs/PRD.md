@@ -110,17 +110,19 @@ Selected:
   ✓ database-architecture      — historical analytics storage
   ✓ testing-strategy           — regression and unit tests
 
-Activation status: Prompt-injected (native skill read requested)
+Activation status: not_verifiable (prompt hint delivered)
 Trust: 3 trusted, 1 unknown (eligible for routing; bundled-script execution gated)
 Proceeding with implementation...
 ```
 
-**Mandatory Status Vocabulary:**
-- `loaded_verified` — Adapter has explicit confirmation from the agent API/tool.
-- `prompt_injected` — Hook or CLI injected skill directives/paths for the agent to load.
-- `invocation_requested` — Native tool call issued, but agent does not expose load confirmation.
-- `failed` / `unavailable` — Skill missing, disabled, invalid, or invisible to the current agent.
-- `deferred_budget` — Relevant skill skipped to stay within the context token budget.
+**Activation evidence**
+
+- `discovered` and `selected` describe inventory and ranking decisions.
+- `invocation_requested` requires a host tool request.
+- `loaded_verified` requires a matching host result containing skill content.
+- `not_verifiable` covers rank-only results, hints and insufficient host evidence.
+- `failed` and `skipped` record routing errors and intentional omissions.
+- Budget deferrals remain in `deferred`. Trust is recorded separately.
 
 **Trust annotation (not an activation status):**
 - `[unknown]` — The skill's directory is not marked `trusted`. It remains fully eligible for discovery, ranking, and read-only `SKILL.md` loading; only higher-risk behaviors (e.g., executing skill-bundled scripts) are withheld until the directory is promoted in config.
@@ -322,27 +324,25 @@ Extract structured signals locally without requiring an external LLM call:
   - Maximum activated skills: 8 (primary max 5, supporting max 3)
   - Hard token budget cap (e.g., 12,000 tokens default) with `deferred_budget` reporting.
 
-### 6.5 Two-Mode Activation Contract
-Because most coding agents do not expose an external API to force-load skills into an active session, adapters implement a **two-mode activation contract**:
+### 6.5 Activation evidence
+
+Rank JSON and opt-in hook diagnostics include an `activation` array for the
+routing decision. The OpenCode plugin can attach a separate per-skill array
+to the host tool result. The [activation contract](ACTIVATION.md) describes
+how the plugin matches requests and results. Hints alone cannot verify loading.
 
 ```typescript
-export type ActivationMechanism =
-  | "direct_api"        // e.g., OpenCode native skill tool / plugin API
-  | "prompt_injection"  // e.g., Claude Code UserPromptSubmit hook stdout injection
-  | "cli_directive";    // Manual /hey-hi-hello CLI output instructing agent to read SKILL.md
-
-export interface ActivationResult {
-  skillId: string;
-  skillFile: string;
-  status:
-    | "loaded_verified"
-    | "prompt_injected"
+export interface ActivationEvent {
+  state:
+    | "discovered"
+    | "selected"
     | "invocation_requested"
-    | "deferred_budget"
+    | "loaded_verified"
+    | "not_verifiable"
     | "failed"
-    | "unavailable";
-  mechanism: ActivationMechanism;
-  reason: string;
+    | "skipped";
+  evidence: string;
+  timestamp: string; // UTC ISO 8601
 }
 ```
 
@@ -354,15 +354,13 @@ export interface ActivationResult {
 
 ## 7. Agent Integration Matrix & Adapters
 
-Capabilities must be validated against installed agent versions rather than assumed.
-
-| Agent | Candidate Skill Paths | Manual Mode (`/hey-hi-hello`) | Automatic Hook / Plugin Surface | Primary Activation Mechanism |
-| :--- | :--- | :--- | :--- | :--- |
-| **Claude Code** | `~/.claude/skills/`, `.claude/skills/` | Supported | `UserPromptSubmit` hook (validate contract) | `prompt_injection` / `cli_directive` |
-| **OpenCode** | `~/.config/opencode/skills/`, `.opencode/skills/` | Supported | Plugin lifecycle API (validate) | `direct_api` (`skill` tool) / `cli_directive` |
-| **OpenAI Codex** | `~/.agents/skills/`, `.agents/skills/` | Supported | Validate hooks/plugin surface | `cli_directive` / native implicit |
-| **Google Antigravity** | Validate installed global & workspace paths | Supported | Validate workflows/extensions | `cli_directive` / native |
-| **Cursor** | `~/.cursor/skills/`, `.cursor/skills/` | Supported | Validate hooks/extension APIs | `cli_directive` / native |
+Validate capabilities against installed clients and official documentation.
+The [host matrix](ACTIVATION.md#host-support) records version-specific
+mechanisms and the [verification log](VERIFICATION.md#v2-p4-host-verification)
+records observed behavior. `agents --json` reports local registration separately
+from trust and execution. Cursor remains manual. Claude Code, Codex, OpenCode
+and Antigravity support automatic hints. Only OpenCode currently has a native
+tool result observer.
 
 ---
 
@@ -387,7 +385,9 @@ hey-hi-hello inventory              # List all discovered skills, scope, trust, 
 hey-hi-hello vault move <skill>     # Opt-in: move a skill into the Vault, recorded in the manifest
 hey-hi-hello vault restore <skill>  # Opt-in: move a skill back to its exact original path
 hey-hi-hello vault restore --all    # Restore every skill recorded in the Vault manifest
-hey-hi-hello status                 # Show detected agents and verified capabilities
+hey-hi-hello status                 # Show detected agents and hook settings
+hey-hi-hello agents --json          # V2-P4 host capabilities and local registration
+hey-hi-hello inventory --vault-id <id> --json  # V2-P4 exact eligible vault lookup
 hey-hi-hello doctor                 # Diagnose paths, symlinks, permissions, hooks, and manifest drift
 hey-hi-hello config                 # Validate and display active configuration
 ```
@@ -536,13 +536,13 @@ A single "< 50ms" number conflates two different measurements and cannot be met 
 
 ### Phase 2 — Automatic Routing & First Hooks
 - **Done:** The Claude Code and Codex `UserPromptSubmit` hooks and the Antigravity `PreInvocation` hook have delivered hints in live sessions. `status` reports whether each adapter is configured and `doctor` checks the installation. See [Verification](VERIFICATION.md).
-- **Done:** OpenCode's local plugin delivers hints through its prompt-admission hook, verified on an installed server with a local model stub. Cursor uses the manual entry skill because its prompt hook cannot inject context.
+- **Done:** OpenCode's local plugin delivers hints through its prompt-admission hook, verified on an installed server with a local model stub. Cursor remains manual pending verification.
 - **Done:** the shared `AgentAdapter` contract (`src/adapters/types.ts` + registry) and session-scoped recursion guards — per-session prompt-hash dedupe, a 50-injection cap, unique routing event ids, and 7-day state pruning (prompt hashes only, never prompt text).
 
 ### Phase 3 — Evaluation, Optimization & Expansion
 - **Done:** the tuning and validation evaluations (validation formerly "held-out"), the 50-prompt benchmark dataset across 11 domains, and benchmark-driven calibration. See [benchmark results](../tests/benchmarks/README.md) for raw ranking, production selections, false activations, and latency.
 - **Evaluated, deferred:** local semantic embeddings (curated recall is 99% with keywords; revisit if validation top-3 stays below 50%) and `node:sqlite` (reference inventory 275 skills, far below the ~1,000 trigger).
-- **Done:** Automatic hooks for Codex and Antigravity. Cursor uses the manual entry skill because its prompt hook cannot inject context.
+- **Done:** Automatic hooks for Codex and Antigravity. Cursor remains manual pending verification.
 
 ### Phase 4 — Distribution
 - **Shipped:** GitHub releases, npm trusted publishing with provenance, cross-platform CI, and public documentation. The npm and `npx skills add` paths were verified on clean Linux. The maintainer deferred real macOS and Windows device installs until after v1.0.0. The [release criteria](PLAN.md#6-phase-4--distribution-ci--public-release-v100) are tracked in the roadmap.
@@ -583,19 +583,20 @@ description: >
 
 ## Workflow
 1. Take the user's full task prompt without asking them to repeat it.
-2. Run the local router CLI via shell/bash:
-   `hey-hi-hello rank "<user_prompt>" --json`
-3. Inspect the returned top skills, match reasons, and `skillFile` paths.
-4. Activate each selected skill using this agent's native skill tool (if
-   agent-visible) or by reading its `SKILL.md` file directly (if in the Vault).
+2. Pass the task on stdin to `hey-hi-hello rank --stdin --json`.
+3. Inspect each selected item's `skill.id`, `skill.skillFile` and match reasons.
+4. Use the native skill tool for an exact ID and path match. For vaulted or
+   unavailable native skills, read the returned file only when permitted.
+   On empty selection, look up an explicitly named vault skill once with
+   `hey-hi-hello inventory --vault-id <id> --json`. Respect any denial.
 5. Output a concise **Hey-Hi-Hello — Skill Routing Report** listing the
    selected skills, brief reasons, honest activation status, and any
    `[unknown]` trust annotations.
 6. Immediately proceed with the user's original task using the loaded skills.
 
 ## Rules
-- Never invent skills not returned by `hey-hi-hello rank`.
-- Never claim a skill is "Verified" unless you actually invoked or read it.
+- Use only returned skills and paths.
+- Report `loaded_verified` only with matching host evidence of skill content.
 - Never execute scripts inside skill directories during discovery.
 - Never move, rename, edit, or delete a skill file. Vault moves are
   user-initiated CLI commands only.

@@ -505,6 +505,8 @@ export function scanSkills(
     config?: AppConfig;
     /** Set false to force a full re-read (also `--no-cache` on the CLI). */
     useCache?: boolean;
+    /** Exact lookup must not share the ordinary inventory cache or native precedence. */
+    vaultOnly?: boolean;
     /** Override the cache location; defaults to `<homeDir>/.hey-hi-hello/index.json`. */
     indexPath?: string;
   } = {},
@@ -513,10 +515,14 @@ export function scanSkills(
   const cwd = options.cwd ?? process.cwd();
   const homeDir = options.homeDir ?? os.homedir();
   const config = options.config ?? DEFAULT_CONFIG;
-  const roots = getDefaultDiscoveryRoots(cwd, options.customPaths ?? [], homeDir, {
-    enabled: config.vault.enabled,
-    path: resolveVaultPath(config, homeDir),
-  });
+  const roots = options.vaultOnly
+    ? config.vault.enabled
+      ? [{ path: resolveVaultPath(config, homeDir), scope: "vault" as const }]
+      : []
+    : getDefaultDiscoveryRoots(cwd, options.customPaths ?? [], homeDir, {
+        enabled: config.vault.enabled,
+        path: resolveVaultPath(config, homeDir),
+      });
   const issues: ScanIssue[] = [];
 
   for (const root of roots) {
@@ -532,6 +538,7 @@ export function scanSkills(
   const allowedRoots = resolvedRoots.map((entry) => entry.realPath);
 
   const useCache =
+    !options.vaultOnly &&
     (options.useCache ?? true) &&
     (options.indexPath === undefined || isSafeCustomIndexPath(options.indexPath, homeDir));
   const indexPath = options.indexPath ?? resolveIndexPath(homeDir);

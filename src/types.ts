@@ -145,7 +145,21 @@ export interface ScanSummary {
   collisionSamples: ScanCollision[];
 }
 
+export interface ActivationEvent {
+  state:
+    | "discovered"
+    | "selected"
+    | "invocation_requested"
+    | "loaded_verified"
+    | "not_verifiable"
+    | "failed"
+    | "skipped";
+  evidence: string;
+  timestamp: string;
+}
+
 export interface RankOutput {
+  activation: ActivationEvent[];
   retrieval?: RetrievalReport;
   ok: true;
   query: string;

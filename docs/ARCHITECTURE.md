@@ -230,7 +230,7 @@ enhanced mode.
 * Symlinked skills are moved as links (the target is recorded, never copied through). Across devices the move copies, verifies the hash, and only then removes the original.
 
 ### 4.6 Automatic Activation Hooks
-> **Status:** Phase 2. Prompt injection is implemented for Claude Code, Codex, OpenCode (plugin), and Antigravity (`src/adapters/`); direct API activation is not implemented by any adapter, and none claims `loaded_verified`.
+> In V2-P4, Claude Code, Codex, OpenCode and Antigravity retain prompt hints. An [OpenCode observer](ACTIVATION.md) can separately report a verified native tool load. No adapter forces activation.
 
 Each coding agent adapter implements the shared contract in `src/adapters/types.ts`, registered in `src/adapters/index.ts`:
 
@@ -241,6 +241,8 @@ export interface ActivationResult {
   mode: ActivationMode;
   text?: string;      // injected hint block (prompt_injection)
   skillIds: string[]; // ranked skills the hint points at
+  events: ActivationEvent[];
+  candidates?: { id: string; path: string }[]; // OpenCode only
 }
 
 export interface AgentAdapter {
@@ -257,9 +259,9 @@ export interface AgentAdapter {
 * **Claude Code implementation (`hook.ts` + `hook-settings.ts`):** `init --hook claude` merges a single `UserPromptSubmit` command into `~/.claude/settings.json` after backing the file up as `settings.json.bak-<timestamp>` (mode `0600`). The merge is idempotent, updates a stale command in place, and `--remove` deletes only our entry. The command reads the event JSON from stdin, ranks the prompt against the cached inventory, and prints at most three `- <skill> — <absolute SKILL.md>` lines under a fixed marker line; plain stdout at exit `0` is added to Claude's context. It skips trivial prompts and empty results, and is fail-silent: every error path prints nothing and exits `0`, so it can never block a prompt.
 * **Codex:** the identical command contract against `~/.codex/hooks.json`, plus Codex's mandatory `/hooks` trust step (declared in capabilities).
 * **OpenCode:** a local server plugin (`ctx.session.hook("prompt", …)`) runs the fail-silent `hook` command with the session's workspace and ID, then appends the hint block to the admitted prompt text.
-* **Antigravity:** a `PreInvocation` command hook in `~/.gemini/config/hooks.json` (`hey-hi-hello hook --agent antigravity`) speaking JSON in/out: `lastUserInput`/`conversationId` in, `injectSteps` system message out — capabilities declare `command-json`. Cursor has no adapter: its `beforeSubmitPrompt` hook cannot inject context.
+* **Antigravity:** a `PreInvocation` command hook in `~/.gemini/config/hooks.json` (`hey-hi-hello hook --agent antigravity`) speaking JSON in/out: `lastUserInput`/`conversationId` in, `injectSteps` system message out — capabilities declare `command-json`. Cursor remains manual pending verification.
 * **Recursion and concurrency:** The marker prevents a hook from ranking its own output. When the event includes a session ID, storage is keyed by a hash of the host, canonical workspace, and session ID. A per-session lock serializes admission and expiry. The hook checks the cap and duplicate fingerprint while holding the lock, then atomically replaces the session record. Each admission stores a keyed prompt fingerprint, event ID, and timestamp. The fingerprint key is stored separately from the records. Sessions expire after seven days of inactivity, and later writes prune expired records. If session state is unavailable, the host gets an empty hint response and continues normally.
-* **Diagnostics:** The user can enable `hooks.diagnostics` to replace a single private JSON file after each hook run. Diagnostics contain the host, outcome, duration, selected skill IDs, and a fixed error category when applicable.
+* **Diagnostics:** The user can enable `hooks.diagnostics` to replace a single private JSON file after each hook run. Diagnostics contain the host, outcome, duration, selected skill IDs, timestamped routing events and an error category when applicable.
 
 ---
 

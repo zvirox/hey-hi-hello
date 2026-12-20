@@ -4,6 +4,19 @@ All notable changes to this project are documented here, newest first. The forma
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- `agents --json` shows documented capabilities, checked versions and local
+  registration for five hosts. Rank JSON and hook diagnostics include
+  timestamped activation events.
+- OpenCode can confirm a native skill load from matching host tool events.
+  Vault matches keep direct read hints. `inventory --vault-id <id>` looks up
+  one eligible, unambiguous vaulted skill without moving it.
+- Codex skips a redundant hint for a leading native skill mention. Refresh
+  existing integrations after upgrading. See [host support](docs/ACTIVATION.md).
+
 ## [1.2.0] — 2026-12-19
 
 First stable release after `1.0.9`, promoting the opt-in V2-P2 lexical

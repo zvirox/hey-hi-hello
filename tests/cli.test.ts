@@ -670,7 +670,9 @@ describe("init command", () => {
     expect(template).toMatch(
       /^description: Use at the start of any coding, design, writing or analysis task/m,
     );
-    expect(template).toContain("If `selected` is empty, continue normally. Do not retry.");
+    expect(template).toContain("Only on an empty result for an explicitly named vault skill");
+    expect(template).toContain("inventory --vault-id <id> --json");
+    expect(template).toContain("Otherwise continue normally.");
     expect(template).toContain("Run this once per task, not once per step.");
   });
 
@@ -2184,4 +2186,131 @@ describe("visibility config", () => {
     expect(result.stdout).toContain("[unknown]");
     expect(result.stdout).toContain("Discovered:");
   });
+});
+
+describe("activation contracts", () => {
+  it("separates documented host support from local registration and trust", () => {
+    const hooks = path.join(home, ".codex");
+    fs.mkdirSync(hooks);
+    fs.writeFileSync(path.join(hooks, "hooks.json"), "{");
+    const result = run(["agents", "--json", "--pretty"]);
+    expectOk(result);
+    const { agents } = JSON.parse(result.stdout);
+    expect(agents).toHaveLength(5);
+    const indexed = Object.fromEntries(agents.map((a: { agent: string }) => [a.agent, a]));
+    expect(indexed.codex.routing).toMatchObject({ hook: "config_error", requiresTrustStep: true });
+    expect(indexed.cursor.routing).toMatchObject({ hook: "unsupported", automatic: null });
+    expect(indexed.opencode.capabilities.activationVerification).toBe("skill_tool_result");
+    for (const agent of agents) {
+      expect(Object.keys(agent.capabilities)).toEqual(
+        expect.arrayContaining([
+          "nativeDiscovery",
+          "nativeInvocation",
+          "promptInterception",
+          "contextInjection",
+          "toolEventObservation",
+          "activationVerification",
+          "checkedVersion",
+        ]),
+      );
+      if (agent.agent !== "opencode")
+        expect(agent.capabilities.activationVerification).toBe("not_verifiable");
+    }
+    expect(run(["agents"]).stdout).toContain("cursor");
+    expect(run(["status"]).stdout).toContain("$hey-hi-hello");
+  });
+
+  it("reports selection without claiming a host load", () => {
+    writeSkill(home, ".agents/skills/guide", "name: guide\ndescription: write user guides");
+    const rank = run(["rank", "guide", "--json"]);
+    expectOk(rank);
+    const { activation } = JSON.parse(rank.stdout);
+    expect(activation.map((event: { state: string }) => event.state)).toEqual([
+      "discovered",
+      "selected",
+      "not_verifiable",
+    ]);
+    for (const item of activation) {
+      expect(item.evidence).toBeTruthy();
+      expect(new Date(item.timestamp).toISOString()).toBe(item.timestamp);
+    }
+    expect(
+      JSON.parse(run(["rank", "zznonexistent", "--json"]).stdout).activation.at(-1).state,
+    ).toBe("skipped");
+  });
+
+  it("finds only the explicitly named vault skill, despite native shadowing, without mutating files", () => {
+    const file = writeSkill(
+      home,
+      ".hey-hi-hello/vault/codex/paper",
+      "name: paper\ndescription: academic papers",
+    );
+    writeSkill(project, ".agents/skills/paper", "name: paper\ndescription: project papers");
+    const before = fs.readFileSync(file);
+    const result = run(["inventory", "--vault-id", "paper", "--json"]);
+    expectOk(result);
+    expect(parseJson(result)).toMatchObject({
+      skills: [{ id: "paper", location: "vault", path: fs.realpathSync(file) }],
+    });
+    expect(fs.readFileSync(file)).toEqual(before);
+    expect(fs.existsSync(path.join(home, ".hey-hi-hello/index.json"))).toBe(false);
+    expect(parseJson(run(["inventory", "--vault-id", "pap", "--json"]))).toMatchObject({
+      skills: [],
+    });
+    expect(run(["inventory", "--vault-id", "../paper", "--json"]).status).toBe(2);
+    writeSkill(home, ".hey-hi-hello/vault/claude/paper", "name: paper\ndescription: duplicates");
+    expect(parseJson(run(["inventory", "--vault-id", "paper", "--json"]))).toMatchObject({
+      skills: [],
+    });
+  });
+
+  it.each([
+    "vault:\n  enabled: false",
+    "safety:\n  strict_trust: true",
+    "safety:\n  default_trust: disabled",
+  ])("honors lookup policy %s", (config) => {
+    const file = path.join(home, "config.yaml");
+    fs.writeFileSync(file, config);
+    writeSkill(home, ".hey-hi-hello/vault/guide", "name: guide\ndescription: write guides");
+    const result = run(["inventory", "--vault-id", "guide", "--config", file, "--json"]);
+    expectOk(result);
+    expect(parseJson(result)).toMatchObject({ skills: [] });
+  });
+});
+
+it("uses direct read hints for vaulted OpenCode selections and never accepts host evidence on stdin", () => {
+  const file = writeSkill(
+    home,
+    ".hey-hi-hello/vault/opencode/quasar-photometry",
+    "name: quasar-photometry\ndescription: calibrate quasar photometry for observatories",
+  );
+  const input = JSON.stringify({
+    prompt: "calibrate quasar photometry for observatories",
+    session_id: "fixture",
+    cwd: project,
+    activation: [{ state: "loaded_verified" }],
+  });
+  const flags = ["hook", "--agent", "opencode", "--plugin-json"];
+  const first = run(flags, { input });
+  expectOk(first);
+  expect(parseJson(first)).toMatchObject({
+    text: expect.stringContaining("vault, read this file directly"),
+    candidates: [],
+  });
+  expect(first.stdout).not.toContain("loaded_verified");
+  expect(run(flags, { input }).stdout).toBe("");
+  expect(fs.existsSync(file)).toBe(true);
+});
+
+it("excludes the entry skill and follows configured vault boundaries for named lookup", () => {
+  const config = path.join(home, "config.yaml");
+  fs.writeFileSync(config, "vault:\n  path: '~/custom-vault'\n");
+  const lookup = (id: string) =>
+    parseJson(run(["inventory", "--vault-id", id, "--config", config, "--json"]));
+  writeSkill(home, "custom-vault/hey-hi-hello", "name: hey-hi-hello\ndescription: router");
+  expect(lookup("hey-hi-hello")).toMatchObject({ skills: [] });
+  const dir = path.join(home, ".agents/skills/external");
+  writeSkill(home, ".agents/skills/external", "name: external\ndescription: native only");
+  fs.symlinkSync(dir, path.join(home, "custom-vault/external"), "junction");
+  expect(lookup("external")).toMatchObject({ skills: [] });
 });

@@ -15,7 +15,11 @@ and diagnostics for fail-silent hooks are currently nonexistent.
 Routing stays offline. Explicit `update` contacts npm and `model install --yes`
 contacts Hugging Face and jsDelivr. Prompt text is
 never persisted by default. Diagnostics are opt-in, local-only, and
-record error category, duration, and skill IDs — never prompt text.
+record the host, outcome, error category, duration, skill IDs and timestamped
+activation events with fixed evidence labels. They exclude prompt text.
+The OpenCode observer keeps pending tool matches in memory for up to five
+minutes and attaches evidence to host tool results. Host retention settings
+apply to those results. The router saves no separate transcript.
 Session hashes get short retention, restricted permissions, and an
 opt-out. The `privacy.*` config switches stay unimplemented-and-refused
 until a real, reviewed use exists.

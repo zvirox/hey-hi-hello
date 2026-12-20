@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { routingEvents } from "./activation.js";
 import type { ActivationResult } from "./adapters/types.js";
 import { type AppConfig, loadConfig } from "./config.js";
 import {
@@ -170,7 +171,10 @@ export function formatHookContext(selected: RankedSkill[]): string {
   if (selected.length === 0) return "";
   const lines = [HOOK_MARKER];
   for (const item of selected) {
-    lines.push(`- ${sanitizeDisplay(item.skill.id)} — ${sanitizeDisplay(item.skill.skillFile)}`);
+    const fallback = item.skill.scope === "vault" ? " (vault, read this file directly)" : "";
+    lines.push(
+      `- ${sanitizeDisplay(item.skill.id)} — ${sanitizeDisplay(item.skill.skillFile)}${fallback}`,
+    );
   }
   return `${lines.join("\n")}\n`;
 }
@@ -226,10 +230,15 @@ function routeHook(
   const empty = { mode: "prompt_injection", text: "", skillIds: [] } as const;
   const noHint = (outcome: HookOutcome): HookRoute => ({
     outcome,
-    activation: { ...empty, skillIds: [] },
+    activation: { ...empty, skillIds: [], events: routingEvents(outcome) },
   });
   const { prompt, cwd, sessionId } = event;
   if (isTrivialPrompt(prompt)) return noHint("skipped");
+  // Codex expands a leading native mention itself. Never suppress a vault
+  // fallback or a skill from another host just because it has the same ID.
+  const mention =
+    agent === "codex" ? /^\$([a-z0-9-]+)(?:\s|$)/u.exec(prompt.trimStart())?.[1] : undefined;
+  if (mention === "hey-hi-hello") return noHint("skipped");
   // The initial read saves a scan for duplicates. The reservation after
   // ranking makes the final decision against concurrent writers.
   const session =
@@ -257,7 +266,15 @@ function routeHook(
     cwd,
   });
   if (ranked.selected.length === 0) return noHint("no_match");
-
+  const selected = ranked.selected.filter(
+    ({ skill }) =>
+      !(
+        mention === skill.id &&
+        skill.name === mention &&
+        (skill.scope === "shared" || (skill.scope === "project" && !skill.agent))
+      ),
+  );
+  if (!selected.length) return noHint("skipped");
   const admission = session ? reserveSession(session) : undefined;
   if (admission && admission !== "accepted")
     return noHint(admission === "unavailable" ? "state_unavailable" : admission);
@@ -265,8 +282,14 @@ function routeHook(
     outcome: "injected",
     activation: {
       mode: "prompt_injection",
-      text: formatHookContext(ranked.selected),
-      skillIds: ranked.selected.map((item) => item.skill.id),
+      text: formatHookContext(selected),
+      events: routingEvents("injected"),
+      ...(agent === "opencode" && {
+        candidates: selected
+          .filter(({ skill }) => skill.scope !== "vault")
+          .map(({ skill }) => ({ id: skill.id, path: skill.skillFile })),
+      }),
+      skillIds: selected.map((item) => item.skill.id),
     },
   };
 }
@@ -292,7 +315,7 @@ async function readStdin(limit: number = MAX_HOOK_INPUT_BYTES): Promise<string |
  * Fails silent by contract: on any error it prints nothing and exits 0, so a
  * broken install can never block or corrupt the user's prompt.
  */
-export async function runHook(host?: string, retry = false): Promise<void> {
+export async function runHook(host?: string, retry = false, pluginJson = false): Promise<void> {
   const agent: HookHost =
     host === "claude" || host === "codex" || host === "opencode" || host === "antigravity"
       ? host
@@ -302,6 +325,7 @@ export async function runHook(host?: string, retry = false): Promise<void> {
   let diagnostics = false;
   let outcome: HookOutcome | "error" = "skipped";
   let errorCategory: "invalid_input" | "routing_failed" | "state_unavailable" | undefined;
+  let events: ActivationResult["events"] | undefined;
   let skillIds: string[] = [];
   let text = "";
   try {
@@ -313,8 +337,11 @@ export async function runHook(host?: string, retry = false): Promise<void> {
     if (event) {
       const route = routeHook(event, config, agent, retry);
       outcome = route.outcome;
+      events = route.activation.events;
       skillIds = route.activation.skillIds;
       text = route.activation.text ?? "";
+      if (text && agent === "opencode" && pluginJson)
+        text = JSON.stringify({ text, candidates: route.activation.candidates });
       if (outcome === "state_unavailable") errorCategory = "state_unavailable";
     } else {
       outcome = "error";
@@ -330,6 +357,7 @@ export async function runHook(host?: string, retry = false): Promise<void> {
       agent,
       outcome,
       durationMs: Math.round(performance.now() - started),
+      activation: events ?? routingEvents(outcome),
       skillIds,
       ...(errorCategory ? { errorCategory } : {}),
     });

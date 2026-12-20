@@ -25,6 +25,7 @@ afterEach(() => {
 async function registerPromptHook(
   directory: string,
   runCli: (input: string) => { error?: Error; stdout?: string },
+  native?: { list: () => unknown; handlers: Map<string, (event: unknown) => void> },
 ) {
   type PromptEvent = { sessionID: string; prompt: { text: string } };
   const handlers = new Map<string, (event: PromptEvent) => Promise<void>>();
@@ -47,15 +48,19 @@ async function registerPromptHook(
     return { stdin };
   };
   const source = ts.transpileModule(renderOpenCodePlugin(["hey-hi-hello"]), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS },
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
   runInNewContext(source, {
     exports,
     process,
+    setTimeout,
+    clearTimeout,
     require: (name: string) =>
       name === "@opencode/plugin"
         ? { Plugin: { define: (definition: unknown) => definition } }
-        : { execFile },
+        : name === "node:path"
+          ? path
+          : { execFile },
   });
   const plugin = exports.default as {
     setup(ctx: {
@@ -64,6 +69,13 @@ async function registerPromptHook(
     }): Promise<void>;
   };
   await plugin.setup({
+    ...(native && {
+      skill: { list: native.list },
+      tool: {
+        hook: (name: string, handler: (event: unknown) => void) =>
+          native.handlers.set(name, handler),
+      },
+    }),
     location: { directory },
     session: { hook: (name, handler) => void handlers.set(name, handler) },
   });
@@ -74,7 +86,9 @@ async function registerPromptHook(
 
 describe("renderOpenCodePlugin", () => {
   it("appends hook output using the OpenCode session location and ID", async () => {
-    const hook = await registerPromptHook(home, (input) => ({ stdout: input }));
+    const hook = await registerPromptHook(home, (input) => ({
+      stdout: JSON.stringify({ text: input, candidates: [] }),
+    }));
     const event = { sessionID: "ses_test", prompt: { text: "Route this project task" } };
     await hook(event);
 
@@ -155,5 +169,148 @@ describe("opencode plugin install/remove", () => {
     const change = installOpenCodeHook(home, ["hey-hi-hello"], xdg);
     expect(change.path).toBe(path.join(xdg, "opencode/plugins/hey-hi-hello"));
     expect(fs.existsSync(path.join(change.path, "index.ts"))).toBe(true);
+  });
+});
+
+describe("OpenCode native skill evidence", () => {
+  async function setup(catalog?: { id: string; path: string }[]) {
+    const skill = { id: "quasar", path: path.join(home, "quasar", "SKILL.md") };
+    const handlers = new Map<string, (event: unknown) => void>();
+    const hook = await registerPromptHook(
+      home,
+      () => ({ stdout: JSON.stringify({ text: "read file", candidates: [skill] }) }),
+      { handlers, list: () => ({ data: catalog ?? [skill] }) },
+    );
+    const prompt = { sessionID: "s1", prompt: { text: "measure quasar" } };
+    await hook(prompt);
+    const call = {
+      tool: "skill",
+      sessionID: "s1",
+      messageID: "m1",
+      id: "c1",
+      input: { id: "quasar" },
+    };
+    const directory = path.dirname(skill.path);
+    const result = () => ({
+      ...call,
+      status: "completed",
+      result: {
+        output: {
+          directory,
+          content:
+            '<skill_content name="quasar">\n# Skill: quasar\n\nSynthetic instructions\n</skill_content>',
+        },
+        metadata: { name: "quasar", directory, truncated: false },
+      },
+    });
+    const onRequest = handlers.get("execute.before");
+    const onResult = handlers.get("execute.after");
+    if (!onRequest || !onResult) throw new Error("Missing native tool observer");
+    return {
+      hook,
+      prompt,
+      call,
+      result,
+      onRequest,
+      onResult,
+    };
+  }
+
+  it("requires a paired host invocation and reports one load in tool metadata", async () => {
+    const { prompt, call, result, onRequest, onResult } = await setup();
+    expect(prompt.prompt.text).toContain("native skill tool");
+    expect(prompt.prompt.text).not.toContain("verified");
+    onRequest(call);
+    const completed = result();
+    onResult(completed);
+    expect(completed.result.metadata).toMatchObject({
+      name: "quasar",
+      heyHiHello: {
+        skillId: "quasar",
+        activation: [
+          { state: "discovered" },
+          { state: "selected" },
+          { state: "invocation_requested" },
+          {
+            state: "loaded_verified",
+            evidence: "skill_tool_result",
+            timestamp: expect.any(String),
+          },
+        ],
+      },
+    });
+    const replay = result();
+    onResult(replay);
+    expect(replay.result.metadata).not.toHaveProperty("heyHiHello");
+  });
+  it("falls back to the file hint for a shadowed native ID", async () => {
+    const { prompt, call, result, onRequest, onResult } = await setup([
+      { id: "quasar", path: path.join(home, "other", "SKILL.md") },
+    ]);
+    expect(prompt.prompt.text).toBe("measure quasar\n\nread file");
+    onRequest(call);
+    const completed = result();
+    onResult(completed);
+    expect(completed.result.metadata).not.toHaveProperty("heyHiHello");
+  });
+  it.each([
+    "no-before",
+    "wrong-session",
+    "wrong-call",
+    "wrong-message",
+    "wrong-tool",
+    "wrong-input",
+    "error",
+    "directory",
+    "empty-output",
+    "empty-wrapper",
+    "header-only",
+    "truncated",
+    "new-prompt",
+  ])("never verifies %s", async (kind) => {
+    const { hook, call, result, onRequest, onResult } = await setup();
+    if (kind !== "no-before") onRequest(call);
+    const event = result();
+    switch (kind) {
+      case "wrong-session":
+        event.sessionID = "s2";
+        break;
+      case "wrong-call":
+        event.id = "c2";
+        break;
+      case "wrong-message":
+        event.messageID = "m2";
+        break;
+      case "wrong-tool":
+        event.tool = "read";
+        break;
+      case "wrong-input":
+        event.input = { id: "other" };
+        break;
+      case "error":
+        event.status = "error";
+        break;
+      case "directory":
+        event.result.metadata.directory = home;
+        break;
+      case "empty-output":
+        event.result.output.content = "";
+        break;
+      case "empty-wrapper":
+        event.result.output.content = '<skill_content name="quasar">  </skill_content>';
+        break;
+      case "header-only":
+        event.result.output.content =
+          '<skill_content name="quasar">\n# Skill: quasar\n\nBase directory for this skill: /tmp\n</skill_content>';
+        break;
+      case "truncated":
+        event.result.metadata.truncated = true;
+        break;
+      case "new-prompt":
+        await hook({ sessionID: call.sessionID, prompt: { text: "next turn" } });
+        break;
+    }
+    onResult(event);
+    expect(JSON.stringify(event)).not.toContain("loaded_verified");
   });
 });

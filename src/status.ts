@@ -67,7 +67,7 @@ export interface StatusOptions extends AdapterPathOptions {
   vaultDir?: string;
 }
 
-function inspectRouting(
+export function inspectRouting(
   agent: AgentType,
   homeDir: string,
   options: AdapterPathOptions,

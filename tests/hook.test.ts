@@ -286,6 +286,11 @@ describe("hook subprocess state", () => {
       outcome: "injected",
       durationMs: expect.any(Number),
       skillIds: ["frontend-ui"],
+      activation: [
+        { state: "discovered", evidence: "inventory", timestamp: expect.any(String) },
+        { state: "selected", evidence: "ranking", timestamp: expect.any(String) },
+        { state: "not_verifiable", evidence: "prompt_hint", timestamp: expect.any(String) },
+      ],
     });
     expect(text).not.toContain("private-session");
     expect(text).not.toContain(PROMPT);
@@ -294,6 +299,7 @@ describe("hook subprocess state", () => {
     expect(await runHookProcess("{malformed private input", enabled)).toBe("");
     expect(JSON.parse(fs.readFileSync(diagnostic, "utf8"))).toMatchObject({
       outcome: "error",
+      activation: [{ state: "failed", evidence: "error" }],
       errorCategory: "invalid_input",
       skillIds: [],
     });
@@ -358,5 +364,27 @@ describe("antigravity hook contract", () => {
     expect(parsed.injectSteps[0]?.systemMessage.systemMessage).toBe("hint line");
     expect(formatAntigravityOutput("")).toBe("{}\n");
     expect(formatAntigravityOutput("   \n")).toBe("{}\n");
+  });
+});
+
+it("avoids duplicate native Codex hints without hiding an explicitly named vault path", () => {
+  withHome(() => {
+    expect(buildActivation(`$frontend-ui ${PROMPT}`, home, undefined, "codex").skillIds).toEqual(
+      [],
+    );
+    expect(buildActivation(`$frontend-ui ${PROMPT}`, home, undefined, "claude").skillIds).toContain(
+      "frontend-ui",
+    );
+    expect(buildActivation(`$hey-hi-hello ${PROMPT}`, home, undefined, "codex").skillIds).toEqual(
+      [],
+    );
+    writeSkill(
+      home,
+      ".hey-hi-hello/vault/codex/quasar",
+      "name: quasar\ndescription: calibrate quasar photometry",
+    );
+    expect(
+      buildActivation("$quasar calibrate quasar photometry", home, undefined, "codex").skillIds,
+    ).toContain("quasar");
   });
 });
