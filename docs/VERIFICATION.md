@@ -7,6 +7,54 @@ hardware: Windows and macOS run in CI on every push, but nobody has installed
 the package on a real Mac or Windows machine yet. The maintainer deferred
 those real-device checks until after v1.0.0.
 
+## V2-P6 vault transactions
+
+On 2026-12-21, Linux x64 with Node 26.15.0 ran `npm run check`. Type
+checking, Biome and the CLI build passed. Vitest reported **513 passed,
+2 skipped** across 22 test files. The [vault tests](../tests/vault.test.ts)
+and [CLI tests](../tests/cli.test.ts) used disposable homes. No installed
+skills or real agent settings were changed.
+
+- Moved 445 trees across the five native root layouts, each with 89
+  repeated names, a SKILL.md and a binary file. Native discovery fell
+  from 445 to zero and returned to 445. All 445 restored tree hashes
+  matched. The verified manifest returned to zero entries.
+- A child process exited after rename and before the manifest update.
+  Recovery reclaimed its stale lock, reconciled the destination and
+  restored the skill. A separate competing process was refused while
+  a live writer held the lock. Repeated recovery was safe.
+- Fault injection covered ENOSPC during staging and manifest publication,
+  EACCES on transfer, journal cleanup failure, changed links and redirected
+  parents, recreated destinations and missing manifest history. Ambiguous
+  states kept the available copies for inspection. No tested case lost a file.
+- An additional real Linux transfer from `/tmp` to `/dev/shm` and back
+  preserved the SHA-256 tree hash, 0750 directory and file permissions,
+  a whole-second file modification time and a relative symlink.
+- The v0 migration test reinstated the exact backup against its unchanged
+  tree, verified both entries and restored them. Existing v1 vaults need
+  no format change. Pins, groups, project filters and duplicate reporting
+  passed their CLI checks.
+
+### Local transfer timing
+
+Three alternating in-process runs per version used fresh copies of the
+445-tree fixture under `/tmp` on an Intel Core i5-1155G7. Each measured
+the combined applied move and restore, excluding fixture construction
+and the separate before/after root hash comparisons.
+
+| Build | Round trips (ms) | Median (ms) |
+| --- | --- | --- |
+| `2f9535c` | 186, 157, 191 | 186 |
+| V2-P6 source | 397, 383, 412 | 397 |
+
+The median increased by 211 ms for 890 transfers with journaling and
+additional checks. These are local filesystem timings. No routing
+latency or accuracy claim follows from them.
+
+The fixture checks directory visibility. Each live host's catalog before
+move, after restart and after restore still needs verification. See the
+[recovery guide](VAULT.md) for the platform limits and rollback procedure.
+
 ## V2-P5 project profiles and context budgets
 
 On 2026-12-21, Linux x64 and Node 26.15.0 ran `npm run check` against

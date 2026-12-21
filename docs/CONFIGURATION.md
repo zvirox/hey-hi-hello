@@ -22,6 +22,8 @@ mode: manual                  # manual | automatic | both (Phase 2)
 vault:
   enabled: true
   path: ~/.hey-hi-hello/vault
+  pinned: []                  # V2-P6 source build, exact native folder names
+  groups: {}                  # V2-P6 source build, group name to folder list
 visibility:
   level: transparent          # minimal | transparent | verbose
   show_scores: false
@@ -68,6 +70,8 @@ ranking:
 | `dependencies` | `{}` | Yes | Skill id → required skill ids; activated together and counted against both budgets |
 | `ranking.strategy` | `lexical` | Yes | `bm25` aliases `lexical`. The previously reserved `hybrid` now opts manual rank and explain into [experimental hybrid ranking](CLI.md#experimental-hybrid-ranking). Set `lexical` to retain the existing behavior |
 | `ranking.lexical_mode` | `baseline` | Yes | `enhanced` enables experimental lexical signals for `rank`, `explain`, and supported automatic hooks |
+| `vault.pinned` | empty | Source build | Protect up to 1,024 native folder names from vault moves, including explicit moves |
+| `vault.groups` | empty | Source build | Up to 128 [named groups](VAULT.md#selection-controls), each with 1–1,024 native folder names |
 | `vault.enabled` | `true` | Yes | Include the vault directory in discovery; `false` hides vaulted skills |
 | `vault.path` | `~/.hey-hi-hello/vault` | Yes | Vault directory used by discovery, `vault move`/`restore`, `status`, and `doctor` |
 | `visibility.level` | `transparent` | Yes | `minimal` hides scores/reasons/status/trust, `verbose` shows all, `transparent` honors the switches |

@@ -269,6 +269,14 @@ Manual ranking and hooks now budget complete skill groups. A group that
 doesn't fit is deferred with its dependencies. Smaller matches can still
 fit. See [profiles and context estimates](docs/PROFILES.md) for examples.
 
+### Vault recovery in the development build
+
+Run `node dist/cli.js vault plan` to preview moves and
+`node dist/cli.js vault verify` to check the manifest against disk.
+After an interruption, preview `node dist/cli.js vault recover` before
+applying it with `--yes`. See the [vault guide](docs/VAULT.md) for
+pins, groups, duplicate reports, conflict handling and rollback.
+
 ### Native activation in the development build
 
 Run `node dist/cli.js agents --json` after building to compare host

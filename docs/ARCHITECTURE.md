@@ -203,7 +203,9 @@ existing activation policy. A context-free follow-up has no lexical query in
 enhanced mode.
 
 ### 4.5 `vault.ts` (Opt-In Reversible Mutations)
-> **Status:** Implemented (`vault move` / `vault restore`, dry run by default). `status` reporting is still pending.
+> V2-P6 adds [planning, integrity checks and recovery](VAULT.md) in the source build.
+* `vault-transaction.ts` coordinates one writer per vault. The writer publishes a private journal before each transfer, updates the v1 manifest after verification and clears the journal last. A failure stops the batch.
+* Recovery compares the recorded hash, both paths and the digest of all other entries. Ambiguous copies require manual review.
 * Discovery and ranking are strictly read-only.
 * `vault move` and `vault restore` are explicit, opt-in commands that move skill directories between native agent paths and `~/.hey-hi-hello/vault/` without modifying file contents. The `hey-hi-hello` entry skill is never moved.
 * Every move is recorded atomically in `~/.hey-hi-hello/vault/manifest.json`:
@@ -280,7 +282,7 @@ envelope stays at version 2 for compatibility with older installed hooks.
 * `index.json` — Parsed metadata, content hashes, token estimates, and file signatures.
 * `models/all-MiniLM-L6-v2/` — Optional verified runtime, tokenizer and weights.
 * `vectors.json` — Atomic snapshot of metadata embeddings keyed by ID, source hash, metadata, model revision, tokenizer, pooling, dimensions and schema. Exact cosine search runs locally.
-* `vault-manifest.json` — Atomic record of all Vault moves for lossless restoration.
+* `vault/manifest.json` — Atomic record of all Vault moves for lossless restoration.
 * `vault/` — Optional directory holding offloaded skill folders.
 
 ### Explicit Latency Budgets
@@ -306,6 +308,6 @@ loading but not shell spawn overhead.
 | **Package Layout** | Single TypeScript package | Enables both `npx skills add` and `npx hey-hi-hello` from one repo without monorepo friction. |
 | **Cache Engine** | JSON (`index.json`) in v1 | Avoids `better-sqlite3` C++ build failures on Windows during `npx` installs. |
 | **Trust Model** | Tri-state (`trusted` / `unknown` / `disabled`) | Prevents empty results on first run while keeping trust status visible. |
-| **Vault Design** | Opt-in moves + `vault-manifest.json` | Solves the 100+ skill system-prompt token tax while keeping every move 100% reversible. |
+| **Vault Design** | Opt-in moves + `vault/manifest.json` | Solves the 100+ skill system-prompt token tax while keeping every move 100% reversible. |
 | **Activation Model** | `direct_api` vs. `prompt_injection` / `cli_directive` | Matches real-world agent APIs and prevents false "Verified" claims. |
 | **CLI Ergonomics** | Non-TTY detection + `--yes` flags | Guarantees reliability in coding-agent subshells, CI pipelines, and accessibility-conscious setups. |

@@ -16,6 +16,11 @@ into your agent skill directories, can merge a hook into
 | `scan` | Discovers and validates every `SKILL.md` across configured roots, then reports issues, duplicate collisions, and per-skill scope and trust. Read-only. |
 | `config` | Shows the resolved configuration (defaults plus your file), the path it was read from, and the expanded vault path. Read-only. |
 | `rank "<prompt>"` | Ranks the discovered inventory against a task prompt and returns scored, banded selections with match reasons and absolute file paths. Required dependencies are included; skills that clear the score floor but not a budget or dependency are returned as `deferred` with a reason. Prefer `--stdin` (below) for agent-driven calls: a positional prompt is shell-quoted by the caller, so `$(...)` and friends in task text can be interpreted by that shell before we ever see it. |
+| `vault plan [skill]` | Preview moves, defaulting to all. Rejects `--yes`. See [V2-P6 source commands](VAULT.md). |
+| `vault verify` | Check the manifest, content hashes, conflicting paths and lock state. |
+| `vault recover` | Preview interrupted transfer recovery. Use `--yes` after reviewing both paths. |
+| `inventory --profile` | Apply the approved project scope filters to the inventory. |
+| `inventory --duplicates` | Include advisory scanner collisions with retained and shadowed paths. |
 | `vault move <skill> \| --all` | Moves skill folders from the native agent directories into the configured vault (default `~/.hey-hi-hello/vault/`), recording each move in `vault/manifest.json`. Dry run unless `--yes`. |
 | `vault restore <skill> \| --all` | Puts vaulted skills back exactly where they were after verifying their content hashes. Dry run unless `--yes`. |
 | `profile list`, `profile preview`, `profile validate`, `profile explain` | Inspect the current checkout, approval, effective limits and bounded technology signals. |
@@ -56,7 +61,8 @@ into your agent skill directories, can merge a hook into
 | `--agents <list>` | `init` | none | Comma-separated explicit targets |
 | `--vault` | `init` | off | Create `~/.hey-hi-hello/vault/` |
 | `--all` | `vault` | off | Every skill (move skips the entry skill and `--keep`) |
-| `--keep <ids...>` | `vault move --all` | none | Skill ids that are never moved |
+| `--group <name>` | `vault plan`, `move`, `restore` | none | Select a configured vault group in place of a skill ID or `--all` |
+| `--keep <ids...>` | `vault move --all`, `vault plan --all` | none | Skill ids that are never moved |
 | `--agent <list>` | `vault` | all | Restrict to agents: claude,codex,opencode,cursor,antigravity |
 | `--hook <agent>` | `init` | none | Wire the automatic prompt hook (`claude`, `codex`, `opencode`, or `antigravity`). Implies `--agents <agent>` when neither `--yes` nor `--agents` is given. Codex additionally requires trusting the hook via `/hooks` in Codex |
 | `--remove` | `init` | off | Remove the hook instead of installing it; requires `--hook` and skips skill installation |
@@ -167,9 +173,12 @@ deferred entries regardless of the visibility level.
 | `0` | Success |
 | `1` | Update failed (`update`: registry unreachable, install/verify/refresh failure) |
 | `2` | Usage or config error (bad flag, missing prompt, invalid config); also a refused `update` (major upgrade or non-interactive run without `--yes`) |
-| `3` | Internal error |
+| `3` | Internal error, failed vault transfer, failed verification or unresolved recovery |
 
-In `--json` mode a failure prints
+Vault results with `ok: false` retain the structured [operation report](VAULT.md#command-contract).
+Skipped restores retain the manifest entry. Check each item's reason.
+
+In `--json` mode other errors print
 `{"ok":false,"error":{"code":"USAGE|CONFIG|INTERNAL","message":"..."}}` instead
 of a stack trace, so an agent never has to scrape stderr.
 

@@ -74,7 +74,7 @@ you via `pretest`.
 | `src/ranker.ts` | Coverage scoring (weighted keyword coverage, phrase/name signals), banding, budget and dependency selection, deferral reasons |
 | `src/dependencies.ts` | Dependency-closure resolution (missing / disabled / untrusted / cycles) |
 | `src/wizard.ts` | `@clack/prompts` install flow, injected prompter for tests |
-| `src/vault.ts` | Opt-in move/restore with atomic manifest and hash verification |
+| `src/vault.ts`, `src/vault-transaction.ts` | Vault planning, locked transfers, integrity checks and recovery |
 | `src/status.ts`, `src/doctor.ts` | Reporting and install health checks |
 | `src/hook.ts`, `src/hook-settings.ts` | Claude Code `UserPromptSubmit` hook and its settings merge |
 | `src/types.ts` | Shared types for every JSON document |

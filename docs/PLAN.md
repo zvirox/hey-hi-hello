@@ -3,7 +3,7 @@
 **Repository:** `https://github.com/zvirox/hey-hi-hello`  
 **Package:** `hey-hi-hello` (TypeScript / Node.js 20+ LTS)  
 **Aligned With:** `docs/PRD.md`, `docs/DISTRIBUTION.md`, `docs/ARCHITECTURE.md`  
-**Status:** V2-P0 shipped in v1.0.1 (2026-12-09). V2-P1 hardening is included in v1.0.9 (2026-12-10). V2-P2 passed the v1.1.0 prerelease gate on 2026-12-12 (npm `next`). v1.2.0 (2026-12-19) promotes V2-P2 to `latest` and ships experimental opt-in V2-P3 hybrid ranking. Lexical `baseline` remains the default. Hybrid missed its blind recall and Hit@3 targets. V2-P4 verified Antigravity CLI activation and [manual routing in Grok Build (formerly Cursor)](VERIFICATION.md#grok-build-manual-entry). [V2-P5](PROFILES.md) passed its local implementation checks on 2026-12-21. It is available in the source build. See [host verification](VERIFICATION.md#v2-p4-host-verification).
+**Status:** V2-P0 shipped in v1.0.1 (2026-12-09). V2-P1 hardening is included in v1.0.9 (2026-12-10). V2-P2 passed the v1.1.0 prerelease gate on 2026-12-12 (npm `next`). v1.2.0 (2026-12-19) promotes V2-P2 to `latest` and ships experimental opt-in V2-P3 hybrid ranking. Lexical `baseline` remains the default. Hybrid missed its blind recall and Hit@3 targets. V2-P4 verified Antigravity CLI activation and [manual routing in Grok Build (formerly Cursor)](VERIFICATION.md#grok-build-manual-entry). [V2-P5](PROFILES.md) passed its local implementation checks on 2026-12-21. It is available in the source build. [V2-P6](VAULT.md) is in progress with local transfer and recovery checks passing. See [host verification](VERIFICATION.md#v2-p4-host-verification).
 
 ---
 
@@ -14,7 +14,7 @@ Every phase must preserve these reconciled rules from the core specifications:
 1. **Zero Native Dependencies (v1):** Pure TypeScript bundled via `tsup` (`dist/cli.js`). No `better-sqlite3` or C++ addons that break `npx` on Windows.
 2. **Tri-State Trust:** Skills are `trusted` | `unknown` | `disabled`. Newly discovered skills default to `unknown`. Default ranking filters out **only** `disabled` and malformed skills.
 3. **Total Five-Scope Precedence:** Duplicate skill IDs resolve deterministically in order: `Project > Agent-specific > Global > Shared > Vault`.
-4. **Read-Only by Default / Reversible Vault:** Discovery and ranking never mutate skill files or execute skill scripts. They may update local metadata and vector caches. Opt-in `vault move` / `vault restore` operations write atomic, versioned entries (`{ version: 1, entries: [...] }`) with **absolute paths** and `contentHash` to `~/.hey-hi-hello/vault-manifest.json`.
+4. **Read-Only by Default / Reversible Vault:** Discovery and ranking never mutate skill files or execute skill scripts. They may update local metadata and vector caches. Opt-in `vault move` / `vault restore` operations write atomic, versioned entries (`{ version: 1, entries: [...] }`) with **absolute paths** and `contentHash` to `~/.hey-hi-hello/vault/manifest.json`.
 5. **Fail-Closed Non-TTY / CI Guard:** Operational commands (`rank`, `scan`, `explain`, `inventory`, `doctor`, `vault`) are 100% non-interactive. `init` detects `!process.stdin.isTTY || process.env.CI` and exits non-zero without touching the filesystem unless `--yes` (all detected agents) or `--agents <list>` (explicit targets) is passed.
 6. **Split Latency Budgets:** Track **in-process ranking** (`< 50 ms`) separately from **CLI wall-clock cold start** (`< 150 ms`).
 7. **Honest Activation Reporting:** Never report `loaded_verified` without explicit evidence from the host agent.
@@ -270,9 +270,12 @@ The [v1.2.0 release evaluation](https://github.com/zvirox/hey-hi-hello/releases/
 
 #### V2-P6 — Intelligent vault lifecycle (1.5.0)
 
-- [ ] Transaction journal, operation IDs, mutation locking, staged cross-device copy-verify-remove, crash recovery, conflict reporting (never overwrite restored files), permission/metadata preservation, documented platform limits. Tests: disk-full, permission failures, termination mid-operation, symlink races, duplicate names, concurrent agents.
-- [ ] Pinned skills, groups, profile-aware inventory, duplicate reports (advisory only — never auto-delete), opt-in usage counters, opt-in automatic archival with preview + undo; **no automatic global moves during routing**.
-- [ ] `vault verify`, `vault recover`, `vault plan` (see proposed CLI) with tested reversible migration from existing manifests.
+- [x] Journal individual transfers with unique IDs, lock writers, stage cross-device copies, check hashes and report conflicts. Test interrupted operations, disk and permission failures, link substitutions, duplicate names and concurrent writers. Document [metadata and platform limits](VAULT.md#format-rollback-and-limits).
+- [x] Add user-configured pins and groups, profile-aware inventory and advisory duplicate reports. No automatic deletion or global moves during routing.
+- [x] Add `vault verify`, `vault recover` and `vault plan`. Retain manifest v1 and test reversible migration from v0.
+- [x] Restore 445 synthetic skill trees byte-identically across five native directory layouts. See [verification and timing](VERIFICATION.md#v2-p6-vault-transactions).
+- [ ] Add opt-in local usage counters and opt-in automatic archival with preview and undo. Keep routing free of global moves.
+- [ ] Verify native catalog visibility before move, after restart and after restore in each live host.
 
 **Exit gate:** byte-identical restoration on a 442+-skill fixture; crash-recovery and conflict tests pass; zero lost files; native-visibility implications verified per host.
 
@@ -312,9 +315,14 @@ hey-hi-hello profile explain
 hey-hi-hello profile revoke
 hey-hi-hello rank --stdin --with-references <id> --json
 
-# Later proposals
+# V2-P6 source build
+hey-hi-hello vault plan
 hey-hi-hello vault verify
-hey-hi-hello vault recover
+hey-hi-hello vault recover                         # preview, add --yes to apply
+hey-hi-hello inventory --profile
+hey-hi-hello inventory --duplicates
+
+# Later proposals
 hey-hi-hello doctor --verbose
 ```
 

@@ -8,7 +8,7 @@ recorded but parameters/implementation land in the named phase.
 | :--- | :--- | :--- |
 | [0001](0001-hybrid-retrieval.md) | Hybrid retrieval with lexical baseline | Accepted (experimental) |
 | [0002](0002-activation-evidence.md) | Activation evidence states | Accepted |
-| [0003](0003-vault-transactions.md) | Vault transaction model | Proposed |
+| [0003](0003-vault-transactions.md) | Vault transaction model | Accepted |
 | [0004](0004-privacy-and-diagnostics.md) | Privacy and diagnostics | Accepted |
 | [0005](0005-context-budgeting.md) | Context budgeting | Accepted |
 | [0006](0006-calibrated-abstention.md) | Calibrated abstention vs the fixed score floor | Proposed |

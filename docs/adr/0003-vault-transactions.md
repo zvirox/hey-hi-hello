@@ -1,29 +1,32 @@
 # ADR 0003 — Vault transaction model
 
-- **Status:** Proposed (target model V2-P6; current manifest + migration chain accepted as interim)
+- **Status:** Accepted for V2-P6
 - **Date:** 2026-12-09
+- **Implementation update:** 2026-12-21
 
 ## Context
 
-The vault moves user skill files. Current safety: dry-run default,
-content-hash verification, atomic manifest writes, manifest migration
-chain (v0→v1 today), copy-verify-delete across devices. Gaps: no
-transaction journal, no mutation locking, no crash-recovery story
-beyond per-file atomicity, and restore conflicts are refusals without a
-guided resolution path.
+Replacing a manifest atomically protects the document itself. A process
+can still stop between transferring a skill and saving its entry. Two
+writers can also plan from the same old snapshot.
 
 ## Decision
 
-Target model (V2-P6): a versioned transaction journal with operation
-IDs, mutation locking, staged cross-device copies (verify before
-removing source), and `vault verify` / `vault recover` / `vault plan`
-commands. Restores never overwrite conflicting files; conflicts are
-reported with explicit safe resolutions. Automatic archival stays
-opt-in with preview + undo; nothing moves during prompt routing.
+Serialize applied operations with a per-vault lock. Before each transfer,
+publish a versioned journal with a unique ID, the intended manifest
+entry, the direction and a digest of the other entries. Use staged,
+verified copies across filesystems. Save the manifest before retiring
+the journal. A failed item stops the batch.
+
+Recovery compares the surviving copy and manifest with the journal.
+Conflicts require review. Preserve competing files and refuse automatic
+deletion. Keep previews read-only and all moves outside prompt routing.
+See [commands and operating limits](../VAULT.md).
 
 ## Consequences
 
-- Any manifest format change ships with a migration step and a
-  previous-version fixture (standing CONTRIBUTING rule).
-- Exit gate is byte-identical restoration on a 442+-skill fixture plus
-  crash/conflict/concurrency tests — zero lost files.
+Manifest v1 stays compatible. The existing v0 migration keeps an exact
+backup. Older writers cannot participate in locking. Additional checks
+increase transfer time. The [Linux fixture](../VERIFICATION.md#v2-p6-vault-transactions)
+covers interrupted writes and 445 round trips. Live host catalog checks,
+opt-in counting and archival remain separate roadmap items.

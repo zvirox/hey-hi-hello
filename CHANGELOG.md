@@ -8,6 +8,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Preview vault moves, verify stored skills and recover interrupted transfers.
+  A per-vault lock serializes writers. See [recovery and rollback](docs/VAULT.md).
+- Protect native folders with pins, select named groups and inspect project
+  inventory or duplicate IDs without deleting copies.
+
 - Approve, preview and revoke local project profiles. Approval binds the
   checkout path and exact profile content. Project filters apply to
   dependent skills, automatic hooks and named vault lookup.

@@ -1,0 +1,133 @@
+# Vault lifecycle in V2-P6
+
+## Implementation and acceptance plan
+
+1. Add the mutation lock and staged transfer in `src/vault-transaction.ts`.
+   Update `src/vault.ts` to journal one item at a time before transfer and
+   retire it only after saving the manifest. Preserve the v1 manifest format.
+2. Exercise interruptions, contention, conflicting files, stale locks,
+   permission and storage errors, changed links and migration in
+   `tests/vault.test.ts`. Compare hashes before and after at least 442
+   moves and restores across all five configured agent roots.
+3. Expose the following CLI in `src/cli.ts` and test it in `tests/cli.test.ts`.
+   Record observations and remaining gates in PLAN.md and VERIFICATION.md.
+
+## Command contract
+
+These commands take no stdin. All accept `--config <file>`, `--json` and
+`--pretty`. Exit 0 indicates success, 2 invalid arguments or unsafe state,
+and 3 a failed transfer, failed verification or unresolved recovery.
+
+- `vault plan [id | --all] [--agent <list>] [--keep <ids...>]` previews
+  moves, defaulting to all. It rejects `--yes` and returns the existing
+  move result with `mode: "dry-run"`. Applied move and restore results add
+  an `operationId` to each attempted transfer.
+- `vault verify` reads the whole manifest and reports integrity, conflicts,
+  lock status and any pending operation. JSON returns
+  `{ok, action:"verify", checked, issues, lock, operationId}`.
+- `vault recover [--yes]` previews recovery by default. JSON returns
+  `{ok, action:"recover", mode, lock, operationId, decision, reason}`.
+  Decisions are `none`, `cancel`, `commit` or `conflict`. Recovery never
+  overwrites a skill or deletes a competing copy.
+
+## Selection controls
+
+The user configuration accepts optional `vault.pinned` (folder names) and
+`vault.groups` (named lists of folder names). Both use the same exact names
+as `vault move <id>`. Pins protect every matching native folder, including
+explicit moves. Restore ignores pins. `--group <name>` replaces the ID or
+`--all` on plan, move and restore. It can be combined with `--agent`.
+
+`inventory --profile` applies the current approved project's scope filters.
+`inventory --duplicates` adds an advisory `duplicates` array of scanner
+collisions with the retained and shadowed paths and scopes. Both take the
+usual inventory output flags and no stdin. They are separate views and
+cannot be combined with one another or `--vault-id`. Neither deletes files.
+
+## Using the source build
+
+Run `npm run build` in the checkout. The published v1.2.0 CLI predates
+the new commands. For example, add these settings to your user `config.yaml`.
+
+```yaml
+vault:
+  pinned: [accessibility]
+  groups:
+    design: [accessibility, typography]
+```
+
+```sh
+node dist/cli.js inventory --duplicates --json
+node dist/cli.js inventory --profile
+node dist/cli.js vault plan --group design
+node dist/cli.js vault move --group design --yes
+node dist/cli.js vault verify
+node dist/cli.js vault restore typography --agent claude
+node dist/cli.js vault restore typography --agent claude --yes
+```
+
+Only `typography` can move in this example. Use the same agent filter
+on restore to target a specific copy. A group restore includes all
+matching manifest entries, even ones moved earlier. Inspect the preview
+before applying. Pins also protect native targets reached through chains
+of discovered links. Project ranking pins and global vault pins serve
+different purposes. Project files cannot authorize global moves.
+
+A vaulted skill leaves its native folder. Restart the host to refresh
+its catalog. If routing misses, the host may no longer see the skill.
+A shared target can also affect another agent's links. Review the plan
+across agents before moving shared skills. Routing never initiates a move.
+
+## If a transfer stops
+
+1. Stop other vault writers. Run `node dist/cli.js vault verify` and
+   `node dist/cli.js vault recover` using the same home and configuration.
+   Use `--json` to compare operation IDs. A busy lock means wait for the
+   writer. Only applied recovery can reclaim a stale lock.
+2. Review the decision. `cancel` retains the matching source. `commit`
+   reconciles the matching destination with the manifest, including when
+   the manifest was already saved. `none` means no journal is pending.
+   When the decision is safe, run `node dist/cli.js vault recover --yes`.
+3. For `conflict`, preserve both paths, the journal, the manifest and any
+   reported staging directory. Compare them before setting aside a
+   competing or partial copy outside the skill roots. Restore missing data
+   from backup if needed. Retry the preview when exactly one endpoint
+   matches and the other manifest entries agree. Never clear a journal
+   just to make the next command run.
+4. Run `vault verify` again, then preview the remaining moves or restores.
+   Recovery handles the interrupted item only. Earlier successful items
+   stay committed and later items need a new command.
+
+A restore that encounters a changed, missing or occupied path reports
+`skipped` with a reason and retains its manifest entry. Inspect individual
+results even on exit 0. Resolve unrelated files separately. Verification
+also reports untracked children in each agent directory under the vault.
+
+## Format, rollback and limits
+
+The manifest remains v1. An applied operation backs up v0 as
+`manifest.json.bak-*` before upgrading it. Preview and verification
+read v0 in memory. The pending record in `.transaction.json` binds one
+operation to both paths, a content hash and a digest of the other entries.
+Keep the vault and its backups private because they contain local paths.
+
+Before downgrading, resolve any interrupted operation with the new CLI,
+verify the vault and undo unwanted moves. v1.2.0 can read the v1 manifest.
+It ignores the new lock, journal, pins and groups. Never run both versions
+as writers. Restore a v0 backup only with its matching filesystem snapshot.
+Remove the optional config keys when retiring the new controls.
+
+- The lock coordinates writers using the same local vault and PID
+  namespace. PID reuse can delay recovery. Avoid network shares, concurrent
+  writes through different vault paths and external edits during transfers.
+- Checks reject linked parents, unexpected paths and observed source
+  replacements. Portable Node filesystem calls cannot exclude all races
+  with uncooperative external writers. Use trusted, user-controlled roots.
+- A cross-device directory copy stages beside the destination, checks
+  content before publication and rechecks both trees before removing the
+  source. Ordinary permission bits and modification times are copied where
+  supported. Ownership, ACLs, extended attributes, hard-link relationships,
+  special permission bits and exact timestamp precision are outside the
+  guarantee. Windows junction behavior still needs device verification.
+- This is process interruption recovery. Atomic replacement does not
+  guarantee durability after power loss or disk failure. Keep backups.
