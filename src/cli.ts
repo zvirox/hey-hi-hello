@@ -42,7 +42,14 @@ import type {
   SkillRecord,
 } from "./types.js";
 import type { UpdateOutcome } from "./update.js";
-import { VaultError, type VaultResult, vaultMove, vaultRestore } from "./vault.js";
+import {
+  VaultError,
+  type VaultResult,
+  vaultMove,
+  vaultRecover,
+  vaultRestore,
+  vaultVerify,
+} from "./vault.js";
 
 const MAX_TEXT_ISSUES = 20;
 
@@ -609,6 +616,24 @@ function printVault(result: VaultResult): void {
   }
 }
 
+// A failed integrity check still returns its structured report exactly once.
+class VaultReportFailure extends Error {}
+
+function printVaultInspection(
+  result: ReturnType<typeof vaultVerify> | ReturnType<typeof vaultRecover>,
+) {
+  const operation = result.operationId ?? "none";
+  writeText(`Vault ${result.action} · lock ${result.lock} · operation ${operation}`);
+  if (result.action === "verify") {
+    writeText(`${result.checked} checked, ${result.issues.length} issues`);
+    for (const issue of result.issues) writeText(sanitizeDisplay(issue));
+  } else {
+    writeText(`${result.mode} · ${result.decision} · ${sanitizeDisplay(result.reason)}`);
+    if (result.ok && result.mode === "dry-run" && (result.operationId || result.lock === "stale"))
+      writeText("Run vault recover --yes to apply.");
+  }
+}
+
 function vaultError(err: unknown): never {
   if (err instanceof VaultError) throw new CliError("USAGE", err.message);
   throw err;
@@ -980,9 +1005,10 @@ program
 program
   .command("vault")
   .description("Move unused skills into the local vault, or restore them (dry run by default)")
-  .argument("<action>", "move or restore")
+  .argument("<action>", "plan, move, restore, verify or recover")
   .argument("[skill]", "Skill id (omit with --all)")
   .option("--all", "Every skill (move skips the entry skill and --keep)", false)
+  .option("--group <name>", "A named vault group instead of a skill or --all")
   .option("--keep <ids...>", "Skill ids never moved (only with move --all)")
   .option("--agent <list>", "Comma-separated agents: claude,codex,opencode,cursor,antigravity")
   .option("--config <file>", "Config file (defaults to the platform config path)")
@@ -996,6 +1022,7 @@ program
       opts: {
         all: boolean;
         keep?: string[];
+        group?: string;
         agent?: string;
         config?: string;
         yes: boolean;
@@ -1003,25 +1030,56 @@ program
         pretty: boolean;
       },
     ) => {
-      if (action !== "move" && action !== "restore") {
-        throw usageError(`Unknown vault action "${action}". Use move or restore.`);
-      }
-      if (skill === undefined && !opts.all) {
-        throw usageError("Pass a skill id or --all.");
-      }
-      if (skill !== undefined && opts.all) {
-        throw usageError("Pass either a skill id or --all, not both.");
-      }
-      if (opts.keep !== undefined && !opts.all) {
-        throw usageError("--keep only applies to vault move --all.");
-      }
-
       const loaded = loadAppConfig(opts.config);
       const vaultDir = resolveVaultPath(loaded.config);
+      if (action === "verify" || action === "recover") {
+        if (
+          skill !== undefined ||
+          opts.group !== undefined ||
+          opts.all ||
+          opts.keep ||
+          opts.agent !== undefined ||
+          (opts.yes && action === "verify")
+        )
+          throw usageError(
+            "Verification and recovery operate on the whole vault. Only recovery accepts --yes.",
+          );
+        let report: ReturnType<typeof vaultVerify> | ReturnType<typeof vaultRecover>;
+        try {
+          report =
+            action === "verify"
+              ? vaultVerify({ vaultDir })
+              : vaultRecover({ vaultDir, yes: opts.yes });
+        } catch (err) {
+          vaultError(err);
+        }
+        if (opts.json) writeJson(report, opts.pretty);
+        else printVaultInspection(report);
+        if (!report.ok) throw new VaultReportFailure();
+        return;
+      }
+      let skillIds = skill === undefined ? undefined : [skill];
+      if (opts.group !== undefined) {
+        if (opts.all || skill !== undefined)
+          throw usageError("Use --group instead of --all or a skill id.");
+        const groups = loaded.config.vault.groups;
+        if (!groups || !Object.hasOwn(groups, opts.group)) throw usageError("Unknown vault group.");
+        skillIds = groups[opts.group];
+      }
+      if (action === "plan") {
+        if (opts.yes) throw usageError("vault plan is read-only. Use vault move to apply.");
+        if (skillIds === undefined) opts.all = true;
+      } else if (action !== "move" && action !== "restore")
+        throw usageError("Expected plan, move, restore, verify or recover.");
+      if (skillIds === undefined && !opts.all) throw usageError("Pass a skill id or --all.");
+      if (skill !== undefined && opts.all)
+        throw usageError("Pass either a skill id or --all, not both.");
+      if (opts.keep !== undefined && (!opts.all || action === "restore"))
+        throw usageError("--keep only applies to vault move --all or vault plan.");
       const agents = resolveAgentOption(opts.agent);
       const shared = {
         ...(opts.all ? { all: true } : {}),
-        ...(skill !== undefined ? { skillIds: [skill] } : {}),
+        ...(skillIds !== undefined ? { skillIds } : {}),
         ...(agents !== undefined ? { agents } : {}),
         vaultDir,
         yes: opts.yes,
@@ -1030,15 +1088,19 @@ program
       let result: VaultResult;
       try {
         result =
-          action === "move"
-            ? vaultMove({ ...shared, ...(opts.keep !== undefined ? { keep: opts.keep } : {}) })
+          action !== "restore"
+            ? vaultMove({
+                ...shared,
+                pinned: loaded.config.vault.pinned ?? [],
+                ...(opts.keep !== undefined ? { keep: opts.keep } : {}),
+              })
             : vaultRestore(shared);
       } catch (err) {
         vaultError(err);
       }
 
       if (
-        action === "move" &&
+        action !== "restore" &&
         !loaded.config.vault.enabled &&
         result.items.some((item) => item.status === "planned" || item.status === "moved")
       ) {
@@ -1047,11 +1109,9 @@ program
         );
       }
 
-      if (opts.json) {
-        writeJson(result, opts.pretty);
-        return;
-      }
-      printVault(result);
+      if (opts.json) writeJson(result, opts.pretty);
+      else printVault(result);
+      if (!result.ok) throw new VaultReportFailure();
     },
   );
 
@@ -1099,36 +1159,65 @@ program
 
 program
   .command("inventory")
+  .option("--profile", "Filter inventory by the approved project profile", false)
+  .option("--duplicates", "Report shadowed IDs without removing files", false)
   .option("--vault-id <id>", "Look up one eligible skill by exact canonical ID in the vault")
   .description("List every discovered skill with scope, trust, and native/vault location")
   .option("--config <file>", "Config file (defaults to the platform config path)")
   .option("--json", "Output machine-readable JSON", false)
   .option("--pretty", "Pretty-print JSON output", false)
-  .action((opts: { config?: string; vaultId?: string; json: boolean; pretty: boolean }) => {
-    const { config } = loadAppConfig(opts.config);
-    const id = opts.vaultId;
-    if (id !== undefined && slugifySkillId(id) !== id)
-      throw usageError("Expected a canonical skill ID for --vault-id.");
-    const scan = scanSkills({ cwd: process.cwd(), config, vaultOnly: id !== undefined });
-    if (id !== undefined) {
-      const profile = resolveProfile(process.cwd(), config);
-      scan.skills = scan.skills.filter((skill) => !profileExclusion(skill, profile));
-    }
-    const entries = inventoryEntries(scan).filter(
-      (entry) =>
-        id === undefined ||
-        (entry.id === id &&
-          id !== "hey-hi-hello" &&
-          entry.trust !== "disabled" &&
-          (!config.safety.strict_trust || entry.trust === "trusted") &&
-          !scan.collisions.some((c) => c.skillId === id)),
-    );
-    if (opts.json) {
-      writeJson({ ok: true, skills: entries }, opts.pretty);
-      return;
-    }
-    printInventory(entries, resolveVisibility(config));
-  });
+  .action(
+    (opts: {
+      config?: string;
+      vaultId?: string;
+      profile: boolean;
+      duplicates: boolean;
+      json: boolean;
+      pretty: boolean;
+    }) => {
+      const { config } = loadAppConfig(opts.config);
+      const id = opts.vaultId;
+      if ([id !== undefined, opts.profile, opts.duplicates].filter(Boolean).length > 1)
+        throw usageError("Choose one of --profile, --duplicates or --vault-id.");
+      if (id !== undefined && slugifySkillId(id) !== id)
+        throw usageError("Expected a canonical skill ID for --vault-id.");
+      const scan = scanSkills({ cwd: process.cwd(), config, vaultOnly: id !== undefined });
+      if (id !== undefined || opts.profile) {
+        const profile = resolveProfile(process.cwd(), config);
+        scan.skills = scan.skills.filter((skill) => !profileExclusion(skill, profile));
+      }
+      const entries = inventoryEntries(scan).filter(
+        (entry) =>
+          id === undefined ||
+          (entry.id === id &&
+            id !== "hey-hi-hello" &&
+            entry.trust !== "disabled" &&
+            (!config.safety.strict_trust || entry.trust === "trusted") &&
+            !scan.collisions.some((c) => c.skillId === id)),
+      );
+      if (opts.json) {
+        writeJson(
+          {
+            ok: true,
+            skills: entries,
+            ...(opts.duplicates ? { duplicates: scan.collisions } : {}),
+          },
+          opts.pretty,
+        );
+        return;
+      }
+      printInventory(entries, resolveVisibility(config));
+      if (opts.duplicates) {
+        writeText(`Duplicate IDs (advisory only): ${scan.collisions.length} collisions`);
+        for (const match of scan.collisions)
+          writeText(
+            sanitizeDisplay(
+              `${match.skillId}: kept ${match.keptPath}, shadowed ${match.droppedPath}`,
+            ),
+          );
+      }
+    },
+  );
 
 program
   .command("explain")
@@ -1542,6 +1631,7 @@ export async function main(argv: string[] = process.argv): Promise<number> {
     await program.parseAsync(normalized);
     return 0;
   } catch (err) {
+    if (err instanceof VaultReportFailure) return 3;
     let cliError: CliError;
 
     if (err instanceof CliError) {

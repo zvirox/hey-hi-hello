@@ -102,7 +102,20 @@ function buildConfigSchema() {
     show_trust: z.boolean().default(true),
   });
 
+  const folder = z
+    .string()
+    .min(1)
+    .max(255)
+    .refine(
+      (value) => ![".", ".."].includes(value) && !/[\\/\p{Cc}]/u.test(value),
+      "expected a single skill folder name",
+    );
   const VaultSectionSchema = z.object({
+    pinned: z.array(folder).max(1024).optional(),
+    groups: z
+      .record(z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/), z.array(folder).min(1).max(1024))
+      .refine((groups) => Object.keys(groups).length <= 128, "too many vault groups")
+      .optional(),
     enabled: z.boolean().default(true),
     path: z.string().trim().min(1).max(1024).default("~/.hey-hi-hello/vault"),
   });

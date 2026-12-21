@@ -714,6 +714,74 @@ describe("init command", () => {
 });
 
 describe("vault command", () => {
+  it("applies configured pins and explicit groups to native folder names", () => {
+    for (const id of ["alpha", "beta", "other"])
+      writeSkill(home, `.claude/skills/${id}`, `name: ${id}\ndescription: test`);
+    const config = path.join(root, "config.yaml");
+    fs.writeFileSync(config, "vault:\n  pinned: [beta]\n  groups:\n    pair: [alpha, beta]\n");
+    const group = ["--config", config, "--group", "pair", "--json"];
+    const plan = run(["vault", "plan", ...group]);
+    expectOk(plan);
+    expect(parseJson(plan)).toMatchObject({
+      items: [
+        { skillId: "alpha", status: "planned" },
+        { skillId: "beta", status: "skipped", reason: "pinned" },
+      ],
+    });
+    expect(parseJson(run(["vault", "move", ...group, "--yes"]))).toMatchObject({ changed: 1 });
+    expect(
+      parseJson(run(["vault", "move", "beta", "--config", config, "--yes", "--json"])),
+    ).toMatchObject({ changed: 0 });
+    expect(parseJson(run(["vault", "restore", ...group, "--yes"]))).toMatchObject({ changed: 1 });
+    expect(run(["vault", "move", "--all", ...group]).status).toBe(2);
+    expect(run(["vault", "plan", "--group", "unknown"]).status).toBe(2);
+    fs.writeFileSync(config, "vault:\n  pinned: [../alpha]\n");
+    expect(run(["vault", "move", "--all", "--config", config, "--yes"]).status).toBe(2);
+  });
+  it("reports duplicate IDs without removing either copy and filters inventory by profile", () => {
+    const first = writeSkill(home, ".claude/skills/one", "name: alpha\ndescription: one");
+    const second = writeSkill(home, ".agents/skills/two", "name: alpha\ndescription: two");
+    fs.writeFileSync(
+      path.join(project, ".hey-hi-hello.json"),
+      JSON.stringify({ exclude: ["alpha"] }),
+    );
+    expectOk(run(["profile", "trust"]));
+    expect(parseJson(run(["inventory", "--profile", "--json"]))).toMatchObject({ skills: [] });
+    const duplicates = run(["inventory", "--duplicates", "--json"]);
+    expectOk(duplicates);
+    expect(parseJson(duplicates)).toMatchObject({
+      skills: [{ id: "alpha" }],
+      duplicates: [{ skillId: "alpha" }],
+    });
+    expect(fs.existsSync(first) && fs.existsSync(second)).toBe(true);
+    expect(run(["inventory", "--duplicates", "--profile"]).status).toBe(2);
+  });
+
+  it("previews without side effects, verifies contents and exposes recovery status", () => {
+    writeSkill(home, ".claude/skills/alpha", "name: alpha\ndescription: alpha");
+    const plan = run(["vault", "plan", "--json"]);
+    expectOk(plan);
+    expect(parseJson(plan)).toMatchObject({
+      mode: "dry-run",
+      items: [{ skillId: "alpha", status: "planned" }],
+    });
+    for (const action of ["verify", "recover"]) {
+      const result = run(["vault", action, "--json"]);
+      expectOk(result);
+      expect(parseJson(result)).toMatchObject({ ok: true, action, operationId: null });
+    }
+    expect(fs.existsSync(path.join(home, ".hey-hi-hello/vault"))).toBe(false);
+    expectOk(run(["vault", "move", "--all", "--yes"]));
+    fs.appendFileSync(path.join(home, ".hey-hi-hello/vault/claude/alpha/SKILL.md"), "different");
+    const verify = run(["vault", "verify", "--json"]);
+    expect(verify.status).toBe(3);
+    expect(parseJson(verify)).toMatchObject({
+      ok: false,
+      checked: 1,
+      issues: [expect.stringContaining("Content changed")],
+    });
+  });
+
   it("dry-runs by default, then moves and restores through the CLI", () => {
     writeSkill(home, ".claude/skills/alpha", "name: alpha\ndescription: alpha skill");
     writeSkill(home, ".claude/skills/hey-hi-hello", "name: hey-hi-hello\ndescription: entry");
@@ -763,6 +831,10 @@ describe("vault command", () => {
   it("rejects bad combinations", () => {
     for (const args of [
       ["vault", "fly", "--all", "--json"],
+      ["vault", "plan", "--yes", "--json"],
+      ["vault", "verify", "--yes", "--json"],
+      ["vault", "recover", "--agent", "claude", "--json"],
+      ["vault", "restore", "--all", "--keep", "beta", "--json"],
       ["vault", "move", "--json"],
       ["vault", "move", "alpha", "--all", "--json"],
       ["vault", "move", "alpha", "--keep", "beta", "--json"],
