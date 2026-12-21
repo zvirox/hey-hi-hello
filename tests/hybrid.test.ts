@@ -234,8 +234,20 @@ it("respects the configured score, token and activation ceilings", async () => {
     fake,
     { homeDir },
   );
-  expect(result.selected).toHaveLength(1);
-  expect(result.deferred[0]?.reason).toBe("token_budget");
+  // Ten raw body tokens no longer cover the full group and the hint.
+  expect(result.selected).toHaveLength(0);
+  const cost = result.deferred[0]?.requiredTokens;
+  expect(cost).toBeGreaterThan(10);
+  const exact = await rankHybrid(
+    "slow; manual",
+    skills(),
+    { ...opts(), budgets: { maxContextTokens: cost ?? 0 } },
+    fake,
+    { homeDir },
+  );
+  expect(exact.selected).toHaveLength(1);
+  expect(exact.context?.remainingTokens).toBe(0);
+  expect(exact.deferred[0]?.reason).toBe("token_budget");
   const many = Array.from({ length: 50 }, (_, i) => skill(`latency-${i}`));
   const limited = await rankHybrid(
     "slow",

@@ -90,6 +90,15 @@ describe("resolveDependencies", () => {
     expect(result.issue?.path).toEqual(["a", "b", "c", "a"]);
   });
 
+  it("rejects a cycle across two siblings in one closure", () => {
+    const result = resolveDependencies(
+      "a",
+      { a: ["b", "c"], b: ["c"], c: ["b"] },
+      pool(skill("a"), skill("b"), skill("c")),
+    );
+    expect(result.issue?.kind).toBe("cycle");
+  });
+
   it("reports a self-dependency as a cycle", () => {
     const result = resolveDependencies("a", { a: ["a"] }, pool(skill("a")));
 

@@ -317,12 +317,13 @@ Extract structured signals locally without requiring an external LLM call:
 ### 6.4 Dependency Resolution & Context Budgeting
 - Support optional explicit dependencies in Hey-Hi-Hello config (e.g., `rust-development -> testing-strategy`).
 - Resolve dependencies recursively, deduplicate, and detect cycles or missing targets.
-- Estimate token cost per `SKILL.md` before selection.
+- Apply approved [project preferences](PROFILES.md) before scoring. Global trust restrictions remain mandatory.
+- Estimate full skill files, entry instructions, hint lines and dependency groups with a 10% margin. Optional references require an explicit request.
 - Default selection guardrails (configurable):
   - Simple task: 1–3 skills
   - Medium task: 3–5 skills
   - Maximum activated skills: 8 (primary max 5, supporting max 3)
-  - Hard token budget cap (e.g., 12,000 tokens default) with `deferred_budget` reporting.
+  - Hard token budget cap (e.g., 12,000 tokens default) with `token_budget` deferrals and required and remaining estimates.
 
 ### 6.5 Activation evidence
 

@@ -7,6 +7,50 @@ hardware: Windows and macOS run in CI on every push, but nobody has installed
 the package on a real Mac or Windows machine yet. The maintainer deferred
 those real-device checks until after v1.0.0.
 
+## V2-P5 project profiles and context budgets
+
+On 2026-12-21, Linux x64 and Node 26.15.0 ran `npm run check` against
+the development build. Type checking, Biome and the CLI build passed.
+Vitest reported **495 passed, 2 skipped** in 22 files. The tests used
+disposable homes. No agent settings, real profile approvals or models
+were installed for this phase.
+
+- Profile tests covered explicit approval, nested working directories,
+  copied checkouts, content changes, revocation after invalid edits,
+  linked state and profile paths, input size and unknown keys. Root
+  manifests reported recognized technologies without copying their text.
+- Selection tests covered pins, technology preferences, CLI overrides,
+  disabled locations, strict trust, hybrid fallback, named vault lookup
+  and excluded dependencies. Declaring a root could not add new skills.
+- Budget tests checked the exact boundary and one token below it, entry
+  overflow, overlapping dependencies, sibling cycles, category diversity,
+  host file and hash matching, reference deferral and disabled references.
+  A hook with an insufficient budget stayed silent and reported
+  `token_budget` when diagnostics were enabled.
+
+### Evaluation against `44c0039`
+
+The development and validation harnesses produced byte-identical reports
+before and after V2-P5. Each split contains 112 prompts. The following
+validation results apply to the neutral configuration without a profile.
+
+| Metric | Baseline | Enhanced |
+| --- | ---: | ---: |
+| Hit@3 | 31/80 | 33/80 |
+| Selected precision@5 | 31/41 | 33/43 |
+| Required recall@5 | 28/78 | 29/78 |
+| Negative false activations | 4/32 | 4/32 |
+| Prohibited selections | 3 | 3 |
+
+The in-process benchmark on 50 prompts and 28 synthetic skills retained
+100% Hit@3, 99% Recall@5 and 14 empty selections. A paired run measured
+1.64 ms p95 before and 1.63 ms after. The timing difference is too small
+to interpret. This benchmark exercises raw ranking. The source-only runs
+skipped cold CLI timing. No blind release evaluation ran.
+
+See [configuration, estimates and rollback](PROFILES.md). Host token usage,
+billed savings and cache behavior were not measured.
+
 ## V2-P4 host verification
 
 On 2026-12-20, Linux x64 with Node 26.15.0 tested the unreleased source

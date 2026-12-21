@@ -1,4 +1,5 @@
 import { performance } from "node:perf_hooks";
+import { ContextBudget, type ContextOptions, type ContextReport } from "./context-budget.js";
 import { resolveDependencies } from "./dependencies.js";
 import { type LexicalSignal, type ScoredCandidate, lexicalProvider } from "./lexical-provider.js";
 import { type ProjectProfile, profileExclusion } from "./profile.js";
@@ -39,6 +40,7 @@ export function scoreBand(score: number): RankBand {
 }
 
 interface SelectionContext {
+  contextOptions: ContextOptions | undefined;
   budgets: NormalizedBudgets;
   dependencyGraph: Readonly<Record<string, readonly string[]>>;
   skillsById: ReadonlyMap<string, SkillRecord>;
@@ -78,14 +80,17 @@ function normalizeBudgets(budgets: RankBudgets): NormalizedBudgets {
  * supporting, with a hard count cap and a cumulative token cap. A selected
  * skill's declared dependency closure must fit too; if it does not, the whole
  * activation is deferred so a skill is never loaded without its requirements.
- * Selection stops at the first skill that does not fit the token budget; a
- * lower-scored skill never displaces a higher-scored one just because it is
- * smaller.
+ * An oversized group does not prevent later, smaller groups from fitting.
  */
 function selectWithinBudgets(
   candidates: ScoredCandidate[],
   context: SelectionContext,
-): { selected: ScoredCandidate[]; deferred: DeferredSkill[]; issues: DependencyIssue[] } {
+): {
+  selected: ScoredCandidate[];
+  deferred: DeferredSkill[];
+  issues: DependencyIssue[];
+  context: ContextReport;
+} {
   const { budgets, dependencyGraph, skillsById, scoredById, excludedIds, untrustedIds } = context;
   const selected: ScoredCandidate[] = [];
   const selectedIds = new Set<string>();
@@ -95,8 +100,11 @@ function selectWithinBudgets(
   const covered = new Set<number>();
   let primary = 0;
   let supporting = 0;
-  let tokens = 0;
-  let tokensExhausted = false;
+  const ledger = new ContextBudget(
+    budgets.maxContextTokens,
+    skillsById.get("hey-hi-hello"),
+    context.contextOptions,
+  );
 
   for (const item of candidates) {
     // A dependency added by an earlier selection is already fully resolved.
@@ -108,10 +116,6 @@ function selectWithinBudgets(
 
     if (selected.length >= budgets.maxActivated) {
       deferred.push({ skill: item.skill, score: item.score, band, reason: "max_activated" });
-      continue;
-    }
-    if (tokensExhausted) {
-      deferred.push({ skill: item.skill, score: item.score, band, reason: "token_budget" });
       continue;
     }
     if (isPrimary && primary >= budgets.primaryLimit) {
@@ -154,20 +158,27 @@ function selectWithinBudgets(
       continue;
     }
 
-    const dependencyTokens = newDependencies.reduce((sum, dependency) => {
-      return sum + (skillsById.get(dependency.skillId)?.estimatedTokens ?? 0);
-    }, 0);
-    const activationTokens = item.skill.estimatedTokens + dependencyTokens;
-    if (tokens + activationTokens > budgets.maxContextTokens) {
-      tokensExhausted = true;
-      deferred.push({ skill: item.skill, score: item.score, band, reason: "token_budget" });
+    const group = [item.skill];
+    for (const dependency of newDependencies) {
+      const skill = skillsById.get(dependency.skillId);
+      if (!skill) throw new Error("Resolved dependency missing from the inventory");
+      group.push(skill);
+    }
+    const overflow = ledger.admit(group);
+    if (overflow) {
+      deferred.push({
+        skill: item.skill,
+        score: item.score,
+        band,
+        reason: "token_budget",
+        ...overflow,
+      });
       continue;
     }
 
     selected.push(item);
     for (const facet of item.evidence?.facets ?? []) covered.add(facet);
     selectedIds.add(item.skill.id);
-    tokens += item.skill.estimatedTokens;
     if (isPrimary) primary++;
     else supporting++;
 
@@ -184,11 +195,15 @@ function selectWithinBudgets(
         requiredBy: dependency.requiredBy,
       });
       selectedIds.add(dependency.skillId);
-      tokens += dependencySkill.estimatedTokens;
     }
   }
 
-  return { selected, deferred, issues };
+  return {
+    selected,
+    deferred: deferred.filter((item) => !selectedIds.has(item.skill.id)),
+    issues,
+    context: ledger.report(selected.map((item) => item.skill)),
+  };
 }
 
 function toRanked(item: ScoredCandidate): RankedSkill {
@@ -205,6 +220,7 @@ function toRanked(item: ScoredCandidate): RankedSkill {
 }
 
 export interface RankOptions {
+  context?: ContextOptions;
   profile?: ProjectProfile;
   mode?: "baseline" | "enhanced";
   /** Hybrid-only preprocessing, including its offline lexical fallback. */
@@ -221,12 +237,12 @@ export interface RankOptions {
   explainId?: string;
   /**
    * Enforce the PRD selection policy instead of a flat top-K slice. Omit to
-   * keep the legacy top-K behavior used by the hook and focused unit tests.
+   * keep legacy top-K behavior for callers without a budget.
    */
   budgets?: RankBudgets;
   /**
    * Declared dependencies, keyed by skill id. Resolved only when budgets are
-   * enforced so the hook and eval keep their fixed top-K contract.
+   * enforced.
    */
   dependencies?: Readonly<Record<string, readonly string[]>>;
 }
@@ -270,12 +286,15 @@ export interface RankExplanation {
   requiredBy?: string;
   /** Set when the score was high enough but a budget kept the skill out. */
   deferredReason?: DeferReason;
+  requiredTokens?: number;
+  remainingTokens?: number;
   /** Set when `deferredReason` is `dependency_unavailable`. */
   dependencyIssue?: DependencyIssue;
   minScore: number;
 }
 
 export interface RankingResult {
+  context?: ContextReport;
   eligibleCount: number;
   /** Ranked evidence before the selection floor and budgets. */
   candidates: RankedSkill[];
@@ -289,7 +308,10 @@ export interface RankingResult {
 export function prepareRanking(query: string, skills: SkillRecord[], options: RankOptions) {
   const start = performance.now();
   const topK = Math.max(1, Math.min(MAX_TOP_K, Math.trunc(options.topK ?? DEFAULT_TOP_K)));
-  const minScore = Math.max(0, Math.min(100, options.minScore ?? DEFAULT_MIN_SCORE));
+  const minScore = Math.max(
+    options.budgets ? BAND_SUPPORTING : 0,
+    Math.min(100, options.minScore ?? DEFAULT_MIN_SCORE),
+  );
   const strictTrust = options.strictTrust ?? false;
   const excludeSet = new Set(
     (options.excludeIds ?? DEFAULT_EXCLUDED_IDS).map((id) => id.toLowerCase()),
@@ -371,6 +393,30 @@ export function rankSkills(
   return selectRanking(prepared, scored);
 }
 
+// Keep score bands and hybrid fusion order intact. Among equal lexical
+// scores, try one representative of each category/term set before repeats.
+function diversifyTies(candidates: ScoredCandidate[]) {
+  const ordered: ScoredCandidate[] = [];
+  const repeats: ScoredCandidate[] = [];
+  const seen = new Set<string>();
+  let score: number | undefined;
+  for (const item of candidates) {
+    if (score !== item.score) {
+      for (const repeated of repeats) ordered.push(repeated);
+      repeats.length = 0;
+      seen.clear();
+      score = item.score;
+    }
+    const key = JSON.stringify([item.skill.category?.toLowerCase(), [...item.matchedTerms].sort()]);
+    if (seen.has(key)) repeats.push(item);
+    else {
+      seen.add(key);
+      ordered.push(item);
+    }
+  }
+  return ordered.concat(repeats);
+}
+
 export function selectRanking(
   prepared: ReturnType<typeof prepareRanking>,
   scored: ScoredCandidate[],
@@ -390,7 +436,11 @@ export function selectRanking(
   const matches = scored.filter(
     (item) => item.matchedTerms.length > 0 || item.evidence?.semanticRank !== undefined,
   );
-  const candidates = matches.filter((item) => item.score >= minScore);
+  const qualifying = matches.filter((item) => item.score >= minScore);
+  const candidates =
+    options.budgets && !qualifying.some((item) => item.evidence)
+      ? diversifyTies(qualifying)
+      : qualifying;
 
   const prefs = options.profile?.effective;
   if (prefs && (prefs.pinned.length || prefs.technologies.length)) {
@@ -414,9 +464,11 @@ export function selectRanking(
   let selectedCandidates: ScoredCandidate[];
   let deferred: DeferredSkill[] = [];
   let dependencyIssues: DependencyIssue[] = [];
+  let context: ContextReport | undefined;
   if (options.budgets !== undefined) {
     const selection = selectWithinBudgets(candidates, {
       budgets: normalizeBudgets(options.budgets),
+      contextOptions: options.context,
       dependencyGraph: options.dependencies ?? {},
       skillsById: new Map(skills.map((skill) => [skill.id, skill])),
       scoredById: new Map(scored.map((item) => [item.skill.id, item])),
@@ -431,6 +483,7 @@ export function selectRanking(
           : [],
       ),
     });
+    context = selection.context;
     selectedCandidates = selection.selected;
     deferred = selection.deferred;
     dependencyIssues = selection.issues;
@@ -470,6 +523,13 @@ export function selectRanking(
             ? { requiredBy: selectedItem.requiredBy }
             : {}),
           ...(deferredItem !== undefined ? { deferredReason: deferredItem.reason } : {}),
+          ...(deferredItem?.requiredTokens !== undefined &&
+          deferredItem.remainingTokens !== undefined
+            ? {
+                requiredTokens: deferredItem.requiredTokens,
+                remainingTokens: deferredItem.remainingTokens,
+              }
+            : {}),
           ...(deferredItem?.dependencyIssue !== undefined
             ? { dependencyIssue: deferredItem.dependencyIssue }
             : {}),
@@ -503,6 +563,7 @@ export function selectRanking(
   }
 
   return {
+    ...(context && { context }),
     eligibleCount: eligible.length,
     candidates: matches.slice(0, topK).map(toRanked),
     selected: ranked,

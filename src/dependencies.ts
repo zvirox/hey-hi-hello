@@ -37,13 +37,14 @@ export function resolveDependencies(
 ): DependencyResolution {
   const dependencies: ResolvedDependency[] = [];
   const seen = new Set<string>([rootId]);
+  let sharedEdge = false;
   const queue: Array<{ id: string; path: string[] }> = [{ id: rootId, path: [rootId] }];
 
   while (queue.length > 0) {
     const current = queue.shift();
     if (current === undefined) break;
 
-    for (const childId of graph[current.id] ?? []) {
+    for (const childId of Object.hasOwn(graph, current.id) ? (graph[current.id] ?? []) : []) {
       const path = [...current.path, childId];
 
       // An ancestor repeated in the chain is a cycle, not a duplicate branch.
@@ -58,7 +59,10 @@ export function resolveDependencies(
           },
         };
       }
-      if (seen.has(childId)) continue;
+      if (seen.has(childId)) {
+        sharedEdge = true;
+        continue;
+      }
 
       const child = skillsById.get(childId);
       if (child === undefined) {
@@ -112,5 +116,33 @@ export function resolveDependencies(
     }
   }
 
+  // A breadth-first traversal can see both ends of a cycle as siblings.
+  // Check the active path separately, keeping breadth-first delivery order.
+  if (sharedEdge) {
+    const active = new Set<string>();
+    const done = new Set<string>();
+    const visit = (id: string): string[] | undefined => {
+      if (active.has(id)) return [...active, id];
+      if (done.has(id)) return;
+      active.add(id);
+      for (const child of Object.hasOwn(graph, id) ? (graph[id] ?? []) : []) {
+        const cycle = visit(child);
+        if (cycle) return cycle;
+      }
+      active.delete(id);
+      done.add(id);
+    };
+    const path = visit(rootId);
+    if (path)
+      return {
+        dependencies,
+        issue: {
+          skillId: path.at(-1) ?? rootId,
+          kind: "cycle",
+          path,
+          detail: `dependency cycle: ${path.join(" -> ")}`,
+        },
+      };
+  }
   return { dependencies };
 }

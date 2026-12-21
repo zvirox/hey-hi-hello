@@ -68,7 +68,8 @@ state under `~/.hey-hi-hello/profile-trust/`, keyed by the canonical project
 path with the SHA-256 of the approved bytes. The original approval matches
 only those exact bytes. Revoke to forget them permanently.
 
-A user-supplied `--top` overrides the count preference. Otherwise the
+An explicit `--top` overrides the count preference. The packaged entry
+skill passes `--top 3`. Otherwise the
 smaller of project and user limits applies. The token limit can only
 decrease. Global trust restrictions apply in every case. Hooks have a
 three-skill cap including dependencies. Normal inventory still shows
@@ -77,3 +78,61 @@ everything for auditing. Named vault fallback applies project filters.
 The preview checks only `package.json`, `Cargo.toml`, `pyproject.toml`,
 `go.mod` and `build.gradle.kts` at the root. It ignores links and files
 over 64 KiB. It prints recognized technologies without manifest contents.
+
+## Context costs
+
+Ranking reserves a complete dependency group before admitting it. Shared
+dependencies count once. Groups with unmet requirements, cycles or too many
+members are deferred together. If a group exceeds the remaining tokens,
+later smaller groups still get a chance. Equal lexical scores favor a mix
+of categories and matched terms. Hybrid keeps its facet coverage rules.
+A deferred primary can still be admitted as a required dependency if its
+whole group fits. Mandatory files are never shortened.
+
+`rank --json` and `explain --json` include a `context` object. For a
+`token_budget` deferral, compare `requiredTokens` and `remainingTokens`
+at the time of the decision. The final context report accounts for any
+groups admitted later.
+
+| Field | Interpretation |
+| --- | --- |
+| `limit`, `totalTokens`, `remainingTokens` | Effective cap, estimated reservation and unreserved space |
+| `entryTokens`, `entryOverBudget` | Manual routing reserves the discovered router entry if present. If it alone exceeds the cap, selection stops. Automatic hooks skip this reservation. |
+| `bodyTokens`, `items` | Complete skill files including frontmatter, with per-skill costs |
+| `hintTokens` | Shared header and rendered skill paths. OpenCode also reserves space for a native tool suggestion. |
+| `referenceTokens`, `references` | Optional file costs and individual decisions after mandatory groups fit |
+
+The adapters currently provide no host tokenizer or reliable pre-ranking
+list of loaded files. The fallback estimates one token per four non-CJK
+UTF-16 units and one per CJK character, then adds 10% rounded up per
+component. The internal ranker can waive a body cost only when supplied
+the same file path and content hash by a host integration. Earlier hints,
+CLI arguments and project files provide no such evidence. Reservations are
+estimates. They cannot predict provider billing, output tokens or prompt
+cache reuse. The separate `status` estimate describes inventory metadata.
+
+### Optional references
+
+A skill can declare `references: [references/guide.md]` in frontmatter.
+By default the report says `not_requested`. To estimate the optional files
+for one selected skill, pass its ID explicitly.
+
+```sh
+hey-hi-hello rank "check this form for accessibility" --with-references better-accessibility --json
+```
+
+The request status is `evaluated`, `not_selected` or `none_declared`.
+Each unique request accepts a direct Markdown child under `references/`
+with a simple filename, up to 64 KiB, using the same user trust checks.
+Unavailable, disabled, oversized or linked paths get `unavailable`.
+Files that fit get `included`, otherwise `token_budget`. The report
+contains estimates and names only. Hosts must separately permit the read.
+Automatic hooks never request references.
+
+### Upgrade and rollback
+
+These commands require the development build. No vault migration or model
+installation is needed. To remove the project policy, run `profile revoke`
+at the same project root. To restore the earlier selection behavior, switch
+back to the previous CLI and run `init --refresh` if the installed hook
+command changed. Restart any affected host and review its trust prompts.

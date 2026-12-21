@@ -1,19 +1,17 @@
 # ADR 0005 — Context budgeting
 
-- **Status:** Proposed (direction V2-P5; current caps remain in force)
+- **Status:** Accepted in the V2-P5 source build
 - **Date:** 2026-12-09
 
 ## Context
 
-Selection today enforces count caps (max 8 activated) and a token cap
-(12,000 default) using `(name + description) characters / 4`
-estimates — labelled estimates, not measurements. Skill bodies,
-referenced resources, entry instructions, dependency closures, and
-already-loaded skills are not fully accounted.
+The inventory status report estimates name and description overhead.
+Earlier ranking already estimated the full skill file, but stopped at
+the first group that did not fit. Hooks used flat top-K selection.
 
 ## Decision
 
-Target model (V2-P5): estimate tokens per skill body and referenced
+Estimate tokens per skill body and referenced
 resources, preferring a host tokenizer when available and otherwise
 labelled estimates with a safety margin. Selection within budget
 prefers coverage and diversity, resolves dependency groups atomically,
@@ -25,4 +23,5 @@ Reports distinguish estimated reduction from billed savings and prompt
 ## Consequences
 
 - Budget overflows always produce an explicit, explainable decision.
-- Existing caps stay until the V2-P5 estimator lands with tests.
+- [Implementation and limits](../PROFILES.md) cover the 10% estimate margin,
+  optional references, overlap and full-group deferrals.

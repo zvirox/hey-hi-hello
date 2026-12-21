@@ -496,6 +496,37 @@ describe("rankSkills budgets", () => {
     });
   }
 
+  it("favors a different category when tied matches would repeat coverage", () => {
+    const pool = ["a", "b", "c"].map((id) => ({
+      ...securitySkill(id),
+      category: id === "c" ? "verification" : "analysis",
+    }));
+    const result = rankSkills("security audit", pool, { budgets: { maxActivated: 2 } });
+    expect(result.selected.map((x) => x.skill.id)).toEqual(["a", "c"]);
+  });
+
+  it("charges a shared dependency once and accepts only exact loaded file and hash evidence", () => {
+    const helper = skill({
+      id: "helper",
+      name: "helper",
+      skillFile: "/helper/SKILL.md",
+      estimatedTokens: 300,
+    });
+    const pool = [securitySkill("alpha"), securitySkill("beta"), helper];
+    const rank = (hash: string) =>
+      rankSkills("security audit", pool, {
+        budgets: {},
+        dependencies: { alpha: ["helper"], beta: ["helper"] },
+        context: { loaded: new Map([[helper.skillFile, hash]]) },
+      });
+    const stale = rank("stale").context;
+    const current = rank(helper.contentHash).context;
+    expect(current?.items.map((x) => x.id)).toEqual(["alpha", "helper", "beta"]);
+    expect(current?.bodyTokens).toBe(22);
+    expect(stale?.bodyTokens).toBe(352);
+    expect(current?.items[1]?.alreadyLoaded).toBe(true);
+  });
+
   it("defers primary-band skills beyond primary_limit", () => {
     const result = rankSkills(
       "security audit",
@@ -547,11 +578,11 @@ describe("rankSkills budgets", () => {
     ]);
   });
 
-  it("stops selecting once the next skill cannot fit the token budget", () => {
+  it("skips an oversized group and continues to smaller matches", () => {
     const result = rankSkills(
       "security audit",
       [
-        securitySkill("a-large", 800),
+        securitySkill("a-large", 500),
         securitySkill("b-medium", 700),
         securitySkill("c-small", 100),
       ],
@@ -561,10 +592,9 @@ describe("rankSkills budgets", () => {
       },
     );
 
-    expect(result.selected.map((item) => item.skill.id)).toEqual(["a-large"]);
+    expect(result.selected.map((item) => item.skill.id)).toEqual(["a-large", "c-small"]);
     expect(result.deferred.map((item) => [item.skill.id, item.reason])).toEqual([
       ["b-medium", "token_budget"],
-      ["c-small", "token_budget"],
     ]);
     expect(
       result.selected.reduce((sum, item) => sum + item.skill.estimatedTokens, 0),

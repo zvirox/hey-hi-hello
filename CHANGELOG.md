@@ -8,6 +8,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Approve, preview and revoke local project profiles. Approval binds the
+  checkout path and exact profile content. Project filters apply to
+  dependent skills, automatic hooks and named vault lookup.
+- Rank and explain reports show estimated costs for full groups, entry
+  instructions and hints. Use `--with-references <id>` for optional files.
+
 - `agents --json` shows documented capabilities, checked versions and local
   registration for five hosts. Rank JSON and hook diagnostics include
   timestamped activation events.
@@ -21,6 +27,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   covers Antigravity CLI installation, refresh and hook removal.
 
 ### Fixed
+
+- Hooks now respect dependency and token limits. Selection detects cycles
+  between sibling dependencies and continues past oversized groups.
 
 - Explicitly unsupported hook hosts such as Cursor now exit silently. The
   change preserves manual entry installation and calls without `--agent`.

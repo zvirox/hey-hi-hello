@@ -171,7 +171,7 @@ The full dependency table and its rationale live in [DISTRIBUTION.md §4](DISTRI
 * `ranker.ts` applies trust and exclusions before scoring, then enforces selection guardrails.
   * Decision bands (`85–100` strong, `70–84` relevant, `55–69` supporting, `< 55` exclude).
   * Default minimum score `55`, configurable via `--min-score`.
-  * Manual ranking applies activation limits, token budgets, and dependency resolution. Hooks keep their fixed top-K selection.
+  * Manual ranking and hooks share [project restrictions and group budgets](PROFILES.md). Hooks cap the total at three. `profile.ts` filters existing locations before scoring, `dependencies.ts` resolves the closure and `context-budget.ts` reserves complete groups. Only manual commands may request optional references.
 
 Relative signal quality — the weight each frontmatter field carries:
 
@@ -275,6 +275,7 @@ envelope stays at version 2 for compatibility with older installed hooks.
 
 ### Local State Files (`~/.hey-hi-hello/`)
 > **Status:** Phase 1. Phase 0 keeps no durable state beyond the optional `vault/` directory.
+* `profile-trust/` — Private per-project approval records keyed by canonical path.
 * `index.json` — Parsed metadata, content hashes, token estimates, and file signatures.
 * `models/all-MiniLM-L6-v2/` — Optional verified runtime, tokenizer and weights.
 * `vectors.json` — Atomic snapshot of metadata embeddings keyed by ID, source hash, metadata, model revision, tokenizer, pooling, dimensions and schema. Exact cosine search runs locally.

@@ -92,6 +92,8 @@ export type DeferReason =
   | "dependency_unavailable";
 
 export interface DeferredSkill {
+  requiredTokens?: number;
+  remainingTokens?: number;
   skill: SkillRecord;
   score: number;
   band: RankBand;
@@ -159,6 +161,7 @@ export interface ActivationEvent {
 }
 
 export interface RankOutput {
+  context?: import("./context-budget.js").ContextReport;
   profile?: import("./profile.js").ProjectProfile;
   activation: ActivationEvent[];
   retrieval?: RetrievalReport;

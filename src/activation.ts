@@ -7,6 +7,8 @@ export function routingEvents(
     | "injected"
     | "skipped"
     | "no_match"
+    | "token_budget"
+    | "selection_limits"
     | "duplicate"
     | "capped"
     | "state_unavailable"

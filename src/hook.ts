@@ -4,6 +4,7 @@ import path from "node:path";
 import { routingEvents } from "./activation.js";
 import type { ActivationResult } from "./adapters/types.js";
 import { type AppConfig, loadConfig } from "./config.js";
+import { HOOK_MARKER, hintLine } from "./context-budget.js";
 import {
   type HookHost,
   hookSession,
@@ -14,15 +15,9 @@ import {
 import { profileBudgets, resolveProfile } from "./profile.js";
 import { rankSkills, tokenizeWords } from "./ranker.js";
 import { scanSkills } from "./scanner.js";
-import { sanitizeDisplay } from "./text.js";
 import type { RankedSkill } from "./types.js";
 
-/**
- * First line of the injected block. It doubles as the recursion guard: if a
- * prompt ever contains it, the block came back as input and must not be ranked
- * again.
- */
-export const HOOK_MARKER = "Relevant skills for this task (read before starting):";
+export { HOOK_MARKER };
 
 /** Kept small on purpose: this text enters the model's context on every turn. */
 export const HOOK_TOP_K = 3;
@@ -170,13 +165,7 @@ export function isTrivialPrompt(prompt: string): boolean {
 /** The block Claude Code adds to context, or "" when there is nothing to say. */
 export function formatHookContext(selected: RankedSkill[]): string {
   if (selected.length === 0) return "";
-  const lines = [HOOK_MARKER];
-  for (const item of selected) {
-    const fallback = item.skill.scope === "vault" ? " (vault, read this file directly)" : "";
-    lines.push(
-      `- ${sanitizeDisplay(item.skill.id)} — ${sanitizeDisplay(item.skill.skillFile)}${fallback}`,
-    );
-  }
+  const lines = [HOOK_MARKER, ...selected.map((item) => hintLine(item.skill))];
   return `${lines.join("\n")}\n`;
 }
 
@@ -214,6 +203,8 @@ type HookOutcome =
   | "injected"
   | "skipped"
   | "no_match"
+  | "token_budget"
+  | "selection_limits"
   | "duplicate"
   | "capped"
   | "state_unavailable";
@@ -264,6 +255,7 @@ function routeHook(
     mode: config.ranking.lexical_mode,
     ...(agent !== "unknown" && { agent }),
     topK: HOOK_TOP_K,
+    context: { hook: true, openCode: agent === "opencode" },
     profile,
     budgets: { ...budgets, maxActivated: Math.min(budgets.maxActivated, HOOK_TOP_K) },
     dependencies: config.dependencies,
@@ -271,7 +263,11 @@ function routeHook(
     strictTrust: config.safety.strict_trust,
     cwd,
   });
-  if (ranked.selected.length === 0) return noHint("no_match");
+  if (ranked.selected.length === 0) {
+    if (ranked.deferred.some((item) => item.reason === "token_budget"))
+      return noHint("token_budget");
+    return noHint(ranked.deferred.length ? "selection_limits" : "no_match");
+  }
   const selected = ranked.selected.filter(
     ({ skill }) =>
       !(

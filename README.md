@@ -254,6 +254,17 @@ Working today, verified on Linux:
   enhanced returned 69/112. Both made the same three prohibited selections.
   [See the release evaluation](docs/VERIFICATION.md#v2-p2-lexical-evaluation-on-linux).
 
+### Project profiles in the development build
+
+Run `node dist/cli.js profile preview --json` after building to review a
+project's `.hey-hi-hello.json`. Preferences take effect only after local
+`profile trust` approval. Editing the file invalidates the match. Use
+`profile revoke` to forget approval.
+
+Manual ranking and hooks now budget complete skill groups. A group that
+doesn't fit is deferred with its dependencies. Smaller matches can still
+fit. See [profiles and context estimates](docs/PROFILES.md) for examples.
+
 ### Native activation in the development build
 
 Run `node dist/cli.js agents --json` after building to compare host

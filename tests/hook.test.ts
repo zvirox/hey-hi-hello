@@ -269,6 +269,18 @@ describe("hook subprocess state", () => {
     expect(await runHookProcess(submit(PROMPT, "cap"), config, "--retry")).toBe("");
   });
 
+  it("reports a budget refusal only in opt-in diagnostics", async () => {
+    const config = writeHookConfig(
+      "hooks:\n  diagnostics: true\nranking:\n  max_context_tokens: 1\n",
+    );
+    expect(await runHookProcess(submit(PROMPT, "budget"), config)).toBe("");
+    const diagnostic = JSON.parse(
+      fs.readFileSync(path.join(home, ".hey-hi-hello/hook-diagnostics.json"), "utf8"),
+    );
+    expect(diagnostic.outcome).toBe("token_budget");
+    expect(diagnostic.activation[0]).toMatchObject({ state: "skipped", evidence: "token_budget" });
+  });
+
   it("records only opt-in diagnostic data in a private file and keeps errors silent", async () => {
     const diagnostic = path.join(home, ".hey-hi-hello", "hook-diagnostics.json");
     const disabled = writeHookConfig("{}");

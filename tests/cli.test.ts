@@ -2403,6 +2403,48 @@ describe("project profiles", () => {
     fs.writeFileSync(file, JSON.stringify(data));
     return file;
   }
+  it("previews only bounded root manifest signals without writing approval state", () => {
+    setup({ technologies: ["react"] });
+    fs.writeFileSync(
+      path.join(project, "package.json"),
+      JSON.stringify({ privateKey: "never print this", dependencies: { react: "1" } }),
+    );
+    fs.mkdirSync(path.join(project, "nested"));
+    fs.writeFileSync(path.join(project, "nested", "Cargo.toml"), "nested");
+    fs.writeFileSync(path.join(project, "go.mod"), "x".repeat(65537));
+    const info = manage("explain").profile;
+    expect(info.detected).toEqual(["JavaScript", "Node.js", "react"]);
+    expect(JSON.stringify(info)).not.toContain("never print this");
+    expect(info.effective.technologies).toEqual([]);
+    expect(fs.existsSync(path.join(home, ".hey-hi-hello"))).toBe(false);
+  });
+
+  it("respects pins, technology and restrictions on hybrid fallback without forcing an unrelated skill", () => {
+    setup({ pinned: ["unrelated"], technologies: ["rust"], max_activated: 1 });
+    writeSkill(home, ".agents/skills/beta", `name: beta\ndescription: ${task}\ntags: [rust]`);
+    writeSkill(
+      home,
+      ".agents/skills/unrelated",
+      "name: unrelated\ndescription: corporate budgeting",
+    );
+    manage("trust");
+    expect(rank().selected[0]?.skill.id).toBe("beta");
+    expect(rank("--strategy", "hybrid").selected[0]?.skill.id).toBe("beta");
+    const file = path.join(root, "config.yaml");
+    fs.writeFileSync(file, "safety:\n  disabled_directories: ['~/.agents/skills/beta']\n");
+    expect(rank("--config", file).selected[0]?.skill.id).toBe("alpha");
+    expect(rank("--config", file, "--strict-trust").profile.effective.strict_trust).toBe(true);
+  });
+
+  it("never treats an allowed root as permission to scan a new directory", () => {
+    setup({ allowed_roots: ["./other"] });
+    writeSkill(project, "other/hidden", `name: hidden\ndescription: ${task}`);
+    manage("trust");
+    expect(rank().selected).toEqual([]);
+    expect(rank().discoveredCount).toBe(2);
+    expect(run(["explain", "alpha", task]).stdout).toContain("allowed roots");
+  });
+
   it("binds local approval to the exact project and bytes, including nested invocations", () => {
     const file = setup({ exclude: ["alpha"], pinned: ["beta"], max_activated: 1 });
     const sub = path.join(project, "sub");
@@ -2501,4 +2543,95 @@ describe("project profiles", () => {
       expect(fs.existsSync(path.join(project, "profile-trust"))).toBe(false);
     },
   );
+});
+
+describe("context accounting", () => {
+  const task = "calibrate quasar photometry for observatories";
+  it("defers references by default and never follows a path outside references", () => {
+    const file = writeSkill(
+      home,
+      ".agents/skills/quasar",
+      `name: quasar\ndescription: ${task}\nreferences: [references/guide.md, ../other.md]`,
+    );
+    const dir = path.join(path.dirname(file), "references");
+    fs.mkdirSync(dir);
+    fs.writeFileSync(path.join(dir, "guide.md"), "a".repeat(800));
+    const args = ["rank", task, "--json"];
+    const initial = JSON.parse(run(args).stdout);
+    expect(initial.context.references[0].decision).toBe("not_requested");
+    expect(initial.context.referenceTokens).toBe(0);
+    const result = JSON.parse(run([...args, "--with-references", "quasar"]).stdout);
+    expect(result.context.references.map((r: { decision: string }) => r.decision)).toEqual([
+      "included",
+      "unavailable",
+    ]);
+    expect(result.context.referenceTokens).toBe(220);
+    const config = path.join(root, "cap.yaml");
+    fs.writeFileSync(config, `ranking:\n  max_context_tokens: ${initial.context.totalTokens}\n`);
+    const capped = JSON.parse(
+      run([...args, "--config", config, "--with-references", "quasar"]).stdout,
+    );
+    expect(capped.selected).toHaveLength(1);
+    expect(capped.context.references[0].decision).toBe("token_budget");
+    expect(capped.context.totalTokens).toBe(initial.context.totalTokens);
+  });
+  it("declines disabled references and reports requests for unselected skills", () => {
+    const file = writeSkill(
+      home,
+      ".agents/skills/quasar",
+      `name: quasar\ndescription: ${task}\nreferences: [references/guide.md]`,
+    );
+    const dir = path.join(path.dirname(file), "references");
+    fs.mkdirSync(dir);
+    fs.writeFileSync(path.join(dir, "guide.md"), "confidential");
+    const config = path.join(root, "user.yaml");
+    fs.writeFileSync(
+      config,
+      "safety:\n  disabled_directories: ['~/.agents/skills/quasar/references']\n",
+    );
+    const result = JSON.parse(
+      run(["rank", task, "--config", config, "--json", "--with-references=quasar"]).stdout,
+    );
+    expect(result.context.references[0].decision).toBe("unavailable");
+    expect(result.context.referenceTokens).toBe(0);
+    const missing = JSON.parse(run(["rank", task, "--with-references", "other", "--json"]).stdout);
+    expect(missing.context.referenceRequest.status).toBe("not_selected");
+  });
+
+  it("counts entry, hints and full instructions with margin, never truncating a group", () => {
+    writeSkill(
+      home,
+      ".agents/skills/hey-hi-hello",
+      "name: hey-hi-hello\ndescription: router",
+      "a".repeat(500),
+    );
+    writeSkill(
+      home,
+      ".agents/skills/quasar",
+      `name: quasar\ndescription: ${task}`,
+      "a".repeat(400),
+    );
+    writeSkill(home, ".agents/skills/helper", "name: helper\ndescription: helper", "a".repeat(600));
+    const file = path.join(root, "config.yaml");
+    const measure = (cap: number) => {
+      fs.writeFileSync(
+        file,
+        `dependencies:\n  quasar: [helper]\nranking:\n  max_context_tokens: ${cap}\n`,
+      );
+      return JSON.parse(run(["rank", task, "--config", file, "--json"]).stdout);
+    };
+    const report = measure(5000).context;
+    expect(report.entryTokens).toBeGreaterThan(125);
+    expect(report.hintTokens).toBeGreaterThan(0);
+    expect(report.bodyTokens).toBeGreaterThan(250);
+    expect(report.totalTokens).toBe(report.entryTokens + report.bodyTokens + report.hintTokens);
+    expect(measure(report.totalTokens).selected).toHaveLength(2);
+    const over = measure(report.totalTokens - 1);
+    expect(over.selected).toEqual([]);
+    expect(over.deferred[0]).toMatchObject({
+      reason: "token_budget",
+      requiredTokens: report.totalTokens - report.entryTokens,
+    });
+    expect(measure(1).context.entryOverBudget).toBe(true);
+  });
 });

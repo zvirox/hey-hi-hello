@@ -3,7 +3,7 @@
 **Repository:** `https://github.com/zvirox/hey-hi-hello`  
 **Package:** `hey-hi-hello` (TypeScript / Node.js 20+ LTS)  
 **Aligned With:** `docs/PRD.md`, `docs/DISTRIBUTION.md`, `docs/ARCHITECTURE.md`  
-**Status:** V2-P0 shipped in v1.0.1 (2026-12-09). V2-P1 hardening is included in v1.0.9 (2026-12-10). V2-P2 passed the v1.1.0 prerelease gate on 2026-12-12 (npm `next`). v1.2.0 (2026-12-19) promotes V2-P2 to `latest` and ships experimental opt-in V2-P3 hybrid ranking. Lexical `baseline` remains the default. Hybrid missed its blind recall and Hit@3 targets. V2-P4 has verified Antigravity CLI activation and Cursor file discovery. The maintainer deferred signed-in Cursor verification on 2026-12-21. [V2-P5](PROFILES.md) is in progress. See [host verification](VERIFICATION.md#v2-p4-host-verification).
+**Status:** V2-P0 shipped in v1.0.1 (2026-12-09). V2-P1 hardening is included in v1.0.9 (2026-12-10). V2-P2 passed the v1.1.0 prerelease gate on 2026-12-12 (npm `next`). v1.2.0 (2026-12-19) promotes V2-P2 to `latest` and ships experimental opt-in V2-P3 hybrid ranking. Lexical `baseline` remains the default. Hybrid missed its blind recall and Hit@3 targets. V2-P4 has verified Antigravity CLI activation and Cursor file discovery. The maintainer deferred signed-in Cursor verification on 2026-12-21. [V2-P5](PROFILES.md) passed its local implementation checks on 2026-12-21. It is available in the source build. See [host verification](VERIFICATION.md#v2-p4-host-verification).
 
 ---
 
@@ -260,12 +260,12 @@ The [v1.2.0 release evaluation](https://github.com/zvirox/hey-hi-hello/releases/
 
 #### V2-P5 — Project profiles & context budgeting (1.4.0)
 
-- [ ] Project profiles (include/exclude, pinned skills, technology preferences, max skill count, token budget, allowed roots) trusted **only** via explicit local action recorded outside the repo, bound to canonical project path + profile content hash (edits revoke trust). Repo-supplied profiles can only narrow. Precedence: explicit safe CLI options > trusted project preferences > user config > defaults.
-- [ ] `profile` preview/explain of resolved configuration; bounded manifest detection (no recursive private-repo reads).
-- [ ] Token estimation per skill body/references (host tokenizer when available, otherwise labelled estimates + safety margin), accounting for entry instructions, hints, dependency closure, and already-loaded skills when observable.
-- [ ] Dependency-group selection within budget (coverage + diversity), optional references deferred until requested, every exclusion explained; never silently truncate mandatory instructions. Distinguish estimated reduction from billed savings/cache effects in reporting.
+- [x] Project profiles (include/exclude, pinned skills, technology preferences, max skill count, token budget, allowed roots) trusted **only** via explicit local action recorded outside the repo, bound to canonical project path + profile content hash (edits revoke trust). Repo-supplied profiles can only narrow. Precedence: explicit safe CLI options > trusted project preferences > user config > defaults.
+- [x] `profile` preview/explain of resolved configuration; bounded manifest detection (no recursive private-repo reads).
+- [x] Token estimation per skill body/references (host tokenizer when available, otherwise labelled estimates + safety margin), accounting for entry instructions, hints, dependency closure, and already-loaded skills when observable.
+- [x] Dependency-group selection within budget (coverage + diversity), optional references deferred until requested, every exclusion explained; never silently truncate mandatory instructions. Distinguish estimated reduction from billed savings/cache effects in reporting.
 
-**Exit gate:** deterministic precedence/dependency/budget tests; no project bypasses global trust; budget overflow always produces an explicit decision.
+**Local gate passed on 2026-12-21.** [Profile and budget verification](VERIFICATION.md#v2-p5-project-profiles-and-context-budgets) covers precedence, disabled roots, trust changes, atomic closures and explicit overflow decisions. Current clients provide no pre-ranking tokenizer or loaded-file hashes. Estimates use a 10% margin. [Usage and rollback](PROFILES.md) describe the limits of reference estimation.
 
 #### V2-P6 — Intelligent vault lifecycle (1.5.0)
 
@@ -302,9 +302,16 @@ hey-hi-hello index rebuild
 hey-hi-hello agents --json
 hey-hi-hello inventory --vault-id <id> --json
 
-# Later proposals
+# V2-P5 source build
 hey-hi-hello profile list
-hey-hi-hello profile validate                       # + the explicit trust action from V2-P5
+hey-hi-hello profile validate
+hey-hi-hello profile preview --json
+hey-hi-hello profile trust
+hey-hi-hello profile explain
+hey-hi-hello profile revoke
+hey-hi-hello rank --stdin --with-references <id> --json
+
+# Later proposals
 hey-hi-hello vault verify
 hey-hi-hello vault recover
 hey-hi-hello doctor --verbose

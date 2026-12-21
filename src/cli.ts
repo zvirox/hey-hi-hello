@@ -11,6 +11,7 @@ import {
   type AppConfig,
   ConfigError,
   type ResolvedVisibility,
+  createTrustResolver,
   loadConfig,
   resolveVaultPath,
   resolveVisibility,
@@ -172,10 +173,40 @@ function printRetrieval(report?: RetrievalReport): void {
   writeText(details.join(" · "));
 }
 
+function referenceOptions(id: string | undefined, config: AppConfig, strict: boolean) {
+  if (id === undefined) return {};
+  if (slugifySkillId(id) !== id)
+    throw usageError("Expected a canonical skill ID for --with-references.");
+  const trust = createTrustResolver(config);
+  return {
+    requestedReferences: id,
+    allowReference: (skillFile: string) => {
+      const state = trust({ skillFile });
+      return state !== "disabled" && (!strict || state === "trusted");
+    },
+  };
+}
+
+function printContext(report: RankOutput["context"]) {
+  if (!report) return;
+  writeText(
+    `Estimated context ${report.totalTokens}/${report.limit} tokens · ${report.marginPercent}% margin · entry ${report.entryTokens} · hints ${report.hintTokens} · skills ${report.bodyTokens} · references ${report.referenceTokens}`,
+  );
+  if (report.entryOverBudget)
+    writeText("Entry instructions exceed the token budget. No additional skills selected.");
+  if (report.referenceRequest)
+    writeText(
+      `Reference request · ${report.referenceRequest.skillId} · ${report.referenceRequest.status}`,
+    );
+  for (const ref of report.references)
+    writeText(`  ${sanitizeDisplay(ref.skillId)} · ${sanitizeDisplay(ref.file)} · ${ref.decision}`);
+}
+
 function printRank(output: RankOutput, visibility: ResolvedVisibility): void {
   writeText("Hey-Hi-Hello — Skill Routing Report\n");
   writeText(`Task: ${sanitizeDisplay(output.query)}`);
   printRetrieval(output.retrieval);
+  printContext(output.context);
   if (visibility.showActivationStatus) {
     const deferredSuffix =
       output.deferred.length > 0 ? ` | Deferred: ${output.deferred.length}` : "";
@@ -193,7 +224,11 @@ function printRank(output: RankOutput, visibility: ResolvedVisibility): void {
   );
 
   if (output.selected.length === 0) {
-    writeText("No matching skills met the relevance threshold.");
+    writeText(
+      output.deferred.length
+        ? "No eligible group fit the activation limits or dependencies."
+        : "No matching skills met the relevance threshold.",
+    );
   } else {
     for (const item of output.selected) {
       const trustTag = visibility.showTrust && item.skill.trust === "unknown" ? " [unknown]" : "";
@@ -525,6 +560,10 @@ function printExplanation(
     );
   } else if (explanation.deferredReason !== undefined) {
     writeText(`  decision: deferred - ${formatDeferReason(explanation.deferredReason)}`);
+    if (explanation.requiredTokens !== undefined)
+      writeText(
+        `  Group needs ${explanation.requiredTokens} estimated tokens with ${explanation.remainingTokens} remaining.`,
+      );
     if (explanation.dependencyIssue !== undefined) {
       writeText(`  dependency: ${sanitizeDisplay(explanation.dependencyIssue.detail)}`);
     }
@@ -652,6 +691,7 @@ export function normalizeArgv(argv: string[]): string[] {
     "--top",
     "-k",
     "--min-score",
+    "--with-references",
     "--cwd",
     "--custom",
     "--config",
@@ -662,6 +702,7 @@ export function normalizeArgv(argv: string[]): string[] {
     "--top",
     "-k",
     "--min-score",
+    "--with-references",
     "--cwd",
     "--config",
   ]);
@@ -683,7 +724,12 @@ export function normalizeArgv(argv: string[]): string[] {
       continue;
     }
 
-    if (/^-k\d+$/.test(argument) || argument.startsWith("--strategy=")) continue;
+    if (
+      /^-k\d+$/.test(argument) ||
+      argument.startsWith("--strategy=") ||
+      argument.startsWith("--with-references=")
+    )
+      continue;
 
     if (argument.startsWith("-")) {
       if (knownFlags.has(argument)) continue;
@@ -809,6 +855,7 @@ program
   .description("Rank installed skills for a task prompt")
   .argument("[prompt]", "Task prompt to analyze (or use --stdin)")
   .option("--strategy <name>", "lexical or experimental offline hybrid")
+  .option("--with-references <id>", "Budget optional references for a selected skill")
   .option(
     "--stdin",
     "Read the task prompt from stdin instead of a positional argument (safe for shell metacharacters; use a quoted heredoc)",
@@ -832,6 +879,7 @@ program
         strategy?: string;
         top?: string;
         minScore?: string;
+        withReferences?: string;
         cwd: string;
         custom?: string[];
         config?: string;
@@ -862,6 +910,7 @@ program
           ? loaded.config.ranking.minimum_score
           : parseBoundedInteger("--min-score", opts.minScore, 0, 100);
       const strictTrust = opts.strictTrust || loaded.config.safety.strict_trust;
+      profile.effective.strict_trust = strictTrust;
 
       const scan = scanSkills({
         cwd,
@@ -881,6 +930,7 @@ program
           strictTrust,
           cwd,
           profile,
+          context: referenceOptions(opts.withReferences, loaded.config, strictTrust),
           budgets: profileBudgets(loaded.config, profile, topOverride),
           dependencies: loaded.config.dependencies,
         },
@@ -890,12 +940,21 @@ program
       const output: RankOutput = {
         ok: true,
         query: task,
+        ...(ranked.context && { context: ranked.context }),
         profile,
         ...(ranked.retrieval && { retrieval: ranked.retrieval }),
         discoveredCount: scan.skills.length,
         eligibleCount: ranked.eligibleCount,
         selected: ranked.selected,
-        activation: routingEvents(ranked.selected.length ? "selected" : "no_match"),
+        activation: routingEvents(
+          ranked.selected.length
+            ? "selected"
+            : ranked.deferred.some((item) => item.reason === "token_budget")
+              ? "token_budget"
+              : ranked.deferred.length
+                ? "selection_limits"
+                : "no_match",
+        ),
         nearMisses: ranked.nearMisses,
         deferred: ranked.deferred,
         dependencyIssues: ranked.dependencyIssues,
@@ -1077,6 +1136,7 @@ program
   .argument("<skill>", "Skill id")
   .argument("<prompt>", "Task prompt to analyze")
   .option("--strategy <name>", "lexical or experimental offline hybrid")
+  .option("--with-references <id>", "Budget optional references for a selected skill")
   .option("--cwd <dir>", "Project directory to scan", process.cwd())
   .option("--config <file>", "Config file (defaults to the platform config path)")
   .option("--json", "Output machine-readable JSON", false)
@@ -1085,7 +1145,14 @@ program
     async (
       skill: string,
       prompt: string,
-      opts: { strategy?: string; cwd: string; config?: string; json: boolean; pretty: boolean },
+      opts: {
+        strategy?: string;
+        withReferences?: string;
+        cwd: string;
+        config?: string;
+        json: boolean;
+        pretty: boolean;
+      },
     ) => {
       if (prompt.trim().length === 0) {
         throw usageError("The task prompt must not be empty.");
@@ -1106,6 +1173,11 @@ program
           cwd,
           explainId: skill,
           profile,
+          context: referenceOptions(
+            opts.withReferences,
+            loaded.config,
+            profile.effective.strict_trust,
+          ),
           budgets: profileBudgets(loaded.config, profile),
           dependencies: loaded.config.dependencies,
         },
@@ -1121,6 +1193,7 @@ program
             ok: true,
             query: prompt,
             ...ranked.explained,
+            context: ranked.context,
             profile,
             retrieval: ranked.retrieval,
             nearMisses: ranked.nearMisses,
@@ -1130,6 +1203,7 @@ program
         return;
       }
       printRetrieval(ranked.retrieval);
+      printContext(ranked.context);
       printExplanation(ranked.explained, prompt, resolveVisibility(loaded.config));
     },
   );
