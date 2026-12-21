@@ -3,8 +3,7 @@ import path from "node:path";
 
 const MAX_MANIFEST_BYTES = 64 * 1024;
 
-function readManifest(cwd: string, name: string): string | undefined {
-  const file = path.join(cwd, name);
+export function readBoundedFile(file: string): string | undefined {
   let fd: number | undefined;
   try {
     const entry = fs.lstatSync(file);
@@ -28,7 +27,10 @@ function readManifest(cwd: string, name: string): string | undefined {
       if (count === 0) break;
       read += count;
     }
-    return read <= opened.size ? buffer.toString("utf8", 0, read) : undefined;
+    if (read !== opened.size) return undefined;
+    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(
+      buffer.subarray(0, read),
+    );
   } catch {
     return undefined;
   } finally {
@@ -77,7 +79,7 @@ export function readProjectSignals(
   const result = new Set<string>();
   const manifests = baseline ? MANIFESTS.slice(0, 4) : MANIFESTS;
   for (const { name, technologies } of manifests) {
-    const content = readManifest(cwd, name);
+    const content = readBoundedFile(path.join(cwd, name));
     if (content === undefined) continue;
     const context = baseline
       ? content

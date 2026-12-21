@@ -4,6 +4,7 @@ import path from "node:path";
 import { MAX_HOOK_SESSION_LIMIT } from "./config.js";
 import { projectDirectory } from "./executable.js";
 import { resolveStateDir } from "./index.js";
+import { checkDirectory, isOwned, privateRead, privateReplace } from "./private-state.js";
 
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_SESSION_BYTES = 64 * 1024;
@@ -52,86 +53,11 @@ export function hookSession(
   return { homeDir, file: hookStatePath(homeDir, sessionId, project, agent), prompt, limit, retry };
 }
 
-function isOwned(stat: fs.Stats): boolean {
-  const uid = process.getuid?.();
-  return uid === undefined || stat.uid === uid;
-}
-
-function checkDirectory(dir: string, create: boolean): boolean {
-  let stat = fs.lstatSync(dir, { throwIfNoEntry: false });
-  if (!stat && create) {
-    try {
-      fs.mkdirSync(dir, { mode: 0o700 });
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
-    }
-    stat = fs.lstatSync(dir);
-  }
-  if (!stat) return false;
-  if (
-    !stat.isDirectory() ||
-    !isOwned(stat) ||
-    (process.platform !== "win32" && (stat.mode & 0o022) !== 0)
-  ) {
-    throw new Error("Unsafe hook state directory");
-  }
-  return true;
-}
-
 function checkSessionPath(session: HookSession, create: boolean): boolean {
   return (
     checkDirectory(resolveStateDir(session.homeDir), create) &&
     checkDirectory(path.dirname(session.file), create)
   );
-}
-
-function privateRead(file: string, limit: number): Buffer | undefined {
-  const stat = fs.lstatSync(file, { throwIfNoEntry: false });
-  if (!stat) return undefined;
-  if (
-    !stat.isFile() ||
-    !isOwned(stat) ||
-    stat.size > limit ||
-    (process.platform !== "win32" && (stat.mode & 0o077) !== 0)
-  ) {
-    throw new Error("Unsafe hook state record");
-  }
-  const fd = fs.openSync(
-    file,
-    fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK,
-  );
-  try {
-    const opened = fs.fstatSync(fd);
-    if (!opened.isFile() || opened.ino !== stat.ino || opened.dev !== stat.dev) {
-      throw new Error("Hook state changed during read");
-    }
-    const bytes = Buffer.alloc(limit + 1);
-    let length = 0;
-    while (length < bytes.length) {
-      const count = fs.readSync(fd, bytes, length, bytes.length - length, null);
-      if (count === 0) break;
-      length += count;
-    }
-    if (length > limit) throw new Error("Oversized hook state");
-    return bytes.subarray(0, length);
-  } finally {
-    fs.closeSync(fd);
-  }
-}
-
-function privateReplace(file: string, content: string | Buffer): void {
-  const temporary = `${file}.${randomUUID()}.tmp`;
-  const fd = fs.openSync(temporary, "wx", 0o600);
-  try {
-    try {
-      fs.writeFileSync(fd, content);
-    } finally {
-      fs.closeSync(fd);
-    }
-    fs.renameSync(temporary, file);
-  } finally {
-    fs.rmSync(temporary, { force: true });
-  }
 }
 
 function withLock<T>(lock: string, timeoutMs: number, task: () => T): T | undefined {

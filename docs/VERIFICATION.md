@@ -11,7 +11,7 @@ those real-device checks until after v1.0.0.
 
 On 2026-12-20, Linux x64 with Node 26.15.0 tested the unreleased source
 build against v1.2.0 (`552bf01`). The [activation contract](ACTIVATION.md)
-defines the states. **The remaining gate** is a signed-in Cursor invocation.
+defines the states. The maintainer deferred signed-in Cursor verification on 2026-12-21.
 
 ### Reproducing the host checks
 

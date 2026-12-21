@@ -2389,3 +2389,116 @@ it("excludes the entry skill and follows configured vault boundaries for named l
   fs.symlinkSync(dir, path.join(home, "custom-vault/external"), "junction");
   expect(lookup("external")).toMatchObject({ skills: [] });
 });
+
+describe("project profiles", () => {
+  const task = "calibrate quasar photometry for observatories";
+  const rank = (...extra: string[]) => JSON.parse(run(["rank", task, "--json", ...extra]).stdout);
+  const manage = (action: string, ...extra: string[]) =>
+    JSON.parse(run(["profile", action, "--json", ...extra]).stdout);
+  function setup(data: object) {
+    for (const id of ["alpha", "beta"])
+      writeSkill(home, `.agents/skills/${id}`, `name: ${id}\ndescription: ${task}`);
+    fs.mkdirSync(path.join(project, ".git"));
+    const file = path.join(project, ".hey-hi-hello.json");
+    fs.writeFileSync(file, JSON.stringify(data));
+    return file;
+  }
+  it("binds local approval to the exact project and bytes, including nested invocations", () => {
+    const file = setup({ exclude: ["alpha"], pinned: ["beta"], max_activated: 1 });
+    const sub = path.join(project, "sub");
+    fs.mkdirSync(sub);
+    expect(manage("preview").profile.status).toBe("untrusted");
+    expect(rank().selected).toHaveLength(2);
+    expect(manage("trust").profile.status).toBe("trusted");
+    expect(rank("--cwd", sub).selected.map((x: { skill: { id: string } }) => x.skill.id)).toEqual([
+      "beta",
+    ]);
+    expect(fs.readdirSync(project).sort()).toEqual([".git", ".hey-hi-hello.json", "sub"]);
+    const copy = path.join(root, "copy");
+    fs.mkdirSync(copy);
+    fs.copyFileSync(file, path.join(copy, path.basename(file)));
+    expect(manage("list", "--cwd", copy).profile.status).toBe("untrusted");
+    fs.appendFileSync(file, " ");
+    expect(manage("explain").profile.status).toBe("changed");
+    expect(rank().selected).toHaveLength(2);
+    expect(manage("revoke").profile.status).toBe("untrusted");
+  });
+  it("applies only narrower limits and preserves strict trust with pins and --top", () => {
+    setup({
+      pinned: ["beta"],
+      max_activated: 1,
+      max_context_tokens: 90000,
+      technologies: ["rust"],
+    });
+    const config = path.join(root, "config.yaml");
+    fs.writeFileSync(
+      config,
+      "ranking:\n  max_context_tokens: 2500\nsafety:\n  strict_trust: true\n",
+    );
+    expect(manage("trust", "--config", config).profile.effective.max_context_tokens).toBe(2500);
+    expect(rank("--config", config).selected).toHaveLength(0);
+    expect(rank().selected[0].skill.id).toBe("beta");
+    expect(rank("--top", "2").selected).toHaveLength(2);
+    expect(rank("--top", "2", "--strict-trust").selected).toHaveLength(0);
+  });
+  it("enforces include, exclude and root filters on dependencies, hooks and named vault reads", () => {
+    setup({
+      include: ["alpha", "beta", "vaulted"],
+      exclude: ["beta"],
+      allowed_roots: ["~/.agents/skills"],
+    });
+    writeSkill(home, ".hey-hi-hello/vault/vaulted", "name: vaulted\ndescription: test lookup");
+    const config = path.join(root, "config.yaml");
+    fs.writeFileSync(config, "dependencies:\n  alpha: [beta]\n");
+    manage("trust");
+    const result = rank("--config", config);
+    expect(result.selected).toHaveLength(0);
+    expect(result.deferred[0].reason).toBe("dependency_unavailable");
+    expect(JSON.parse(run(["explain", "beta", task, "--json"]).stdout).excludedReason).toContain(
+      "exclude",
+    );
+    expect(parseJson(run(["inventory", "--vault-id", "vaulted", "--json"]))).toMatchObject({
+      skills: [],
+    });
+    const input = JSON.stringify({ prompt: task, cwd: project });
+    expect(
+      run(["hook", "--agent", "codex"], { input, env: { HEY_HI_HELLO_CONFIG: config } }).stdout,
+    ).toBe("");
+  });
+  it.each([
+    { safety: { strict_trust: false } },
+    { strategy: "hybrid" },
+    { max_activated: 1000 },
+    { include: ["../alpha"] },
+    { allowed_roots: [""] },
+  ])("rejects invalid preferences %j", (bad) => {
+    setup(bad);
+    const r = run(["profile", "trust", "--json"]);
+    expect(r.status).toBe(2);
+    expect(parseJson(r)).toMatchObject({ ok: false, error: { code: "CONFIG" } });
+  });
+  it("rejects oversized input and still allows revocation", () => {
+    const file = setup({});
+    manage("trust");
+    fs.writeFileSync(file, " ".repeat(65537));
+    expect(run(["profile", "validate", "--json"]).status).toBe(2);
+    expectOk(run(["profile", "revoke", "--json"]));
+    fs.writeFileSync(file, "{}");
+    expect(manage("preview").profile.status).toBe("untrusted");
+  });
+  it.skipIf(process.platform === "win32")(
+    "refuses linked profiles and linked state directories",
+    () => {
+      const file = setup({});
+      const other = path.join(project, "other");
+      fs.renameSync(file, other);
+      fs.symlinkSync(other, file);
+      expect(run(["profile", "trust", "--json"]).status).toBe(2);
+      fs.unlinkSync(file);
+      fs.renameSync(other, file);
+      fs.symlinkSync(project, path.join(home, ".hey-hi-hello"));
+      expect(run(["profile", "trust", "--json"]).status).toBe(2);
+      expect(fs.existsSync(path.join(project, "profile-trust"))).toBe(false);
+    },
+  );
+});

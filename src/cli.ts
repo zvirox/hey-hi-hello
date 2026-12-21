@@ -19,6 +19,8 @@ import { type DoctorReport, runDoctor } from "./doctor.js";
 import { runHook } from "./hook.js";
 import { type HookAgent, parseAgentList, runInit, runInitRefresh } from "./init.js";
 import { slugifySkillId } from "./parser.js";
+import { type ProfileAction, profileBudgets, profileExclusion, resolveProfile } from "./profile.js";
+import { readProjectSignals } from "./project-signals.js";
 import {
   type RankExplanation,
   type RankOptions,
@@ -88,19 +90,6 @@ function loadAppConfig(configPath: string | undefined) {
     }
     throw err;
   }
-}
-
-/**
- * Config budgets for `rank`/`explain`. An explicit `--top` overrides the
- * count caps (the user asked for exactly that many), but never the token cap.
- */
-function rankBudgets(ranking: AppConfig["ranking"], topOverride?: number) {
-  return {
-    primaryLimit: topOverride ?? ranking.primary_limit,
-    supportingLimit: topOverride ?? ranking.supporting_limit,
-    maxActivated: topOverride ?? ranking.max_activated,
-    maxContextTokens: ranking.max_context_tokens,
-  };
 }
 
 function formatDeferReason(reason: DeferReason): string {
@@ -774,6 +763,47 @@ program
     printConfig(report);
   });
 
+const profileCommand = program
+  .command("profile")
+  .description("Inspect or approve the local project routing profile");
+const profileActions: Record<ProfileAction, string> = {
+  list: "Show the current project profile and its approval status",
+  validate: "Validate the current project profile without approving it",
+  preview: "Show effective preferences and detected technologies",
+  explain: "Explain the effective project limits and their sources",
+  trust: "Approve the current profile bytes for this local project",
+  revoke: "Remove approval for this local project",
+};
+for (const action of Object.keys(profileActions) as ProfileAction[]) {
+  profileCommand
+    .command(action)
+    .description(profileActions[action])
+    .option("--cwd <dir>", "Project directory", process.cwd())
+    .option("--config <file>", "User configuration")
+    .option("--top <number>", "Preview an explicit ranking count")
+    .option("--json", "Output machine-readable JSON", false)
+    .option("--pretty", "Pretty-print JSON output", false)
+    .action(
+      (opts: { cwd: string; config?: string; top?: string; json: boolean; pretty: boolean }) => {
+        const { config } = loadAppConfig(opts.config);
+        const top =
+          opts.top === undefined ? undefined : parseBoundedInteger("--top", opts.top, 1, 50);
+        const profile = resolveProfile(resolveCwd(opts.cwd), config, action, top);
+        const detected = [
+          ...readProjectSignals(profile.project, false, (text) => text.split(/\s+/u)),
+        ];
+        if (opts.json)
+          return writeJson({ ok: true, profile: { ...profile, detected } }, opts.pretty);
+        writeText(`Project profile · ${profile.status} · ${sanitizeDisplay(profile.file)}`);
+        if (profile.hash) writeText(`SHA-256  ${profile.hash}`);
+        writeText(`Detected  ${detected.join(", ") || "none"}`);
+        writeText(`Requested  ${sanitizeDisplay(JSON.stringify(profile.preferences))}`);
+        writeText(`Effective  ${sanitizeDisplay(JSON.stringify(profile.effective))}`);
+        for (const reason of profile.reasons) writeText(reason);
+      },
+    );
+}
+
 program
   .command("rank")
   .description("Rank installed skills for a task prompt")
@@ -825,6 +855,7 @@ program
       // Explicit flags win over config; config wins over built-in defaults.
       const topOverride =
         opts.top === undefined ? undefined : parseBoundedInteger("--top", opts.top, 1, 50);
+      const profile = resolveProfile(cwd, loaded.config, "preview", topOverride);
       const topK = topOverride ?? loaded.config.ranking.primary_limit;
       const minScore =
         opts.minScore === undefined
@@ -849,7 +880,8 @@ program
           minScore,
           strictTrust,
           cwd,
-          budgets: rankBudgets(loaded.config.ranking, topOverride),
+          profile,
+          budgets: profileBudgets(loaded.config, profile, topOverride),
           dependencies: loaded.config.dependencies,
         },
         !opts.cache,
@@ -858,6 +890,7 @@ program
       const output: RankOutput = {
         ok: true,
         query: task,
+        profile,
         ...(ranked.retrieval && { retrieval: ranked.retrieval }),
         discoveredCount: scan.skills.length,
         eligibleCount: ranked.eligibleCount,
@@ -1018,6 +1051,10 @@ program
     if (id !== undefined && slugifySkillId(id) !== id)
       throw usageError("Expected a canonical skill ID for --vault-id.");
     const scan = scanSkills({ cwd: process.cwd(), config, vaultOnly: id !== undefined });
+    if (id !== undefined) {
+      const profile = resolveProfile(process.cwd(), config);
+      scan.skills = scan.skills.filter((skill) => !profileExclusion(skill, profile));
+    }
     const entries = inventoryEntries(scan).filter(
       (entry) =>
         id === undefined ||
@@ -1055,6 +1092,7 @@ program
       }
       const cwd = resolveCwd(opts.cwd);
       const loaded = loadAppConfig(opts.config);
+      const profile = resolveProfile(cwd, loaded.config);
       const scan = scanSkills({ cwd, config: loaded.config });
       const ranked = await manualRank(
         opts.strategy ?? loaded.config.ranking.strategy,
@@ -1067,7 +1105,8 @@ program
           minScore: loaded.config.ranking.minimum_score,
           cwd,
           explainId: skill,
-          budgets: rankBudgets(loaded.config.ranking),
+          profile,
+          budgets: profileBudgets(loaded.config, profile),
           dependencies: loaded.config.dependencies,
         },
       );
@@ -1082,6 +1121,7 @@ program
             ok: true,
             query: prompt,
             ...ranked.explained,
+            profile,
             retrieval: ranked.retrieval,
             nearMisses: ranked.nearMisses,
           },
@@ -1313,6 +1353,7 @@ program
     const provider = await loadProvider(homeDir);
     const { skills } = scanSkills({ cwd, config });
     const { eligible } = prepareRanking("", skills, {
+      profile: resolveProfile(cwd, config),
       cwd,
       strictTrust: config.safety.strict_trust,
     });
@@ -1431,6 +1472,8 @@ export async function main(argv: string[] = process.argv): Promise<number> {
 
     if (err instanceof CliError) {
       cliError = err;
+    } else if (err instanceof ConfigError) {
+      cliError = new CliError("CONFIG", err.message);
     } else if (err instanceof CommanderError) {
       cliError = errorFromCommander(err);
     } else {

@@ -159,6 +159,7 @@ export interface ActivationEvent {
 }
 
 export interface RankOutput {
+  profile?: import("./profile.js").ProjectProfile;
   activation: ActivationEvent[];
   retrieval?: RetrievalReport;
   ok: true;

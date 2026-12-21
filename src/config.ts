@@ -25,7 +25,7 @@ export class ConfigError extends Error {
 const require = createRequire(import.meta.url);
 
 let cachedZod: typeof import("zod") | undefined;
-function zod(): typeof import("zod") {
+export function zod(): typeof import("zod") {
   cachedZod ??= require("zod") as typeof import("zod");
   return cachedZod;
 }

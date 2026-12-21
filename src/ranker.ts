@@ -1,6 +1,7 @@
 import { performance } from "node:perf_hooks";
 import { resolveDependencies } from "./dependencies.js";
 import { type LexicalSignal, type ScoredCandidate, lexicalProvider } from "./lexical-provider.js";
+import { type ProjectProfile, profileExclusion } from "./profile.js";
 import {
   analyzeTask,
   focusWriting,
@@ -204,6 +205,7 @@ function toRanked(item: ScoredCandidate): RankedSkill {
 }
 
 export interface RankOptions {
+  profile?: ProjectProfile;
   mode?: "baseline" | "enhanced";
   /** Hybrid-only preprocessing, including its offline lexical fallback. */
   hybridPreprocessing?: boolean;
@@ -317,6 +319,16 @@ export function prepareRanking(query: string, skills: SkillRecord[], options: Ra
     }
   }
 
+  const blocked = new Map<string, string>();
+  if (options.profile?.status === "trusted") {
+    for (const skill of skills) {
+      const reason = profileExclusion(skill, options.profile);
+      if (reason) {
+        blocked.set(skill.id, reason);
+        excludeSet.add(skill.id);
+      }
+    }
+  }
   const eligible = skills.filter((skill) => {
     if (suppressedIds.has(skill.id)) return false;
     if (excludeSet.has(skill.id)) return false;
@@ -337,6 +349,7 @@ export function prepareRanking(query: string, skills: SkillRecord[], options: Ra
     task,
     masking,
     eligible,
+    blocked,
     suppressedIds,
     strictTrust,
     excludeSet,
@@ -367,6 +380,7 @@ export function selectRanking(
     skills,
     options,
     eligible,
+    blocked,
     suppressedIds,
     strictTrust,
     excludeSet,
@@ -377,6 +391,25 @@ export function selectRanking(
     (item) => item.matchedTerms.length > 0 || item.evidence?.semanticRank !== undefined,
   );
   const candidates = matches.filter((item) => item.score >= minScore);
+
+  const prefs = options.profile?.effective;
+  if (prefs && (prefs.pinned.length || prefs.technologies.length)) {
+    // Reorder qualifying matches only. Preferences cannot create evidence.
+    const priority = new Map(
+      candidates.map(({ skill }) => {
+        const pos = prefs.pinned.indexOf(skill.id);
+        const terms = new Set(
+          [skill.id, skill.name, ...skill.tags, skill.description]
+            .join(" ")
+            .toLowerCase()
+            .split(/[^a-z0-9.+#]+/u),
+        );
+        const preferred = prefs.technologies.some((tech) => terms.has(tech.toLowerCase()));
+        return [skill.id, pos >= 0 ? prefs.pinned.length - pos + 1 : Number(preferred)];
+      }),
+    );
+    candidates.sort((a, b) => (priority.get(b.skill.id) ?? 0) - (priority.get(a.skill.id) ?? 0));
+  }
 
   let selectedCandidates: ScoredCandidate[];
   let deferred: DeferredSkill[] = [];
@@ -446,6 +479,8 @@ export function selectRanking(
         let excludedReason = "not eligible for ranking";
         if (suppressedIds.has(skill.id)) {
           excludedReason = "excluded by a task constraint or negative trigger";
+        } else if (blocked.has(skill.id)) {
+          excludedReason = blocked.get(skill.id) ?? excludedReason;
         } else if (excludeSet.has(skill.id)) {
           excludedReason = "the router excludes its own entry skill";
         } else if (skill.trust === "disabled") {

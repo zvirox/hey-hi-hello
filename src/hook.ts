@@ -11,6 +11,7 @@ import {
   reserveSession,
   writeHookDiagnostic,
 } from "./hook-state.js";
+import { profileBudgets, resolveProfile } from "./profile.js";
 import { rankSkills, tokenizeWords } from "./ranker.js";
 import { scanSkills } from "./scanner.js";
 import { sanitizeDisplay } from "./text.js";
@@ -256,11 +257,16 @@ function routeHook(
   const previous = session ? peekSession(session) : undefined;
   if (previous === "duplicate" || previous === "capped") return noHint(previous);
 
+  const profile = resolveProfile(cwd, config);
+  const budgets = profileBudgets(config, profile);
   const scan = scanSkills({ cwd, config });
   const ranked = rankSkills(prompt, scan.skills, {
     mode: config.ranking.lexical_mode,
     ...(agent !== "unknown" && { agent }),
     topK: HOOK_TOP_K,
+    profile,
+    budgets: { ...budgets, maxActivated: Math.min(budgets.maxActivated, HOOK_TOP_K) },
+    dependencies: config.dependencies,
     minScore: config.ranking.minimum_score,
     strictTrust: config.safety.strict_trust,
     cwd,
