@@ -320,6 +320,9 @@ export async function runHook(host?: string, retry = false, pluginJson = false):
     host === "claude" || host === "codex" || host === "opencode" || host === "antigravity"
       ? host
       : "unknown";
+  // Legacy installations omit --agent. An explicit unsupported host (e.g.
+  // Cursor) must never receive the generic hint or reserve a session slot.
+  if (host !== undefined && agent === "unknown") return;
   const antigravity = agent === "antigravity";
   const started = performance.now();
   let diagnostics = false;

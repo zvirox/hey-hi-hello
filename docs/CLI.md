@@ -254,6 +254,15 @@ the local hook configuration (`configured`, `not_configured`, `unsupported`,
 or `config_error`). `configured` means the hook was registered. Confirm hook
 trust and live delivery in the host agent.
 
+In `agents --json`, `checkedClient`, `checkedVersion` and `checkedEvidence`
+describe the last recorded host test. Cursor's `file_discovery` records
+startup reads. Antigravity CLI's `model_request` records native body
+expansion. Neither confirms a load for the current prompt.
+
+`hook --agent cursor` and other explicitly unsupported hosts exit silently
+without reserving a session slot. Omitting `--agent` preserves the legacy
+prompt hook. To install Cursor's manual entry use `init --agents cursor`.
+
 The [activation contract](ACTIVATION.md) describes `rank --json` events,
 OpenCode tool evidence, Codex trust and named vault lookup. Ordinary
 `inventory` still reports disabled entries for inspection. The exact lookup

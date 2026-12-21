@@ -994,10 +994,10 @@ program
     if (opts.json) return writeJson({ ok: true, agents }, opts.pretty);
     for (const { agent, routing, capabilities: c } of agents) {
       writeText(
-        `${agent} · hook ${routing.hook}${routing.requiresTrustStep ? " · review trust in /hooks" : ""} · checked version ${c.checkedVersion ?? "unknown"}`,
+        `${agent} · hook ${routing.hook}${routing.requiresTrustStep ? " · review trust in /hooks" : ""} · checked ${c.checkedClient} ${c.checkedVersion} · evidence ${c.checkedEvidence}`,
       );
       writeText(
-        `  Discovery ${c.nativeDiscovery} · invocation ${c.nativeInvocation ?? "manual"} · prompt ${c.promptInterception ?? "unconfirmed"} · context ${c.contextInjection ?? "unconfirmed"}`,
+        `  Discovery ${c.nativeDiscovery} · invocation ${c.nativeInvocation ?? "manual"} · prompt ${c.promptInterception ?? "unconfirmed"} · context ${c.contextInjection ?? "manual only"}`,
       );
       writeText(
         `  Tool events ${c.toolEventObservation ?? "unconfirmed"} · verification ${c.activationVerification}`,

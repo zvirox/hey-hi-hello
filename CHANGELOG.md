@@ -16,6 +16,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   one eligible, unambiguous vaulted skill without moving it.
 - Codex skips a redundant hint for a leading native skill mention. Refresh
   existing integrations after upgrading. See [host support](docs/ACTIVATION.md).
+- `agents` identifies the tested client and distinguishes startup file reads,
+  model request inspection and native tool results. A repeatable Linux test
+  covers Antigravity CLI installation, refresh and hook removal.
+
+### Fixed
+
+- Explicitly unsupported hook hosts such as Cursor now exit silently. The
+  change preserves manual entry installation and calls without `--agent`.
 
 ## [1.2.0] — 2026-12-19
 

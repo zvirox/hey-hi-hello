@@ -3,7 +3,7 @@
 **Repository:** `https://github.com/zvirox/hey-hi-hello`  
 **Package:** `hey-hi-hello` (TypeScript / Node.js 20+ LTS)  
 **Aligned With:** `docs/PRD.md`, `docs/DISTRIBUTION.md`, `docs/ARCHITECTURE.md`  
-**Status:** V2-P0 shipped in v1.0.1 (2026-12-09). V2-P1 hardening is included in v1.0.9 (2026-12-10). V2-P2 passed the v1.1.0 prerelease gate on 2026-12-12 (npm `next`). v1.2.0 (2026-12-19) promotes V2-P2 to `latest` and ships experimental opt-in V2-P3 hybrid ranking. Lexical `baseline` remains the default. Hybrid missed its blind recall and Hit@3 targets. V2-P4 is in progress in the source build. See [host verification](VERIFICATION.md#v2-p4-host-verification).
+**Status:** V2-P0 shipped in v1.0.1 (2026-12-09). V2-P1 hardening is included in v1.0.9 (2026-12-10). V2-P2 passed the v1.1.0 prerelease gate on 2026-12-12 (npm `next`). v1.2.0 (2026-12-19) promotes V2-P2 to `latest` and ships experimental opt-in V2-P3 hybrid ranking. Lexical `baseline` remains the default. Hybrid missed its blind recall and Hit@3 targets. V2-P4 has verified Antigravity CLI activation and Cursor file discovery. The signed-in Cursor invocation remains open. See [host verification](VERIFICATION.md#v2-p4-host-verification).
 
 ---
 
@@ -83,7 +83,7 @@ Every phase must preserve these reconciled rules from the core specifications:
 ### Exit Criteria
 - `vault move --all` followed by `vault restore --all` is 100% lossless: unit/integration tests, plus a real 442-skill inventory where all 5,395 entries and 4,339 file hashes matched after restore. ✅
 - `init` passes both interactive TTY and non-TTY/CI fail-closed tests. ✅
-- Manual entry skill verification is tracked separately from automatic hooks. Codex ran the manual command with hooks disabled. OpenCode attached the skill with `@hey-hi-hello` in a live server with a local model stub. A fresh Claude Code manual probe was blocked by authentication. Cursor and Antigravity manual probes still need a working app session. See [Verification](VERIFICATION.md).
+- Manual entry skill verification is tracked separately from automatic hooks. Codex ran the manual command with hooks disabled. OpenCode attached the skill with `@hey-hi-hello` in a live server with a local model stub. Claude Code and Antigravity CLI expanded native slash commands against loopback fixtures. Cursor read the entry at startup. Signed-in invocation is pending. See [Verification](VERIFICATION.md#v2-p4-host-verification).
 
 ---
 
@@ -247,12 +247,14 @@ The [v1.2.0 release evaluation](https://github.com/zvirox/hey-hi-hello/releases/
 
 - [x] Record native discovery, invocation, prompt interception, context injection, tool events and verification for all five hosts in [the capability matrix](ACTIVATION.md) and `agents --json`. Distinguish documented support from local hook registration.
 - [x] Exercise Claude Code and Codex native mentions and automatic hints in isolated CLI sessions, including Codex hook review and restart. Verify OpenCode's native skill tool against its host catalog and paired tool events.
-- [ ] Complete installed-host checks. Recheck Antigravity's `PreInvocation` contract and native loading in a live session. Verify Cursor manual entry against an installed client and current documentation before expanding support.
+- [x] Verify Antigravity CLI 1.6.1 `PreInvocation` hints and native `/hey-hi-hello` expansion in real CLI sessions using a local provider fixture.
+- [x] Compare Cursor documentation with the installed desktop client. Verify global and project skill discovery, entry refresh and the generated rank command. Keep automatic hooks unsupported.
+- [ ] Confirm `/hey-hi-hello` appears and runs in a signed-in Cursor session. [The manual check](ACTIVATION.md#check-the-cursor-entry) is the remaining V2-P4 gate.
 - [x] Report timestamped `discovered`, `selected`, `invocation_requested`, `loaded_verified`, `not_verifiable`, `failed` and `skipped` events with evidence. Only matching host tool results can verify a load.
 - [x] Keep vaulted files in place. Use permitted direct reads and exact `inventory --vault-id <id> --json` lookup for an explicitly named vault skill after abstention. Preserve recursion and duplicate guards.
 - [x] Test local package installation, refresh from published v1.2.0 and removal for all four automatic adapters in temporary Linux profiles.
 - [x] Confirm restart behavior after upgrade and removal for Claude Code, Codex and OpenCode. Codex reused its reviewed command path.
-- [ ] Repeat the restart checks in Antigravity. See [observations and limits](VERIFICATION.md#v2-p4-host-verification).
+- [x] Repeat the restart checks in Antigravity CLI. All nine prompt and lifecycle cases passed. See [observations and limits](VERIFICATION.md#v2-p4-host-verification).
 
 **Exit gate:** real-session smoke evidence per advertised integration; unsupported capabilities documented; zero false verified statuses; install/remove/restart/trust/upgrade flows tested.
 

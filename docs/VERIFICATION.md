@@ -11,7 +11,7 @@ those real-device checks until after v1.0.0.
 
 On 2026-12-20, Linux x64 with Node 26.15.0 tested the unreleased source
 build against v1.2.0 (`552bf01`). The [activation contract](ACTIVATION.md)
-defines the states. **The phase remains open** for Antigravity and Cursor.
+defines the states. **The remaining gate** is a signed-in Cursor invocation.
 
 ### Reproducing the host checks
 
@@ -30,14 +30,49 @@ configuration or real provider credentials were used.
 | Codex CLI 0.179.0-alpha.5.1 | Before review, `codex exec --ephemeral --sandbox read-only` saw the skill name without a hint or body. `$quasar-photometry` included the body. In `codex --no-daemon`, reviewing only the test hook changed its state from one pending to one active. After restart an ordinary prompt got a hint without the body. An explicit mention originally duplicated the hint. After the fix it included the body without the hint. |
 | Claude Code 2.1.353 | `claude -p --no-session-persistence --model sonnet --max-turns 1` sent the hint without the body for the ordinary prompt. `/quasar-photometry` included the body without a duplicate hint. |
 | OpenCode 2.6.4 | `opencode run --standalone -m fixture/sample --format json` sent the hint first. The stub requested the native `skill` tool with `id=quasar-photometry`. The next request contained the unique body marker. The completed tool result's `part.state.metadata.metadata.heyHiHello.activation` recorded `discovered → selected → invocation_requested → loaded_verified`. |
-| Antigravity 2.42.0-2 | Linux package version checked. The launcher needed a display and a virtual-display attempt timed out. Only configuration and automated contract checks ran this time. Earlier hint observations do not verify native loading. |
-| Cursor | No installed client was available. The documentation URLs redirected during review. Manual entry still needs a client check. |
+| Antigravity CLI 1.6.1 | A real `agy --no-server` session delivered the hint for an ordinary prompt and expanded both native slash commands against the local Gemini fixture. Desktop package 2.42.0-2 was not used for these results. |
+| Cursor desktop 3.35.11 (Grok Build) and CLI 2026.12.15-99da7c2 | Desktop startup read the global entry and both fixture skills. The desktop required login for AI features and the CLI required authentication to create a session. |
 
 Codex and Claude Code exposed the body to the fixture provider. Their
 routing adapters only see prompt submission and still report
 `not_verifiable`. OpenCode verified the tool result independently of the
 stub's request. Regression tests rejected replayed calls, mismatches,
 errors, truncation, empty wrappers and a heading with only a directory footer.
+
+### Antigravity and Cursor follow-up
+
+Antigravity used its [custom Gemini endpoint](https://antigravity.google/docs/install/?tab=cli)
+with a dummy key and loopback responses. The [repeatable test](ACTIVATION.md#repeat-the-antigravity-smoke-test)
+checked the conversation contents separately from the system skill catalog.
+Each cell below passed in a fresh process.
+
+| Prompt | Published v1.2.0 | After source `init --refresh` | After hook removal |
+| --- | --- | --- | --- |
+| Ordinary calibration request | Hint only | Hint only | No hint or skill body |
+| `/quasar-photometry` plus task | Synthetic body | Synthetic body | Synthetic body |
+| `/hey-hi-hello` plus task | Old entry body | Updated entry with `--vault-id` | Updated entry retained |
+
+Neither slash command received a duplicate hint. The initial `--mode plan`
+probe produced a `/plan` prefix, which the slash guard skipped. Use an
+ordinary prompt for the hint check. The router sees only `PreInvocation`
+and cannot independently verify the later request.
+
+Cursor's official Linux desktop package presented itself as Grok Build.
+In a temporary home on a private virtual display, Linux inotify recorded
+opens and reads of `~/.cursor/skills/hey-hi-hello/SKILL.md`, a second user
+skill and a workspace `.cursor/skills/` fixture during startup. A second
+launch reproduced the reads. Two control copies under `.cursor/off-path/`
+saw no reads. The [skill paths](https://docs.grok.com/build/agents-window/skills)
+and [manual slash menu](https://cursor.com/changelog/2-4) are documented.
+The [prompt hook](https://docs.grok.com/build/agents-window/hooks) cannot
+append a routing hint. The CLI now stays silent for `hook --agent cursor`.
+
+Refreshing the v1.2.0 Cursor entry and running its generated command
+separately selected `quasar-photometry` and ended in `not_verifiable`.
+The signed-out desktop showed a login screen. Cursor CLI's ACP
+`session/new` returned “Authentication required”. These checks establish
+file discovery and command behavior separately. The [signed-in check](ACTIVATION.md#check-the-cursor-entry)
+is still needed to connect them.
 
 ### Installation, upgrades and regression checks
 
@@ -55,14 +90,13 @@ errors, truncation, empty wrappers and a heading with only a directory footer.
   the hints. Native mentions in Codex and Claude Code still included the
   body. OpenCode's native tool still returned content, without router
   verification metadata.
-- `npm run check` passed type checking, lint, build and 472 tests in 22
+- `npm run check` passed type checking, lint, build and 475 tests in 22
   files with two skips. `npm run eval:development` output was identical
-  to `552bf01` for both lexical modes. Baseline Hit@3 stayed at 49.1%
+  to commit `4c52ece` for both lexical modes. Baseline Hit@3 stayed at 49.1%
   and enhanced at 50.0% on the 112-prompt set. Each retained one
   prohibited selection. The blind release set was left untouched.
 
-Remaining checks include Antigravity native invocation, restart after
-upgrade and removal, and Cursor manual discovery. Real Windows and macOS
+Cursor manual invocation is the remaining host check. Real Windows and macOS
 installations remain deferred. See [upgrade and rollback](ACTIVATION.md#vault-fallback-and-upgrade).
 
 ## V2-P3 writing and technical requests
@@ -620,7 +654,7 @@ On 2026-12-08 the headless Claude Code v2.1.337 manual probe received an
 authentication error. The prior automatic hook check is recorded above.
 The Cursor executable was unavailable in the test environment. Antigravity's
 desktop launcher exited before opening a testable window, so its manual
-probe remains open alongside the previously verified automatic hook.
+probe was inconclusive. See the [later CLI and Cursor checks](#antigravity-and-cursor-follow-up).
 
 ## Interactive `init` wizard in a real terminal
 

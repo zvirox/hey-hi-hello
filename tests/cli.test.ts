@@ -2200,6 +2200,22 @@ describe("activation contracts", () => {
     const indexed = Object.fromEntries(agents.map((a: { agent: string }) => [a.agent, a]));
     expect(indexed.codex.routing).toMatchObject({ hook: "config_error", requiresTrustStep: true });
     expect(indexed.cursor.routing).toMatchObject({ hook: "unsupported", automatic: null });
+    expect(indexed.cursor.capabilities).toMatchObject({
+      checkedVersion: "3.35.11",
+      checkedEvidence: "file_discovery",
+      nativeDiscovery: "SKILL.md",
+      nativeInvocation: "/skill-name",
+      promptInterception: "beforeSubmitPrompt",
+      contextInjection: null,
+      activationVerification: "not_verifiable",
+    });
+    expect(indexed.antigravity.capabilities).toMatchObject({
+      checkedVersion: "1.6.1",
+      checkedEvidence: "model_request",
+      promptInterception: "PreInvocation",
+      contextInjection: "injectSteps",
+      activationVerification: "not_verifiable",
+    });
     expect(indexed.opencode.capabilities.activationVerification).toBe("skill_tool_result");
     for (const agent of agents) {
       expect(Object.keys(agent.capabilities)).toEqual(
@@ -2219,6 +2235,65 @@ describe("activation contracts", () => {
     expect(run(["agents"]).stdout).toContain("cursor");
     expect(run(["status"]).stdout).toContain("$hey-hi-hello");
   });
+
+  it("keeps Cursor manual across refresh and ignores unsupported prompt hooks", () => {
+    const options = { env: { PATH: "" } };
+    const entry = path.join(home, ".cursor/skills/hey-hi-hello/SKILL.md");
+    const hookFile = path.join(home, ".cursor/hooks.json");
+    const file = writeSkill(
+      home,
+      ".cursor/skills/quasar-photometry",
+      "name: quasar-photometry\ndescription: calibrate quasar photometry for observatories",
+    );
+    const prompt = "calibrate quasar photometry for observatories";
+    expectOk(run(["init", "--agents", "cursor", "--json"], options));
+    const source = fs.readFileSync(entry, "utf8");
+    expect(source).toContain("rank --stdin --json --top 3");
+    expect(source).toContain("inventory --vault-id");
+    fs.writeFileSync(entry, source.replace("rank --stdin", "rank --legacy"));
+    expectOk(run(["init", "--refresh", "--json"], options));
+    expect(fs.readFileSync(entry, "utf8")).toBe(source);
+    expect(fs.existsSync(hookFile)).toBe(false);
+    const rank = run(["rank", "--stdin", "--json", "--top", "3"], { input: prompt });
+    expectOk(rank);
+    const report = JSON.parse(rank.stdout);
+    expect(report.selected[0].skill.skillFile).toBe(fs.realpathSync(file));
+    expect(report.activation.at(-1).state).toBe("not_verifiable");
+    const input = JSON.stringify({ prompt, cwd: project });
+    const unsupported = run(["hook", "--agent", "cursor"], { input });
+    expectOk(unsupported);
+    expect(unsupported.stdout).toBe("");
+    expect(run(["hook"], { input }).stdout).toContain("quasar-photometry");
+  });
+
+  it.each(["/hey-hi-hello", "/quasar-photometry"])(
+    "leaves native Antigravity command %s to the host",
+    (command) => {
+      writeSkill(
+        home,
+        ".gemini/config/skills/quasar-photometry",
+        "name: quasar-photometry\ndescription: calibrate quasar photometry for observatories",
+      );
+      const invoke = (lastUserInput: string) =>
+        run(["hook", "--agent", "antigravity"], {
+          input: JSON.stringify({
+            hookEventName: "PreInvocation",
+            conversationId: "fixture",
+            cwd: project,
+            lastUserInput,
+          }),
+        });
+      const task = "calibrate quasar photometry for observatories";
+      expect(parseJson(invoke(`${command} ${task}`))).toEqual({});
+      const response = parseJson(invoke(task));
+      expect(response).toMatchObject({
+        injectSteps: [
+          { systemMessage: { systemMessage: expect.stringContaining("quasar-photometry") } },
+        ],
+      });
+      expect(parseJson(invoke(task))).toEqual({});
+    },
+  );
 
   it("reports selection without claiming a host load", () => {
     writeSkill(home, ".agents/skills/guide", "name: guide\ndescription: write user guides");

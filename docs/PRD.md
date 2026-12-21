@@ -358,7 +358,7 @@ Validate capabilities against installed clients and official documentation.
 The [host matrix](ACTIVATION.md#host-support) records version-specific
 mechanisms and the [verification log](VERIFICATION.md#v2-p4-host-verification)
 records observed behavior. `agents --json` reports local registration separately
-from trust and execution. Cursor remains manual. Claude Code, Codex, OpenCode
+from trust and execution. Cursor supports manual entry. Claude Code, Codex, OpenCode
 and Antigravity support automatic hints. Only OpenCode currently has a native
 tool result observer.
 
@@ -536,13 +536,13 @@ A single "< 50ms" number conflates two different measurements and cannot be met 
 
 ### Phase 2 — Automatic Routing & First Hooks
 - **Done:** The Claude Code and Codex `UserPromptSubmit` hooks and the Antigravity `PreInvocation` hook have delivered hints in live sessions. `status` reports whether each adapter is configured and `doctor` checks the installation. See [Verification](VERIFICATION.md).
-- **Done:** OpenCode's local plugin delivers hints through its prompt-admission hook, verified on an installed server with a local model stub. Cursor remains manual pending verification.
+- **Done:** OpenCode's local plugin delivers hints through its prompt-admission hook, verified on an installed server with a local model stub. Cursor uses manual entry. Signed-in invocation remains pending.
 - **Done:** the shared `AgentAdapter` contract (`src/adapters/types.ts` + registry) and session-scoped recursion guards — per-session prompt-hash dedupe, a 50-injection cap, unique routing event ids, and 7-day state pruning (prompt hashes only, never prompt text).
 
 ### Phase 3 — Evaluation, Optimization & Expansion
 - **Done:** the tuning and validation evaluations (validation formerly "held-out"), the 50-prompt benchmark dataset across 11 domains, and benchmark-driven calibration. See [benchmark results](../tests/benchmarks/README.md) for raw ranking, production selections, false activations, and latency.
 - **Evaluated, deferred:** local semantic embeddings (curated recall is 99% with keywords; revisit if validation top-3 stays below 50%) and `node:sqlite` (reference inventory 275 skills, far below the ~1,000 trigger).
-- **Done:** Automatic hooks for Codex and Antigravity. Cursor remains manual pending verification.
+- **Done:** Automatic hooks for Codex and Antigravity. Cursor uses manual entry. Signed-in invocation remains pending.
 
 ### Phase 4 — Distribution
 - **Shipped:** GitHub releases, npm trusted publishing with provenance, cross-platform CI, and public documentation. The npm and `npx skills add` paths were verified on clean Linux. The maintainer deferred real macOS and Windows device installs until after v1.0.0. The [release criteria](PLAN.md#6-phase-4--distribution-ci--public-release-v100) are tracked in the roadmap.
