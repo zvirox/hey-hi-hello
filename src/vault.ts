@@ -1,22 +1,27 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { agentSkillRoots } from "./init.js";
 import { parseSkillContent } from "./parser.js";
+import { privateRead, privateReplace } from "./private-state.js";
 import type { AgentType } from "./types.js";
+import {
+  VaultError,
+  assertDirectories,
+  hashPath,
+  movePath,
+  pathExists,
+  stagePath,
+  vaultLock,
+  withVaultLock,
+} from "./vault-transaction.js";
+export { hashPath, movePath, pathExists, VaultError };
 
 /** The router's own entry skill is never moved. */
 export const ENTRY_SKILL_ID = "hey-hi-hello";
 
 export const VAULT_MANIFEST_VERSION = 1;
-
-export class VaultError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "VaultError";
-  }
-}
 
 export interface VaultManifestEntry {
   skillId: string;
@@ -51,6 +56,7 @@ export interface VaultItem {
   from: string;
   to: string;
   status: VaultItemStatus;
+  operationId?: string;
   reason?: string;
 }
 
@@ -85,46 +91,6 @@ export function resolveManifestPath(
   vaultDir: string = resolveVaultDir(homeDir),
 ): string {
   return path.join(vaultDir, "manifest.json");
-}
-
-/**
- * Content hash of a file, directory tree, or symlink.
- *
- * Directories are hashed from their entries in sorted relative-path order, so
- * the digest is stable across machines. Symlinks hash their target string and
- * are never followed, which is what makes "move the link, not the target"
- * verifiable.
- */
-export function hashPath(target: string): string {
-  const hash = createHash("sha256");
-
-  const walk = (current: string, relative: string): void => {
-    const stat = fs.lstatSync(current);
-    const tag = relative.length > 0 ? `${relative}\0` : "";
-
-    if (stat.isSymbolicLink()) {
-      hash.update(`l:${tag}${fs.readlinkSync(current)}\0`);
-      return;
-    }
-    if (stat.isFile()) {
-      hash.update(`f:${tag}${stat.size}\0`);
-      hash.update(fs.readFileSync(current));
-      hash.update("\0");
-      return;
-    }
-    if (stat.isDirectory()) {
-      hash.update(`d:${tag}\0`);
-      const entries = fs.readdirSync(current).sort();
-      for (const entry of entries) {
-        walk(path.join(current, entry), relative.length > 0 ? `${relative}/${entry}` : entry);
-      }
-      return;
-    }
-    hash.update(`o:${tag}${stat.mode}\0`);
-  };
-
-  walk(target, "");
-  return `sha256:${hash.digest("hex")}`;
 }
 
 function isSkillDir(candidate: string): boolean {
@@ -313,7 +279,7 @@ export function ensureManifestMigrated(manifestPath: string): VaultManifest {
       backupPath = `${manifestPath}.bak-${stamp}-${counter}`;
       counter++;
     }
-    fs.writeFileSync(backupPath, raw, { encoding: "utf8", mode: 0o600 });
+    fs.writeFileSync(backupPath, raw, { encoding: "utf8", mode: 0o600, flag: "wx" });
     saveManifest(manifestPath, manifest);
   }
   return manifest;
@@ -322,23 +288,7 @@ export function ensureManifestMigrated(manifestPath: string): VaultManifest {
 /** Atomic: a crash leaves the previous manifest or the new one, never half. */
 export function saveManifest(manifestPath: string, manifest: VaultManifest): void {
   fs.mkdirSync(path.dirname(manifestPath), { recursive: true });
-  const temporary = `${manifestPath}.${process.pid}.tmp`;
-  fs.writeFileSync(temporary, `${JSON.stringify(manifest, null, 2)}\n`, "utf8");
-  fs.renameSync(temporary, manifestPath);
-}
-
-/**
- * Whether a path exists, without following symlinks. A vaulted link can
- * dangle while its shared target is vaulted too; the link itself is still
- * there, and that is what the manifest records.
- */
-export function pathExists(candidate: string): boolean {
-  try {
-    fs.lstatSync(candidate);
-    return true;
-  } catch {
-    return false;
-  }
+  privateReplace(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
 }
 
 /**
@@ -379,42 +329,281 @@ export function resolveVaultSkillDir(entry: VaultManifestEntry, manifest: VaultM
   }
 }
 
-/**
- * Move a path, falling back to copy + verify + delete when rename crosses a
- * device boundary (EXDEV). The original is only removed after the copy hashes
- * identically, so an interrupted move never loses content.
- */
-export function movePath(source: string, destination: string, expectedHash: string): void {
-  fs.mkdirSync(path.dirname(destination), { recursive: true });
+interface VaultOptions {
+  homeDir?: string;
+  vaultDir?: string;
+  yes?: boolean;
+}
+function locations(options: VaultOptions) {
+  const home = path.resolve(options.homeDir ?? os.homedir());
+  const vault = path.resolve(options.vaultDir ?? resolveVaultDir(home));
+  const manifestPath = resolveManifestPath(home, vault);
+  assertDirectories(vault, home);
+  if (fs.lstatSync(manifestPath, { throwIfNoEntry: false })?.isFile() === false)
+    throw new VaultError("Unsafe manifest path.");
+  for (const { skillsDir } of agentSkillRoots(home)) {
+    if (
+      vault === skillsDir ||
+      vault.startsWith(skillsDir + path.sep) ||
+      skillsDir.startsWith(vault + path.sep)
+    )
+      throw new VaultError("Vault path overlaps a native skill root.");
+  }
+  return { home, vault, manifestPath, journal: path.join(vault, ".transaction.json") };
+}
+type Locations = ReturnType<typeof locations>;
+type Journal = {
+  version: 1;
+  operationId: string;
+  action: "move" | "restore";
+  entry: VaultManifestEntry;
+  otherEntriesHash: string;
+};
+
+// An interrupted save may leave the old or new manifest. In either case
+// every entry outside the active transfer must match the original snapshot.
+function otherEntriesHash(manifest: VaultManifest, entry: VaultManifestEntry) {
+  const others = manifest.entries.filter((row) => row.originalPath !== entry.originalPath);
+  return createHash("sha256").update(JSON.stringify(others)).digest("hex");
+}
+
+function validateEntry(entry: VaultManifestEntry, paths: Locations) {
+  const root = agentSkillRoots(paths.home).find((r) => r.agent === entry.agent);
+  const id = entry.skillId;
+  if (
+    !root ||
+    !id ||
+    id === "." ||
+    id === ".." ||
+    id === ENTRY_SKILL_ID ||
+    path.basename(id) !== id ||
+    id.includes("\0") ||
+    entry.originalPath !== path.join(root.skillsDir, id) ||
+    entry.vaultPath !== path.join(paths.vault, entry.agent, id) ||
+    typeof entry.movedAt !== "string" ||
+    !/^sha256:[0-9a-f]{64}$/.test(entry.contentHash)
+  )
+    throw new VaultError("Invalid vault entry path or metadata.");
+  assertDirectories(root.skillsDir, paths.home);
+  assertDirectories(path.dirname(entry.vaultPath), paths.home);
+}
+function checkedManifest(paths: Locations, apply = false) {
+  const manifest = loadManifest(paths.manifestPath);
+  const seen = new Set<string>();
+  for (const entry of manifest.entries) {
+    validateEntry(entry, paths);
+    if (seen.has(entry.originalPath)) throw new VaultError("Duplicate manifest path.");
+    seen.add(entry.originalPath);
+  }
+  if (apply) ensureManifestMigrated(paths.manifestPath);
+  return manifest;
+}
+function pending(paths: Locations): Journal | undefined {
+  const bytes = privateRead(paths.journal, 64 * 1024);
+  if (!bytes) return undefined;
   try {
-    fs.renameSync(source, destination);
-    return;
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code !== "EXDEV") throw err;
+    const record: Journal = JSON.parse(bytes.toString());
+    if (
+      record.version !== 1 ||
+      !/^[0-9a-f]{64}$/.test(record.otherEntriesHash) ||
+      !/^([a-f0-9]{8}-)([a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(record.operationId) ||
+      (record.action !== "move" && record.action !== "restore")
+    )
+      throw new Error();
+    migrateManifest({ version: 1, entries: [record.entry] }, paths.journal);
+    validateEntry(record.entry, paths);
+    return record;
+  } catch {
+    throw new VaultError("Invalid pending vault transaction. Inspect the journal before retrying.");
   }
+}
 
-  const stat = fs.lstatSync(source);
-  if (stat.isSymbolicLink()) {
-    fs.symlinkSync(fs.readlinkSync(source), destination);
-  } else {
-    // `verbatimSymlinks` keeps inner links pointing at the same text they did
-    // before; `dereference: false` copies links as links.
-    fs.cpSync(source, destination, {
-      recursive: true,
-      dereference: false,
-      verbatimSymlinks: true,
-      errorOnExist: true,
-      force: false,
-    });
-  }
+function updateManifest(manifest: VaultManifest, record: Journal) {
+  const index = manifest.entries.findIndex((e) => e.originalPath === record.entry.originalPath);
+  if (record.action === "move" && index === -1) manifest.entries.push(record.entry);
+  if (record.action === "restore" && index !== -1) manifest.entries.splice(index, 1);
+}
 
-  if (hashPath(destination) !== expectedHash) {
-    fs.rmSync(destination, { recursive: true, force: true });
-    throw new VaultError(
-      `Copy of ${source} did not match its hash; the original was left untouched.`,
-    );
+function applyItems(
+  paths: Locations,
+  manifest: VaultManifest,
+  items: VaultItem[],
+  action: Journal["action"],
+) {
+  let stopped = false;
+  for (const item of items) {
+    if (item.status !== "planned") continue;
+    if (stopped) {
+      item.status = "skipped";
+      item.reason = "earlier transfer failed";
+      continue;
+    }
+    item.operationId = randomUUID();
+    try {
+      assertDirectories(path.dirname(item.from), paths.home);
+      const entry =
+        action === "restore"
+          ? manifest.entries.find((e) => e.vaultPath === item.from)
+          : {
+              skillId: item.skillId,
+              agent: item.agent,
+              originalPath: item.from,
+              vaultPath: item.to,
+              movedAt: new Date().toISOString(),
+              contentHash: hashPath(item.from),
+              kind: item.kind,
+              ...(item.kind === "symlink" ? { linkTarget: fs.readlinkSync(item.from) } : {}),
+            };
+      if (!entry) throw new VaultError("Missing manifest entry.");
+      validateEntry(entry, paths);
+      if (fs.lstatSync(item.from).isSymbolicLink() !== (item.kind === "symlink"))
+        throw new VaultError("Source type changed during planning.");
+      const record: Journal = {
+        version: 1,
+        operationId: item.operationId,
+        action,
+        entry,
+        otherEntriesHash: otherEntriesHash(manifest, entry),
+      };
+      privateReplace(paths.journal, JSON.stringify(record));
+      movePath(item.from, item.to, entry.contentHash, item.operationId, paths.home);
+      updateManifest(manifest, record);
+      saveManifest(paths.manifestPath, manifest);
+      fs.unlinkSync(paths.journal);
+      item.status = action === "move" ? "moved" : "restored";
+    } catch (err) {
+      item.status = "failed";
+      item.reason = `${String(err)}. Run vault verify and vault recover.`;
+      stopped = true;
+    }
   }
-  fs.rmSync(source, { recursive: true, force: true });
+}
+
+function withManifest(
+  options: VaultOptions,
+  run: (paths: Locations, manifest: VaultManifest) => VaultResult,
+) {
+  const paths = locations(options);
+  const execute = () => {
+    if (pathExists(paths.journal))
+      throw new VaultError("Unfinished transaction. Run vault recover.");
+    return run(paths, checkedManifest(paths, options.yes));
+  };
+  return options.yes ? withVaultLock(paths.vault, false, execute) : execute();
+}
+
+export function vaultVerify(options: VaultOptions = {}) {
+  const paths = locations(options);
+  const lock = vaultLock(paths.vault);
+  const journal = pending(paths);
+  const manifest = checkedManifest(paths);
+  const issues: string[] = [];
+  if (lock !== "free") issues.push(`Vault lock is ${lock}.`);
+  if (journal) issues.push("Unfinished transaction. Run vault recover.");
+  const known = new Set<string>();
+  for (const entry of manifest.entries) {
+    known.add(entry.vaultPath);
+    if (pathExists(entry.originalPath))
+      issues.push(`Original path already exists: ${entry.originalPath}`);
+    try {
+      if (!pathExists(entry.vaultPath)) issues.push(`Missing: ${entry.vaultPath}`);
+      else if (hashPath(entry.vaultPath) !== entry.contentHash)
+        issues.push(`Content changed: ${entry.vaultPath}`);
+    } catch (err) {
+      issues.push(String(err));
+    }
+  }
+  for (const { agent } of agentSkillRoots(paths.home)) {
+    const dir = path.join(paths.vault, agent);
+    assertDirectories(dir, paths.home);
+    if (!pathExists(dir)) continue;
+    for (const name of fs.readdirSync(dir)) {
+      const file = path.join(dir, name);
+      if (!known.has(file)) issues.push(`Untracked vault path: ${file}`);
+    }
+  }
+  return {
+    ok: !issues.length,
+    action: "verify" as const,
+    checked: manifest.entries.length,
+    issues,
+    lock,
+    operationId: journal?.operationId ?? null,
+  };
+}
+
+function recoveryDecision(record: Journal, manifest: VaultManifest) {
+  const { entry, action, operationId } = record;
+  const current = manifest.entries.find((e) => e.originalPath === entry.originalPath);
+  const moving = action === "move";
+  const from = moving ? entry.originalPath : entry.vaultPath;
+  const to = moving ? entry.vaultPath : entry.originalPath;
+  const stage = stagePath(to, operationId);
+  if (record.otherEntriesHash !== otherEntriesHash(manifest, entry))
+    return "Other manifest entries changed. Inspect the journal and restore the matching manifest.";
+  if (current && JSON.stringify(current) !== JSON.stringify(entry))
+    return "Manifest entry differs from the journal.";
+  if (pathExists(stage)) return `Inspect and set aside the interrupted staging copy: ${stage}`;
+  if (pathExists(from) === pathExists(to))
+    return `Expected exactly one copy. Inspect ${from} and ${to}.`;
+  const transferred = pathExists(to);
+  const only = transferred ? to : from;
+  if (hashPath(only) !== entry.contentHash)
+    return `Content changed at ${only}. Preserve it and inspect the journal.`;
+  if (!transferred && Boolean(current) === moving)
+    return "Manifest disagrees with the surviving source.";
+  return transferred ? "commit" : "cancel";
+}
+
+export function vaultRecover(options: VaultOptions = {}) {
+  const paths = locations(options);
+  const lock = vaultLock(paths.vault);
+  const inspect = () => {
+    if (lock === "busy")
+      return {
+        ok: false,
+        action: "recover" as const,
+        mode: "dry-run",
+        lock,
+        operationId: null,
+        decision: "conflict",
+        reason: "Vault is busy. Retry after the active writer exits.",
+      };
+    const record = pending(paths);
+    const manifest = checkedManifest(paths);
+    const outcome = record ? recoveryDecision(record, manifest) : "none";
+    const decision =
+      outcome === "commit" || outcome === "cancel" || outcome === "none" ? outcome : "conflict";
+    const reason =
+      decision === "conflict"
+        ? outcome
+        : decision === "commit"
+          ? "Reconcile the verified destination with the manifest."
+          : decision === "cancel"
+            ? "Keep the verified source and clear the journal."
+            : "No pending transaction.";
+    if (options.yes && record && decision !== "conflict") {
+      if (decision === "commit") {
+        ensureManifestMigrated(paths.manifestPath);
+        updateManifest(manifest, record);
+        saveManifest(paths.manifestPath, manifest);
+      }
+      fs.unlinkSync(paths.journal);
+    }
+    return {
+      ok: decision !== "conflict",
+      action: "recover" as const,
+      mode: options.yes ? "applied" : "dry-run",
+      lock,
+      operationId: record?.operationId ?? null,
+      decision,
+      reason,
+    };
+  };
+  if (options.yes && lock === "busy") throw new VaultError("Vault locked by an active operation.");
+  return options.yes && pathExists(paths.vault)
+    ? withVaultLock(paths.vault, true, inspect)
+    : inspect();
 }
 
 export interface VaultMoveOptions {
@@ -427,6 +616,7 @@ export interface VaultMoveOptions {
   skillIds?: string[];
   /** Skill ids never moved, even with `all`. */
   keep?: string[];
+  pinned?: string[];
   /** Restrict to these agents. */
   agents?: AgentType[];
   /** Apply the plan; without it nothing is changed. */
@@ -438,99 +628,103 @@ function inAgentFilter(agent: AgentType, agents: AgentType[] | undefined): boole
 }
 
 export function vaultMove(options: VaultMoveOptions = {}): VaultResult {
-  const homeDir = options.homeDir ?? os.homedir();
-  const vaultPath = options.vaultDir ?? resolveVaultDir(homeDir);
-  const manifestPath = resolveManifestPath(homeDir, vaultPath);
-  // Applied runs persist a needed manifest migration (with backup) first;
-  // dry runs only ever read.
-  const manifest = options.yes ? ensureManifestMigrated(manifestPath) : loadManifest(manifestPath);
-  const keep = new Set([ENTRY_SKILL_ID, ...(options.keep ?? [])]);
-  const wanted = new Set(options.skillIds ?? []);
+  return withManifest(options, (paths, manifest) => {
+    const { home: homeDir, vault: vaultPath, manifestPath } = paths;
+    const keep = new Set(options.keep);
+    const pinned = new Set(options.pinned);
+    const wanted = new Set(options.skillIds ?? []);
 
-  if (!options.all && wanted.size === 0) {
-    throw new VaultError("Nothing to move: pass a skill id or --all.");
-  }
-  if (wanted.has(ENTRY_SKILL_ID)) {
-    throw new VaultError(`The ${ENTRY_SKILL_ID} entry skill is never moved.`);
-  }
-
-  const items: VaultItem[] = [];
-  for (const skill of discoverNativeSkills(homeDir)) {
-    if (!inAgentFilter(skill.agent, options.agents)) continue;
-    if (!options.all && !wanted.has(skill.skillId)) continue;
-    // The entry skill is never moved and never listed as a candidate.
-    if (skill.skillId === ENTRY_SKILL_ID) continue;
-
-    const to = path.join(vaultPath, skill.agent, skill.skillId);
-    const base = { skillId: skill.skillId, agent: skill.agent, kind: skill.kind };
-    if (keep.has(skill.skillId)) {
-      items.push({
-        ...base,
-        from: skill.path,
-        to,
-        status: "skipped",
-        reason: "protected by --keep",
-      });
-    } else if (pathExists(to)) {
-      items.push({
-        ...base,
-        from: skill.path,
-        to,
-        status: "skipped",
-        reason: "destination exists",
-      });
-    } else if (manifest.entries.some((entry) => entry.originalPath === skill.path)) {
-      items.push({
-        ...base,
-        from: skill.path,
-        to,
-        status: "skipped",
-        reason: "already recorded in the manifest",
-      });
-    } else {
-      items.push({ ...base, from: skill.path, to, status: "planned" });
+    if (!options.all && wanted.size === 0) {
+      throw new VaultError("Nothing to move: pass a skill id or --all.");
     }
-  }
+    if (wanted.has(ENTRY_SKILL_ID)) {
+      throw new VaultError(`The ${ENTRY_SKILL_ID} entry skill is never moved.`);
+    }
 
-  const mode = options.yes ? "applied" : "dry-run";
-  if (options.yes) {
-    for (const item of items) {
-      if (item.status !== "planned") continue;
-      try {
-        const contentHash = hashPath(item.from);
-        movePath(item.from, item.to, contentHash);
-        manifest.entries.push({
-          skillId: item.skillId,
-          agent: item.agent,
-          originalPath: item.from,
-          vaultPath: item.to,
-          movedAt: new Date().toISOString(),
-          contentHash,
-          kind: item.kind,
-          ...(item.kind === "symlink" ? { linkTarget: fs.readlinkSync(item.to) } : {}),
-        });
-        saveManifest(manifestPath, manifest);
-        item.status = "moved";
-      } catch (err) {
-        item.status = "failed";
-        item.reason = err instanceof Error ? err.message : String(err);
+    // Protect every native hop of a retained alias, even if its target
+    // belongs to another agent and uses a different folder name.
+    const native = discoverNativeSkills(homeDir);
+    const byPath = new Map(native.map((skill) => [skill.path, skill]));
+    const protectedTargets = new Set<string>();
+    for (const skill of native) {
+      if (
+        skill.skillId !== ENTRY_SKILL_ID &&
+        !keep.has(skill.skillId) &&
+        !pinned.has(skill.skillId)
+      )
+        continue;
+      let current: NativeSkill | undefined = skill;
+      while (current?.linkTarget) {
+        const target = path.resolve(path.dirname(current.path), current.linkTarget);
+        if (protectedTargets.has(target)) break;
+        protectedTargets.add(target);
+        current = byPath.get(target);
       }
     }
-  }
+    const items: VaultItem[] = [];
+    for (const skill of native) {
+      if (!inAgentFilter(skill.agent, options.agents)) continue;
+      if (!options.all && !wanted.has(skill.skillId)) continue;
+      // The entry skill is never moved and never listed as a candidate.
+      if (skill.skillId === ENTRY_SKILL_ID) continue;
 
-  return {
-    ok: items.every((item) => item.status !== "failed"),
-    action: "move",
-    mode,
-    vaultPath,
-    manifestPath,
-    items,
-    changed: items.filter((item) => item.status === "moved").length,
-    warnings:
-      mode === "dry-run" && items.some((item) => item.status === "planned")
-        ? [VAULT_DRY_RUN_NOTICE]
-        : [],
-  };
+      const to = path.join(vaultPath, skill.agent, skill.skillId);
+      assertDirectories(path.dirname(skill.path), homeDir);
+      assertDirectories(path.dirname(to), homeDir);
+      const base = { skillId: skill.skillId, agent: skill.agent, kind: skill.kind };
+      if (
+        keep.has(skill.skillId) ||
+        pinned.has(skill.skillId) ||
+        protectedTargets.has(skill.path)
+      ) {
+        items.push({
+          ...base,
+          from: skill.path,
+          to,
+          status: "skipped",
+          reason: pinned.has(skill.skillId)
+            ? "pinned"
+            : keep.has(skill.skillId)
+              ? "protected by --keep"
+              : "target of a protected link",
+        });
+      } else if (pathExists(to)) {
+        items.push({
+          ...base,
+          from: skill.path,
+          to,
+          status: "skipped",
+          reason: "destination exists",
+        });
+      } else if (manifest.entries.some((entry) => entry.originalPath === skill.path)) {
+        items.push({
+          ...base,
+          from: skill.path,
+          to,
+          status: "skipped",
+          reason: "already recorded in the manifest",
+        });
+      } else {
+        items.push({ ...base, from: skill.path, to, status: "planned" });
+      }
+    }
+
+    const mode = options.yes ? "applied" : "dry-run";
+    if (options.yes) applyItems(paths, manifest, items, "move");
+    return {
+      ok: items.every((item) => item.status !== "failed"),
+      action: "move",
+      mode,
+      vaultPath,
+      manifestPath,
+      items,
+      changed: items.filter((item) => item.status === "moved").length,
+      warnings:
+        mode === "dry-run" && items.some((item) => item.status === "planned")
+          ? [VAULT_DRY_RUN_NOTICE]
+          : [],
+    };
+  });
 }
 
 export interface VaultRestoreOptions {
@@ -544,77 +738,57 @@ export interface VaultRestoreOptions {
 }
 
 export function vaultRestore(options: VaultRestoreOptions = {}): VaultResult {
-  const homeDir = options.homeDir ?? os.homedir();
-  const vaultPath = options.vaultDir ?? resolveVaultDir(homeDir);
-  const manifestPath = resolveManifestPath(homeDir, vaultPath);
-  const manifest = options.yes ? ensureManifestMigrated(manifestPath) : loadManifest(manifestPath);
-  const wanted = new Set(options.skillIds ?? []);
+  return withManifest(options, (paths, manifest) => {
+    const { vault: vaultPath, manifestPath } = paths;
+    const wanted = new Set(options.skillIds ?? []);
 
-  if (!options.all && wanted.size === 0) {
-    throw new VaultError("Nothing to restore: pass a skill id or --all.");
-  }
+    if (!options.all && wanted.size === 0) {
+      throw new VaultError("Nothing to restore: pass a skill id or --all.");
+    }
 
-  // Directories first so a restored symlink never points at a missing target.
-  const selected = manifest.entries
-    .filter((entry) => options.all || wanted.has(entry.skillId))
-    .filter((entry) => inAgentFilter(entry.agent, options.agents))
-    .sort((left, right) => (left.kind === right.kind ? 0 : left.kind === "directory" ? -1 : 1));
+    // Directories first so a restored symlink never points at a missing target.
+    const selected = manifest.entries
+      .filter((entry) => options.all || wanted.has(entry.skillId))
+      .filter((entry) => inAgentFilter(entry.agent, options.agents))
+      .sort((left, right) => (left.kind === right.kind ? 0 : left.kind === "directory" ? -1 : 1));
 
-  const items: VaultItem[] = selected.map((entry) => {
-    const base = {
-      skillId: entry.skillId,
-      agent: entry.agent,
-      kind: entry.kind,
-      from: entry.vaultPath,
-      to: entry.originalPath,
-    };
-    if (!pathExists(entry.vaultPath)) {
-      return { ...base, status: "skipped", reason: "missing from the vault" };
-    }
-    if (pathExists(entry.originalPath)) {
-      return { ...base, status: "skipped", reason: "original path already exists" };
-    }
-    let currentHash: string;
-    try {
-      currentHash = hashPath(entry.vaultPath);
-    } catch (err) {
-      return { ...base, status: "failed", reason: String(err) };
-    }
-    if (currentHash !== entry.contentHash) {
-      return { ...base, status: "skipped", reason: "content changed in the vault; refusing" };
-    }
-    return { ...base, status: "planned" };
-  });
-
-  const mode = options.yes ? "applied" : "dry-run";
-  if (options.yes) {
-    for (const item of items) {
-      if (item.status !== "planned") continue;
-      const entry = selected.find(
-        (candidate) => candidate.vaultPath === item.from && candidate.originalPath === item.to,
-      );
-      if (entry === undefined) continue;
-      try {
-        movePath(entry.vaultPath, entry.originalPath, entry.contentHash);
-        const index = manifest.entries.indexOf(entry);
-        if (index !== -1) manifest.entries.splice(index, 1);
-        saveManifest(manifestPath, manifest);
-        item.status = "restored";
-      } catch (err) {
-        item.status = "failed";
-        item.reason = err instanceof Error ? err.message : String(err);
+    const items: VaultItem[] = selected.map((entry) => {
+      const base = {
+        skillId: entry.skillId,
+        agent: entry.agent,
+        kind: entry.kind,
+        from: entry.vaultPath,
+        to: entry.originalPath,
+      };
+      if (!pathExists(entry.vaultPath)) {
+        return { ...base, status: "skipped", reason: "missing from the vault" };
       }
-    }
-  }
+      if (pathExists(entry.originalPath)) {
+        return { ...base, status: "skipped", reason: "original path already exists" };
+      }
+      let currentHash: string;
+      try {
+        currentHash = hashPath(entry.vaultPath);
+      } catch (err) {
+        return { ...base, status: "failed", reason: String(err) };
+      }
+      if (currentHash !== entry.contentHash) {
+        return { ...base, status: "skipped", reason: "content changed in the vault; refusing" };
+      }
+      return { ...base, status: "planned" };
+    });
 
-  return {
-    ok: items.every((item) => item.status !== "failed"),
-    action: "restore",
-    mode,
-    vaultPath,
-    manifestPath,
-    items,
-    changed: items.filter((item) => item.status === "restored").length,
-    warnings: [],
-  };
+    const mode = options.yes ? "applied" : "dry-run";
+    if (options.yes) applyItems(paths, manifest, items, "restore");
+    return {
+      ok: items.every((item) => item.status !== "failed"),
+      action: "restore",
+      mode,
+      vaultPath,
+      manifestPath,
+      items,
+      changed: items.filter((item) => item.status === "restored").length,
+      warnings: [],
+    };
+  });
 }

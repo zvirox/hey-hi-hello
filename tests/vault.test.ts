@@ -1,6 +1,8 @@
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { agentSkillRoots } from "../src/init.js";
 import {
   VAULT_MANIFEST_VERSION,
   discoverNativeSkills,
@@ -11,7 +13,9 @@ import {
   resolveManifestPath,
   resolveVaultDir,
   vaultMove,
+  vaultRecover,
   vaultRestore,
+  vaultVerify,
 } from "../src/vault.js";
 import { cleanup, makeTempDir, writeSkill } from "./helpers.js";
 
@@ -148,6 +152,20 @@ describe("vaultMove", () => {
     expect(second.items[0]?.reason).toBe("destination exists");
   });
 
+  it("protects a pinned link's native target even across agent filters", () => {
+    setup();
+    const link = path.join(home, ".claude/skills/alias");
+    fs.symlinkSync(path.join(home, ".agents/skills/beta"), link, "junction");
+    const result = vaultMove({
+      homeDir: home,
+      all: true,
+      yes: true,
+      agents: ["codex"],
+      pinned: ["alias"],
+    });
+    expect(result.changed).toBe(0);
+    expect(readSkill(link)).toContain("beta skill");
+  });
   it("never moves the entry skill", () => {
     setup();
     expect(() => vaultMove({ homeDir: home, skillIds: ["hey-hi-hello"] })).toThrow(/never moved/);
@@ -177,12 +195,11 @@ describe("vaultMove", () => {
   it("falls back to copy + verify + delete when rename crosses devices", () => {
     setup();
     const original = readSkill(path.join(home, ".claude/skills/alpha"));
+    vi.spyOn(fs, "cpSync");
     const rename = fs.renameSync;
-    vi.spyOn(fs, "renameSync").mockImplementationOnce((source, destination) => {
-      const error = Object.assign(new Error("EXDEV: cross-device link"), { code: "EXDEV" });
-      void source;
-      void destination;
-      throw error;
+    vi.spyOn(fs, "renameSync").mockImplementation((source, destination) => {
+      if (source !== path.join(home, ".claude/skills/alpha")) return rename(source, destination);
+      throw Object.assign(new Error("EXDEV: cross-device link"), { code: "EXDEV" });
     });
 
     const result = vaultMove({ homeDir: home, all: true, yes: true });
@@ -192,7 +209,7 @@ describe("vaultMove", () => {
     expect(exists(path.join(home, ".claude/skills/alpha"))).toBe(false);
     // The manifest is still written (its own rename is the real one).
     expect(loadManifest(resolveManifestPath(home)).entries).toHaveLength(2);
-    expect(rename).toBeDefined();
+    expect(fs.cpSync).toHaveBeenCalled();
   });
 });
 
@@ -420,5 +437,281 @@ describe("manifest migration", () => {
       migrateManifest({ version: 1, entries: [{ skillId: 1 }] }, "/tmp/manifest.json"),
     ).toThrow(/malformed entry/);
     expect(() => migrateManifest([], "/tmp/manifest.json")).toThrow(/JSON object/);
+  });
+});
+
+describe("vault transactions", () => {
+  const options = () => ({ homeDir: home, all: true, yes: true });
+  const native = () => path.join(home, ".claude/skills/alpha");
+  const vaulted = () => path.join(resolveVaultDir(home), "claude/alpha");
+  function interruptManifest() {
+    const rename = fs.renameSync;
+    vi.spyOn(fs, "renameSync").mockImplementation((from, to) => {
+      if (to === resolveManifestPath(home))
+        throw Object.assign(new Error("disk full"), { code: "ENOSPC" });
+      return rename(from, to);
+    });
+  }
+  it.each(["move", "restore"])(
+    "reconciles a %s interrupted before publishing the manifest",
+    (action) => {
+      setup();
+      if (action === "restore") vaultMove(options());
+      interruptManifest();
+      const result = action === "move" ? vaultMove(options()) : vaultRestore(options());
+      vi.restoreAllMocks();
+      expect(result.ok).toBe(false);
+      expect(result.items[0]?.status).toBe("failed");
+      expect(result.items[1]?.status).toBe("skipped");
+      expect(result.items[0]?.operationId).toBeTruthy();
+      expect(vaultVerify({ homeDir: home })).toMatchObject({
+        ok: false,
+        operationId: result.items[0]?.operationId,
+      });
+      expect(() => vaultMove(options())).toThrow(/recover/);
+      expect(vaultRecover({ homeDir: home })).toMatchObject({
+        decision: "commit",
+        mode: "dry-run",
+      });
+      expect(vaultRecover(options())).toMatchObject({ ok: true, decision: "commit" });
+      expect(vaultRecover(options()).decision).toBe("none");
+      expect(vaultVerify({ homeDir: home }).ok).toBe(true);
+      vaultRestore(options());
+      expect(readSkill(native())).toContain("alpha skill");
+    },
+  );
+  it("leaves both copies intact if a path reappears before recovery", () => {
+    setup();
+    interruptManifest();
+    vaultMove(options());
+    vi.restoreAllMocks();
+    writeSkill(home, ".claude/skills/alpha", "name: alpha\ndescription: replacement");
+    expect(vaultRecover(options())).toMatchObject({ ok: false, decision: "conflict" });
+    expect(readSkill(native())).toContain("replacement");
+    expect(readSkill(vaulted())).toContain("alpha skill");
+  });
+  it("cancels a denied transfer only while the original still matches", () => {
+    setup();
+    const rename = fs.renameSync;
+    vi.spyOn(fs, "renameSync").mockImplementation((from, to) => {
+      if (from === native()) throw Object.assign(new Error("denied"), { code: "EACCES" });
+      return rename(from, to);
+    });
+    expect(vaultMove(options()).ok).toBe(false);
+    expect(vaultRecover({ homeDir: home }).decision).toBe("cancel");
+    fs.appendFileSync(path.join(native(), "SKILL.md"), "edited");
+    expect(vaultRecover(options()).decision).toBe("conflict");
+    expect(readSkill(native())).toContain("edited");
+  });
+  it("refuses a second writer while the first owns the vault", () => {
+    setup();
+    const rename = fs.renameSync;
+    let attempted = false;
+    vi.spyOn(fs, "renameSync").mockImplementation((from, to) => {
+      if (from === native()) {
+        attempted = true;
+        const writer = spawnSync(
+          process.execPath,
+          [
+            "--import",
+            "tsx",
+            "--input-type=module",
+            "-e",
+            `
+          import {vaultMove} from "./src/vault.ts";
+          try{vaultMove({homeDir:process.argv[1],all:true,yes:true});}
+          catch(error){if(/locked by an active operation/.test(error.message))process.exit(73);throw error;}
+        `,
+            home,
+          ],
+          { encoding: "utf8", timeout: 10000 },
+        );
+        expect(writer.status, writer.stderr).toBe(73);
+        expect(() => vaultRestore(options())).toThrow(/lock/i);
+        expect(() => vaultRecover(options())).toThrow(/lock/i);
+      }
+      return rename(from, to);
+    });
+    const first = vaultMove(options());
+    expect(first.changed, first.items[0]?.reason).toBe(2);
+    expect(attempted).toBe(true);
+  });
+  it("rejects redirected parents and manifest paths outside agent roots", () => {
+    setup();
+    vaultMove(options());
+    fs.renameSync(path.join(home, ".claude/skills"), path.join(home, "other"));
+    fs.symlinkSync(path.join(home, "other"), path.join(home, ".claude/skills"), "junction");
+    expect(() => vaultRestore(options())).toThrow(/unsafe|link/i);
+    const manifest = loadManifest(resolveManifestPath(home));
+    const first = manifest.entries[0];
+    if (!first) throw new Error("Expected a manifest entry");
+    first.originalPath = path.join(home, "other", "alpha");
+    fs.writeFileSync(resolveManifestPath(home), JSON.stringify(manifest));
+    expect(() => vaultRestore(options())).toThrow(/path/i);
+    expect(exists(path.join(home, "other", "alpha"))).toBe(false);
+  });
+});
+
+describe("vault lifecycle drills", () => {
+  it("recovers after the writer exits between rename and manifest update", () => {
+    setup();
+    const child = spawnSync(
+      process.execPath,
+      [
+        "--import",
+        "tsx",
+        "--input-type=module",
+        "-e",
+        `
+      import fs from 'node:fs';
+      import {vaultMove} from './src/vault.ts';
+      const rename=fs.renameSync;
+      fs.renameSync=(from,to)=>{
+        rename(from,to);
+        if(from===process.argv[2])process.exit(71);
+      };
+      vaultMove({homeDir:process.argv[1],all:true,yes:true});
+    `,
+        home,
+        path.join(home, ".claude/skills/alpha"),
+      ],
+      { encoding: "utf8", timeout: 15000 },
+    );
+    expect(child.status, child.stderr).toBe(71);
+    expect(vaultVerify({ homeDir: home })).toMatchObject({ ok: false, lock: "stale" });
+    expect(() => vaultMove({ homeDir: home, all: true, yes: true })).toThrow(/stale/i);
+    expect(vaultRecover({ homeDir: home })).toMatchObject({ lock: "stale", decision: "commit" });
+    expect(vaultRecover({ homeDir: home, yes: true })).toMatchObject({
+      ok: true,
+      decision: "commit",
+    });
+    expect(vaultVerify({ homeDir: home })).toMatchObject({ ok: true, checked: 1, lock: "free" });
+    expect(vaultRestore({ homeDir: home, all: true, yes: true }).changed).toBe(1);
+  });
+
+  it("reports partial staged copies after ENOSPC and keeps the native tree", () => {
+    setup();
+    const source = path.join(home, ".claude/skills/alpha");
+    const before = hashPath(source);
+    const rename = fs.renameSync;
+    vi.spyOn(fs, "renameSync").mockImplementation((from, to) => {
+      if (from === source) throw Object.assign(new Error("EXDEV"), { code: "EXDEV" });
+      return rename(from, to);
+    });
+    vi.spyOn(fs, "cpSync").mockImplementationOnce((_, stage) => {
+      fs.mkdirSync(stage);
+      throw Object.assign(new Error("ENOSPC"), { code: "ENOSPC" });
+    });
+    expect(vaultMove({ homeDir: home, all: true, yes: true }).ok).toBe(false);
+    expect(hashPath(source)).toBe(before);
+    expect(exists(path.join(resolveVaultDir(home), "claude/alpha"))).toBe(false);
+    expect(vaultRecover({ homeDir: home, yes: true })).toMatchObject({
+      decision: "conflict",
+      reason: expect.stringContaining(".hhh-stage-"),
+    });
+  });
+
+  it("refuses to follow a substituted source during cross-device copying", () => {
+    setup();
+    const source = path.join(home, ".claude/skills/alpha");
+    const original = path.join(home, "original");
+    const target = path.join(home, ".agents/skills/beta");
+    const before = hashPath(target);
+    const copy = fs.cpSync;
+    vi.spyOn(fs, "renameSync").mockImplementationOnce(() => {
+      throw Object.assign(new Error("EXDEV"), { code: "EXDEV" });
+    });
+    vi.spyOn(fs, "cpSync").mockImplementationOnce((from, to, opts) => {
+      copy(from, to, opts);
+      fs.renameSync(source, original);
+      fs.symlinkSync(target, source, "junction");
+    });
+    expect(() => movePath(source, path.join(home, "dst"), hashPath(source))).toThrow(/identity/);
+    expect(hashPath(target)).toBe(before);
+    expect(readSkill(original)).toContain("alpha skill");
+    expect(exists(path.join(home, "dst"))).toBe(false);
+  });
+
+  it("round trips 445 skill trees across five native roots with duplicate names", () => {
+    const before = new Map<string, string>();
+    for (const root of agentSkillRoots(home)) {
+      for (let i = 0; i < 89; i++) {
+        const dir = path.join(root.skillsDir, `skill-${i}`);
+        fs.mkdirSync(dir, { recursive: true });
+        fs.writeFileSync(
+          path.join(dir, "SKILL.md"),
+          `---\nname: skill-${i}\ndescription: ${root.agent}\n---\n`,
+        );
+        fs.writeFileSync(path.join(dir, "data.bin"), Buffer.from([0, 255, i]));
+        before.set(dir, hashPath(dir));
+      }
+    }
+    const options = { homeDir: home, all: true, yes: true };
+    const result = vaultMove(options);
+    expect(result.changed).toBe(445);
+    expect(new Set(result.items.map((item) => item.operationId)).size).toBe(445);
+    expect(discoverNativeSkills(home)).toHaveLength(0);
+    expect(vaultVerify(options)).toMatchObject({ ok: true, checked: 445 });
+    expect(vaultRestore(options).changed).toBe(445);
+    expect(discoverNativeSkills(home)).toHaveLength(445);
+    for (const [dir, hash] of before) expect(hashPath(dir)).toBe(hash);
+    expect(vaultVerify(options)).toMatchObject({ ok: true, checked: 0 });
+  }, 90000);
+});
+
+describe("vault recovery boundaries", () => {
+  it("declines to invent missing manifest history after an interruption", () => {
+    setup();
+    const opts = { homeDir: home, yes: true };
+    expect(vaultMove({ ...opts, skillIds: ["alpha"] }).changed).toBe(1);
+    const rename = fs.renameSync;
+    vi.spyOn(fs, "renameSync").mockImplementation((from, to) => {
+      if (to === resolveManifestPath(home)) throw new Error("interrupted");
+      return rename(from, to);
+    });
+    expect(vaultMove({ ...opts, skillIds: ["beta"] }).ok).toBe(false);
+    vi.restoreAllMocks();
+    fs.unlinkSync(resolveManifestPath(home));
+    expect(vaultRecover(opts)).toMatchObject({ ok: false, decision: "conflict" });
+    expect(vaultVerify(opts).operationId).toBeTruthy();
+  });
+  it("recovers a completed commit even when journal retirement failed", () => {
+    setup();
+    const opts = { homeDir: home, all: true, yes: true };
+    const unlink = fs.unlinkSync;
+    vi.spyOn(fs, "unlinkSync").mockImplementation((file) => {
+      if (String(file).endsWith(".transaction.json")) throw new Error("interrupted");
+      return unlink(file);
+    });
+    expect(vaultMove(opts).ok).toBe(false);
+    vi.restoreAllMocks();
+    expect(vaultRecover(opts)).toMatchObject({ ok: true, decision: "commit" });
+    expect(loadManifest(resolveManifestPath(home)).entries).toHaveLength(1);
+    expect(vaultRestore(opts).changed).toBe(1);
+  });
+  it("recovers an empty lock left after release without touching skill files", () => {
+    const lock = path.join(resolveVaultDir(home), ".vault-lock");
+    fs.mkdirSync(lock, { recursive: true });
+    expect(vaultRecover({ homeDir: home })).toMatchObject({ lock: "stale", decision: "none" });
+    expect(vaultRecover({ homeDir: home, yes: true }).ok).toBe(true);
+    expect(exists(lock)).toBe(false);
+  });
+  it("restores from the exact v0 backup after reverting an in-place migration", () => {
+    setup();
+    const opts = { homeDir: home, all: true, yes: true };
+    vaultMove(opts);
+    const file = resolveManifestPath(home);
+    const v0 = JSON.stringify({ ...loadManifest(file), version: 0 });
+    fs.writeFileSync(file, v0);
+    expect(vaultMove(opts).changed).toBe(0);
+    const backup = fs
+      .readdirSync(resolveVaultDir(home))
+      .find((name) => name.startsWith("manifest.json.bak-"));
+    if (!backup) throw new Error("Missing backup");
+    const bytes = fs.readFileSync(path.join(resolveVaultDir(home), backup));
+    expect(bytes.toString()).toBe(v0);
+    fs.writeFileSync(file, bytes);
+    expect(vaultVerify(opts)).toMatchObject({ ok: true, checked: 2 });
+    expect(vaultRestore(opts).changed).toBe(2);
   });
 });
