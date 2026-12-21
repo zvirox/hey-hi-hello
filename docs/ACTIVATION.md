@@ -9,9 +9,9 @@
   mismatched calls in `tests/opencode-hook.test.ts` and a local OpenCode session.
 - Use the scanner in `src/scanner.ts` for exact vault lookup. Test trust,
   duplicate names, disabled vaults and unchanged files. Update `SKILL.md`.
-- Recheck Antigravity and Cursor in temporary profiles. Pin the observed
+- Recheck Antigravity and Grok Build (formerly Cursor) in temporary profiles. Pin the observed
   versions and evidence levels in `src/adapters/capabilities.ts`. Cover
-  manual Cursor installation, unsupported hook behavior and Antigravity
+  manual Grok Build installation, unsupported hook behavior and Antigravity
   slash commands in `tests/cli.test.ts`. Keep the real Antigravity restart
   smoke in `tests/hosts/antigravity.ts` outside the default test run.
 - Run `npm run check` and record host limitations in VERIFICATION.md.
@@ -43,7 +43,7 @@
 
 ## Host support
 
-Checked on Linux on 2026-12-20. `capabilities.checkedClient` and
+The controlled Linux checks ran on 2026-12-20. `capabilities.checkedClient` and
 `checkedVersion` identify the client tested. `checkedEvidence` describes
 the strongest observation from that check. `file_discovery` means the host
 read the skill file, `model_request` means a fixture saw the body in an
@@ -60,7 +60,7 @@ the installed adapter consumes those events.
 | Codex CLI 0.179.0-alpha.5.1 · [skills](https://developers.openai.com/codex/skills/) · [hooks](https://developers.openai.com/codex/hooks/) | `SKILL.md`, `$skill-name` or `/skills` | Review the command in `/hooks` before relying on `UserPromptSubmit` stdout | Host supports `PostToolUse`. Router reports `not_verifiable`. |
 | OpenCode 2.6.4 · [skills](https://opencode.ai/docs/skills/) · [server plugin](https://opencode.ai/docs/build/plugins/server) | `SKILL.md`, `@skill-id` or native `skill` tool with `id` | Session prompt hook appends a hint and suggests exact native matches | Paired `execute.before` and `execute.after` callbacks can confirm a load. |
 | Antigravity CLI 1.6.1 · [skills](https://antigravity.google/docs/skills/) · [hooks](https://antigravity.google/docs/hooks/) | `SKILL.md`, `/skill-name` expanded into the model request | `PreInvocation` JSON and `injectSteps` | Host documents `PostToolUse`. The prompt adapter reports `not_verifiable`. |
-| Cursor desktop 3.35.11 (Grok Build) · [slash menu](https://cursor.com/changelog/2-4) · [skills](https://docs.grok.com/build/agents-window/skills) · [hooks](https://docs.grok.com/build/agents-window/hooks) | Global and workspace files read on startup. The documented `/skill-name` invocation requires a signed-in check. | `beforeSubmitPrompt` can block submission or display a message. No hint injection through this event. | Host documents `postToolUse`. Cursor stays manual with `not_verifiable`. |
+| Grok Build desktop 3.35.11 (formerly Cursor) · [skills](https://docs.grok.com/build/agents-window/skills) · [hooks](https://docs.grok.com/build/agents-window/hooks) | Startup read global and workspace files. A [live v1.2.0 run](VERIFICATION.md#grok-build-manual-entry) confirmed manual attachment and ranking. | `beforeSubmitPrompt` can block submission or display a message. No hint injection through this event. | Host documents `postToolUse`. Manual only with `not_verifiable`. |
 
 ### Repeat the Antigravity smoke test
 
@@ -79,13 +79,18 @@ to a loopback fixture and supplies a dummy key. Each prompt starts a fresh
 entry at each stage of install, refresh and hook removal. No model download
 or user profile is required. This test runs separately from Vitest.
 
-### Check the Cursor entry
+### Check the Grok Build entry
+
+The [renamed desktop app](https://grok.com/news/cursor-is-now-grok-build?full=1)
+uses the existing `cursor` agent ID. These steps cover the Agents Window.
+The [Terminal UI uses different skill directories](https://docs.grok.com/build/agents-window/skills).
 
 In a disposable profile, use `node dist/cli.js init --agents cursor`.
 The entry belongs at `~/.cursor/skills/hey-hi-hello/SKILL.md`. Restart
-the client and select `/hey-hi-hello` in the signed-in slash menu with
-a task that matches a known fixture. Record the client version, whether
-the menu offered the entry and whether it ran the generated rank command.
+desktop app and sign in. Type `/` in Agent chat and search for
+`hey-hi-hello`. Record the client version and capture the open menu before
+selecting the skill. Send a task that matches a known fixture and check
+whether the generated rank command ran.
 Check the selected ID against the same task passed to `rank --stdin --json`.
 A startup file read alone cannot establish that the entry ran.
 

@@ -7,7 +7,9 @@
 
 "Selected" does not mean "loaded": a hint block, a vault path, or a CLI
 exit code is not evidence the host agent loaded a skill or followed it.
-Host capabilities vary. Cursor remains manual pending verification.
+Host capabilities vary. Grok Build (formerly Cursor) supports [manual
+invocation](../VERIFICATION.md#grok-build-manual-entry). The adapter
+cannot verify subsequent file reads.
 
 ## Decision
 

@@ -3,7 +3,7 @@
 **Repository:** `https://github.com/zvirox/hey-hi-hello`  
 **Package:** `hey-hi-hello` (TypeScript / Node.js 20+ LTS)  
 **Aligned With:** `docs/PRD.md`, `docs/DISTRIBUTION.md`, `docs/ARCHITECTURE.md`  
-**Status:** V2-P0 shipped in v1.0.1 (2026-12-09). V2-P1 hardening is included in v1.0.9 (2026-12-10). V2-P2 passed the v1.1.0 prerelease gate on 2026-12-12 (npm `next`). v1.2.0 (2026-12-19) promotes V2-P2 to `latest` and ships experimental opt-in V2-P3 hybrid ranking. Lexical `baseline` remains the default. Hybrid missed its blind recall and Hit@3 targets. V2-P4 has verified Antigravity CLI activation and Cursor file discovery. The maintainer deferred signed-in Cursor verification on 2026-12-21. [V2-P5](PROFILES.md) passed its local implementation checks on 2026-12-21. It is available in the source build. See [host verification](VERIFICATION.md#v2-p4-host-verification).
+**Status:** V2-P0 shipped in v1.0.1 (2026-12-09). V2-P1 hardening is included in v1.0.9 (2026-12-10). V2-P2 passed the v1.1.0 prerelease gate on 2026-12-12 (npm `next`). v1.2.0 (2026-12-19) promotes V2-P2 to `latest` and ships experimental opt-in V2-P3 hybrid ranking. Lexical `baseline` remains the default. Hybrid missed its blind recall and Hit@3 targets. V2-P4 verified Antigravity CLI activation and [manual routing in Grok Build (formerly Cursor)](VERIFICATION.md#grok-build-manual-entry). [V2-P5](PROFILES.md) passed its local implementation checks on 2026-12-21. It is available in the source build. See [host verification](VERIFICATION.md#v2-p4-host-verification).
 
 ---
 
@@ -83,7 +83,7 @@ Every phase must preserve these reconciled rules from the core specifications:
 ### Exit Criteria
 - `vault move --all` followed by `vault restore --all` is 100% lossless: unit/integration tests, plus a real 442-skill inventory where all 5,395 entries and 4,339 file hashes matched after restore. ✅
 - `init` passes both interactive TTY and non-TTY/CI fail-closed tests. ✅
-- Manual entry skill verification is tracked separately from automatic hooks. Codex ran the manual command with hooks disabled. OpenCode attached the skill with `@hey-hi-hello` in a live server with a local model stub. Claude Code and Antigravity CLI expanded native slash commands against loopback fixtures. Cursor read the entry at startup. Signed-in invocation is pending. See [Verification](VERIFICATION.md#v2-p4-host-verification).
+- Manual entry skill verification is tracked separately from automatic hooks. Codex ran the manual command with hooks disabled. OpenCode attached the skill with `@hey-hi-hello` in a live server with a local model stub. Claude Code and Antigravity CLI expanded native slash commands against loopback fixtures. Grok Build read the entry at startup and ran the attached skill in a live desktop session. See [Verification](VERIFICATION.md#v2-p4-host-verification).
 
 ---
 
@@ -98,8 +98,8 @@ Every phase must preserve these reconciled rules from the core specifications:
   - [x] Implement `prompt_injection` output returning top ranked skills (Vault/native paths follow once the vault exists).
 - [x] **Codex Hook (`src/hook-settings.ts`):** `init --hook codex` merges a `UserPromptSubmit` command hook into `~/.codex/hooks.json` (same event JSON and plain-stdout context contract as Claude Code, verified against the official Codex hooks docs 2026-12-07). Codex additionally requires the user to trust the hook via `/hooks`; `doctor` has a `hook (codex)` check that executes the wired command.
 - [x] **OpenCode Adapter (`src/opencode-hook.ts`):** `init --hook opencode` installs the local prompt-admission plugin. It ranks from the session workspace and appends the hint to the admitted prompt. Delivery and session deduplication were verified on installed OpenCode v2.4.5 with a loopback model stub. See [Verification](VERIFICATION.md#opencode-hooks-and-manual-skill-attachment).
-- [x] **Cursor & Antigravity Adapters:**
-  - [x] Cursor: investigated 2026-12-07 — its `beforeSubmitPrompt` hook output is `{continue, user_message}` only, with no way to inject context, so automatic routing cannot work through it; Cursor stays on the manual entry skill (documented, not an oversight).
+- [x] **Grok Build (formerly Cursor) & Antigravity Adapters:**
+  - [x] Grok Build uses the manual entry. The 2026-12-07 check found that `beforeSubmitPrompt` can allow or block a prompt and show a message, but cannot inject a hint.
   - [x] Antigravity: `PreInvocation` adapter built 2026-12-08 against the official hooks contract (`~/.gemini/config/hooks.json`, JSON `injectSteps`); verified end-to-end at CLI level (install, execute, dedupe) and live in a real Antigravity session the same day after an app restart (injected hint block pointing at vault paths; hook-state record written). Since then a first-class agent: entry-skill install/discovery/`doctor` include it, and the vault covers its symlink farm including links dangling after the shared store was vaulted (verified on the maintainer machine 2026-12-08: 216 links vaulted, entry kept). The installed hook initially pointed at the dev `dist/cli.js`; the 1.0.0 `update` refresh repointed it to the PATH binary (`hey-hi-hello hook --agent antigravity`, doctor-verified).
 - [x] **Recursion Prevention & Idempotency:** Add session-scoped routing state, unique routing event IDs, and bounded re-entry guards so injected prompts never loop. (Built 2026-12-08: marker refusal plus per-session prompt-hash dedupe, 50-injection cap, unique routing event ids, and 7-day state pruning in `~/.hey-hi-hello/hook-state/`; installs were already idempotent. See `docs/VERIFICATION.md`.)
 - [x] **Failure Recovery:** Ensure hook or ranking errors report cleanly and allow the host agent to proceed with the user's original task. (The hook is fail-silent: it prints nothing and exits `0` on any error.)
@@ -123,9 +123,9 @@ Every phase must preserve these reconciled rules from the core specifications:
 - [x] **Conditional Scaling Upgrades (Only if Benchmark Requires):** Evaluated 2026-12-08 (see `tests/benchmarks/README.md`).
   - [x] Local semantic embeddings: **evaluated, deferred** — curated-prompt recall is 99% with the keyword scorer; embeddings would cost a model download/runtime dependency against the zero-native/no-network invariants for a gap that lives in messy-phrasing coverage, not curated ranking. Revisit if held-out top-3 stays below 50% after keyword tuning.
   - [x] Node's built-in `node:sqlite`: **not triggered** — reference inventory is 275 skills, far below the ~1,000-skill trigger; JSON index is sufficient.
-- [x] **Additional Automatic Hooks:** Expand automatic routing to Codex, Cursor, and Antigravity if their official APIs support reliable prompt interception.
+- [x] **Additional Automatic Hooks:** Expand automatic routing to Codex, Grok Build, and Antigravity if their official APIs support reliable prompt interception.
   - [x] Codex: done (see the Phase 2 Codex Hook task).
-  - [x] Cursor: investigated 2026-12-07 — its prompt hook cannot inject context, so no adapter is possible through it; documented no-go, manual fallback remains.
+  - [x] Grok Build retains manual routing. The [prompt hook](https://docs.grok.com/build/agents-window/hooks) cannot inject context.
   - [x] Antigravity: adapter built 2026-12-08 against the official `PreInvocation` contract (see Phase 2); live-verified 2026-12-08 after an app restart.
 
 ### Exit Criteria
@@ -166,7 +166,7 @@ Every phase must preserve these reconciled rules from the core specifications:
 
 ### Analysis against the v1.0.0 codebase
 
-**Already shipped — extend, do not rebuild:** the lexical (coverage-based, not BM25) ranker with the 0–100 bands and 55 floor; `AgentAdapter` contract + registry and hook adapters for Claude Code/Codex/OpenCode/Antigravity (Cursor manual by contract); session recursion guards (marker refusal, prompt-hash dedupe, 50-injection cap, unique event IDs); reversible vault with dry-run default, content hashes, and the v0→v1 manifest migration chain; `update` command with install-method detection and exact-version upgrades; entry-skill version stamps + `doctor` freshness check + offline `init --refresh`; tuning/validation/benchmark evaluation harnesses.
+**Already shipped — extend, do not rebuild:** the lexical (coverage-based, not BM25) ranker with the 0–100 bands and 55 floor; `AgentAdapter` contract + registry and hook adapters for Claude Code/Codex/OpenCode/Antigravity (Grok Build manual by contract); session recursion guards (marker refusal, prompt-hash dedupe, 50-injection cap, unique event IDs); reversible vault with dry-run default, content hashes, and the v0→v1 manifest migration chain; `update` command with install-method detection and exact-version upgrades; entry-skill version stamps + `doctor` freshness check + offline `init --refresh`; tuning/validation/benchmark evaluation harnesses.
 
 **Confirmed gaps — 1.0.1 hotfix first (verified in code 2026-12-09):**
 - Entry skill runs `rank "<task>"` in double quotes: task text containing `$(...)` is executed by the shell mediation of the agent. No `rank --stdin` exists yet. (Hook path unaffected — JSON on stdin.)
@@ -248,8 +248,9 @@ The [v1.2.0 release evaluation](https://github.com/zvirox/hey-hi-hello/releases/
 - [x] Record native discovery, invocation, prompt interception, context injection, tool events and verification for all five hosts in [the capability matrix](ACTIVATION.md) and `agents --json`. Distinguish documented support from local hook registration.
 - [x] Exercise Claude Code and Codex native mentions and automatic hints in isolated CLI sessions, including Codex hook review and restart. Verify OpenCode's native skill tool against its host catalog and paired tool events.
 - [x] Verify Antigravity CLI 1.6.1 `PreInvocation` hints and native `/hey-hi-hello` expansion in real CLI sessions using a local provider fixture.
-- [x] Compare Cursor documentation with the installed desktop client. Verify global and project skill discovery, entry refresh and the generated rank command. Keep automatic hooks unsupported.
-- [ ] Confirm `/hey-hi-hello` appears and runs in a signed-in Cursor session. [The manual check](ACTIVATION.md#check-the-cursor-entry) was deferred by the maintainer on 2026-12-21. It does not block V2-P5.
+- [x] Compare Grok Build documentation with the installed desktop client. Verify global and project skill discovery, entry refresh and the generated rank command. Keep automatic hooks unsupported.
+- [x] Verify manual invocation in a signed-in Grok Build desktop session. The [2026-12-21 run](VERIFICATION.md#grok-build-manual-entry) showed the attached v1.2.0 skill running the ranker.
+- [ ] Confirm `/hey-hi-hello` in the [open slash menu](ACTIVATION.md#check-the-grok-build-entry). The live screenshot shows the skill after selection.
 - [x] Report timestamped `discovered`, `selected`, `invocation_requested`, `loaded_verified`, `not_verifiable`, `failed` and `skipped` events with evidence. Only matching host tool results can verify a load.
 - [x] Keep vaulted files in place. Use permitted direct reads and exact `inventory --vault-id <id> --json` lookup for an explicitly named vault skill after abstention. Preserve recursion and duplicate guards.
 - [x] Test local package installation, refresh from published v1.2.0 and removal for all four automatic adapters in temporary Linux profiles.
@@ -344,7 +345,7 @@ Denominators are defined per metric (Hit@3 over positive tasks; precision = rele
 - [x] GitHub private vulnerability reporting enabled (verified via GitHub API 2026-12-09); 72-hour acknowledgment / 30-day decision promises confirmed by the maintainer (2026-12-07) and kept in `SECURITY.md`.
 - [x] Approve or decline the 1.0.1 hotfix release and its npm publish (approved by the maintainer 2026-12-09; released as v1.0.1).
 - [x] Maintainer approved the explicit model installer, narrow CI exception and temporary downloads for testing on 2026-12-12. Routing remains offline.
-- [x] Refresh `overview.md` and any marketing material (done 2026-12-09): `update` exists, four hook adapters (+ manual Cursor), the precise network statement (+ model-install path if V2-P3 ships), and the four labelled accuracy numbers instead of a single figure.
+- [x] Refresh `overview.md` and any marketing material (done 2026-12-09): `update` exists, four hook adapters (+ manual Grok Build), the precise network statement (+ model-install path if V2-P3 ships), and the four labelled accuracy numbers instead of a single figure.
 
 ### Execution rules for V2 work
 

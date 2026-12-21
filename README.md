@@ -107,7 +107,7 @@ hey-hi-hello init --yes
 ```
 
 That installs a small entry skill into every coding agent it finds (Claude
-Code, Codex, OpenCode, Cursor, Antigravity). In Codex, mention
+Code, Codex, OpenCode, Grok Build and Antigravity). In Codex, mention
 `$hey-hi-hello` or use `/skills`. In OpenCode, attach `@hey-hi-hello` through
 the skill picker. In Claude Code and Antigravity CLI, use `/hey-hi-hello`.
 
@@ -130,8 +130,12 @@ Codex gets the same treatment: `hey-hi-hello init --hook codex` merges a
 you to review and trust it via `/hooks`). `hey-hi-hello init --hook opencode`
 installs a small local OpenCode plugin that appends the same hint block to
 admitted prompts. Antigravity gets the same via `init --hook antigravity`
-(its `PreInvocation` hook injects through JSON steps). Cursor uses the
-manual entry skill.
+(its `PreInvocation` hook injects through JSON steps).
+
+In [Grok Build (formerly Cursor)](https://grok.com/news/cursor-is-now-grok-build?full=1),
+attach **Hey Hi Hello** to your message in the desktop Agents Window.
+To find it, [type `/` and search for `hey-hi-hello`](https://docs.grok.com/build/agents-window/skills).
+The installer still uses `cursor` and writes to `~/.cursor/skills/`.
 
 After `hey-hi-hello init --hook claude`, just type your task normally:
 
@@ -156,7 +160,7 @@ installed.
 | Claude Code | `init --yes` / `init --hook claude` | Yes, via its `UserPromptSubmit` hook |
 | Codex | `init --yes` | Yes, via its `UserPromptSubmit` hook (`init --hook codex`; trust it via `/hooks` in Codex) |
 | OpenCode | `init --yes` | Yes, via a local plugin (`init --hook opencode`) |
-| Cursor | `init --agents cursor` | Manual only. The documented `/hey-hi-hello` menu needs [signed-in verification](docs/VERIFICATION.md#antigravity-and-cursor-follow-up). |
+| Grok Build (formerly Cursor) | `init --agents cursor` | Manual only. [Desktop attachment and ranking verified](docs/VERIFICATION.md#grok-build-manual-entry). |
 | Antigravity | `init --yes` | Yes, via its `PreInvocation` hook (`init --hook antigravity`) |
 
 ## Commands

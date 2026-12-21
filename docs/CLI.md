@@ -258,13 +258,16 @@ or `config_error`). `configured` means the hook was registered. Confirm hook
 trust and live delivery in the host agent.
 
 In `agents --json`, `checkedClient`, `checkedVersion` and `checkedEvidence`
-describe the last recorded host test. Cursor's `file_discovery` records
-startup reads. Antigravity CLI's `model_request` records native body
+describe the controlled host tests. For Grok Build desktop (formerly
+Cursor), `file_discovery` records startup reads. A [separate manual
+run](VERIFICATION.md#grok-build-manual-entry) confirmed entry invocation.
+Antigravity CLI's `model_request` records native body
 expansion. Neither confirms a load for the current prompt.
 
 `hook --agent cursor` and other explicitly unsupported hosts exit silently
 without reserving a session slot. Omitting `--agent` preserves the legacy
-prompt hook. To install Cursor's manual entry use `init --agents cursor`.
+prompt hook. To install the Grok Build desktop entry, use `init --agents cursor`.
+The agent ID and `~/.cursor/skills/` path are unchanged.
 
 The [activation contract](ACTIVATION.md) describes `rank --json` events,
 OpenCode tool evidence, Codex trust and named vault lookup. Ordinary

@@ -31,8 +31,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Hooks now respect dependency and token limits. Selection detects cycles
   between sibling dependencies and continues past oversized groups.
 
-- Explicitly unsupported hook hosts such as Cursor now exit silently. The
+- Explicitly unsupported hook hosts such as Grok Build (formerly Cursor) now exit silently. The
   change preserves manual entry installation and calls without `--agent`.
+
+### Documentation
+
+- Recorded [manual routing in Grok Build desktop](docs/VERIFICATION.md#grok-build-manual-entry)
+  with v1.2.0. The installer still uses `init --agents cursor` and `~/.cursor/skills/`.
 
 ## [1.2.0] — 2026-12-19
 

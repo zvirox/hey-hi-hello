@@ -55,7 +55,8 @@ billed savings and cache behavior were not measured.
 
 On 2026-12-20, Linux x64 with Node 26.15.0 tested the unreleased source
 build against v1.2.0 (`552bf01`). The [activation contract](ACTIVATION.md)
-defines the states. The maintainer deferred signed-in Cursor verification on 2026-12-21.
+defines the states. A [separate live desktop run](#grok-build-manual-entry)
+on 2026-12-21 exercised the published v1.2.0 entry.
 
 ### Reproducing the host checks
 
@@ -75,7 +76,7 @@ configuration or real provider credentials were used.
 | Claude Code 2.1.353 | `claude -p --no-session-persistence --model sonnet --max-turns 1` sent the hint without the body for the ordinary prompt. `/quasar-photometry` included the body without a duplicate hint. |
 | OpenCode 2.6.4 | `opencode run --standalone -m fixture/sample --format json` sent the hint first. The stub requested the native `skill` tool with `id=quasar-photometry`. The next request contained the unique body marker. The completed tool result's `part.state.metadata.metadata.heyHiHello.activation` recorded `discovered → selected → invocation_requested → loaded_verified`. |
 | Antigravity CLI 1.6.1 | A real `agy --no-server` session delivered the hint for an ordinary prompt and expanded both native slash commands against the local Gemini fixture. Desktop package 2.42.0-2 was not used for these results. |
-| Cursor desktop 3.35.11 (Grok Build) and CLI 2026.12.15-99da7c2 | Desktop startup read the global entry and both fixture skills. The desktop required login for AI features and the CLI required authentication to create a session. |
+| Grok Build desktop 3.35.11 (formerly Cursor) and Cursor CLI 2026.12.15-99da7c2 | Desktop startup read the global entry and both fixture skills. The desktop required login for AI features and the CLI required authentication to create a session. |
 
 Codex and Claude Code exposed the body to the fixture provider. Their
 routing adapters only see prompt submission and still report
@@ -83,7 +84,7 @@ routing adapters only see prompt submission and still report
 stub's request. Regression tests rejected replayed calls, mismatches,
 errors, truncation, empty wrappers and a heading with only a directory footer.
 
-### Antigravity and Cursor follow-up
+### Antigravity and Grok Build follow-up
 
 Antigravity used its [custom Gemini endpoint](https://antigravity.google/docs/install/?tab=cli)
 with a dummy key and loopback responses. The [repeatable test](ACTIVATION.md#repeat-the-antigravity-smoke-test)
@@ -101,29 +102,54 @@ probe produced a `/plan` prefix, which the slash guard skipped. Use an
 ordinary prompt for the hint check. The router sees only `PreInvocation`
 and cannot independently verify the later request.
 
-Cursor's official Linux desktop package presented itself as Grok Build.
+[Cursor became Grok Build](https://grok.com/news/cursor-is-now-grok-build?full=1)
+on 2026-11-30. The desktop integration retains the agent ID `cursor`.
 In a temporary home on a private virtual display, Linux inotify recorded
 opens and reads of `~/.cursor/skills/hey-hi-hello/SKILL.md`, a second user
 skill and a workspace `.cursor/skills/` fixture during startup. A second
 launch reproduced the reads. Two control copies under `.cursor/off-path/`
-saw no reads. The [skill paths](https://docs.grok.com/build/agents-window/skills)
-and [manual slash menu](https://cursor.com/changelog/2-4) are documented.
+saw no reads. Grok Build documents both the [skill paths and slash menu](https://docs.grok.com/build/agents-window/skills).
 The [prompt hook](https://docs.grok.com/build/agents-window/hooks) cannot
 append a routing hint. The CLI now stays silent for `hook --agent cursor`.
 
-Refreshing the v1.2.0 Cursor entry and running its generated command
+Refreshing the v1.2.0 Grok Build entry and running its generated command
 separately selected `quasar-photometry` and ended in `not_verifiable`.
 The signed-out desktop showed a login screen. Cursor CLI's ACP
-`session/new` returned “Authentication required”. These checks establish
-file discovery and command behavior separately. The [signed-in check](ACTIVATION.md#check-the-cursor-entry)
-is still needed to connect them.
+`session/new` returned “Authentication required”. These isolated checks
+established file discovery and command behavior separately.
+
+### Grok Build manual entry
+
+**Passed on 2026-12-21.** The maintainer supplied a desktop screenshot
+(`Screenshot_20261221_115828.png`) and the completed response. The message
+shows **Hey Hi Hello** attached to “explain this skill”. The activity log
+shows the ranking step followed by “Explored 4 files”. The response
+identifies the v1.2.0 entry at `~/.cursor/skills/hey-hi-hello/SKILL.md`
+and reports running `rank --stdin --json --top 3`. The screenshot shows
+Grok 4.7 as the model. It does not identify the desktop build.
+
+| Reported result | Value |
+| --- | --- |
+| Scan | 6 roots, 466 skills, 465 eligible, about 238 ms |
+| Diagnostics | 75 scan issues attributed to broken vault links, 112 duplicate skill IDs |
+| Selected in order | `scheduling-and-queue` (81), `explain-interface` (76), `create-skill` (68) |
+
+The entry ran and returned results. Ranking quality was mixed. The response
+identified `create-skill` as relevant and explained why the two higher
+scores were poor matches. These figures describe one local inventory.
+
+The screenshot shows the attached skill after selection. The [slash-menu
+check](ACTIVATION.md#check-the-grok-build-entry) still needs a view of the
+open picker. The file count alone cannot identify individual reads. The
+adapter continues to report `not_verifiable` for loads and `file_discovery`
+for the earlier controlled check. This run covers manual desktop use only.
 
 ### Installation, upgrades and regression checks
 
 - Installed the local npm tarball into a clean prefix. For Claude Code,
   Codex, OpenCode and Antigravity, `agents --json` showed
   `not_configured → configured → configured → not_configured` across
-  install, `init --refresh` and `init --hook <agent> --remove`. Cursor
+  install, `init --refresh` and `init --hook <agent> --remove`. Grok Build
   stayed unsupported for automatic routing.
 - Installed published v1.2.0 in a separate prefix. Refreshing its four
   registrations with the development package updated entry files and hook
@@ -140,8 +166,8 @@ is still needed to connect them.
   and enhanced at 50.0% on the 112-prompt set. Each retained one
   prohibited selection. The blind release set was left untouched.
 
-Cursor manual invocation is the remaining host check. Real Windows and macOS
-installations remain deferred. See [upgrade and rollback](ACTIVATION.md#vault-fallback-and-upgrade).
+Real Windows and macOS installations remain deferred.
+See [upgrade and rollback](ACTIVATION.md#vault-fallback-and-upgrade).
 
 ## V2-P3 writing and technical requests
 
@@ -698,7 +724,7 @@ On 2026-12-08 the headless Claude Code v2.1.337 manual probe received an
 authentication error. The prior automatic hook check is recorded above.
 The Cursor executable was unavailable in the test environment. Antigravity's
 desktop launcher exited before opening a testable window, so its manual
-probe was inconclusive. See the [later CLI and Cursor checks](#antigravity-and-cursor-follow-up).
+probe was inconclusive. See the [later CLI and Grok Build checks](#antigravity-and-grok-build-follow-up).
 
 ## Interactive `init` wizard in a real terminal
 

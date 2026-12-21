@@ -92,7 +92,7 @@ Coding agents store skills in user-home (`~`) and project-root (`.`) dot-directo
 | **Claude Code** | `~/.claude/skills/` | `.claude/skills/` | `~/.claude` exists |
 | **OpenAI Codex / Shared** | `~/.agents/skills/` | `.agents/skills/` | `~/.agents` exists |
 | **OpenCode** | `~/.config/opencode/skills/` | `.opencode/skills/` | `~/.config/opencode` exists |
-| **Cursor** | `~/.cursor/skills/` | `.cursor/skills/` | `~/.cursor` exists |
+| **Grok Build desktop** (formerly Cursor, ID `cursor`) | `~/.cursor/skills/` | `.cursor/skills/` | `~/.cursor` exists |
 | **Google Antigravity** | `~/.gemini/config/skills/` | Workspace skills dir | `~/.gemini/config` exists |
 
 ### Cross-Platform Safety Rules
