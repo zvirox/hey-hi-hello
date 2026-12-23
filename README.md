@@ -65,12 +65,9 @@ Your agent now reads just those two skills instead of all 163.
 
 ## How it saves tokens
 
-Your agent reads every installed skill's name and description on every turn,
-needed or not.
-
-The vault moves the skills you are not using out of your agent's folders. They
-stay on your machine, and one command puts everything back exactly where it
-was:
+An agent can spend context listing skill descriptions before it loads
+any instructions. The optional vault moves selected skills out of native
+folders and records their original paths for restoration.
 
 ```sh
 hey-hi-hello vault move --all      # dry run: shows exactly what would move
@@ -78,9 +75,12 @@ hey-hi-hello vault move --all --yes
 hey-hi-hello vault restore --all --yes
 ```
 
-One consequence to know before you vault: when routing finds no match for a
-task, it returns nothing — and a vaulted skill is then not visible to the
-agent at all. Keep skills you depend on in place with
+A skill available only through the vault can be missed when routing finds
+no match. A shared copy can still appear in OpenCode’s catalog after you
+vault an agent-specific link. The [OpenCode on-demand pilot](docs/PLAN.md#opencode-skills-on-demand)
+is approved for development and has yet to ship.
+
+Keep skills you depend on in place with
 `vault move --all --keep <ids...>`, and bring any single skill back with
 `vault restore <id>`. Results depend on how clearly your skills are
 described.

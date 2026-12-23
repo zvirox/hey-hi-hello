@@ -13,7 +13,7 @@
 The system is built around four core architectural pillars:
 
 1. **Single-Package, Zero-Native-Dependency Core:** One TypeScript package bundled via `tsup` into a fast ESM CLI (`dist/cli.js`), avoiding monorepo overhead and native C++ addons (such as `better-sqlite3`) that break `npx` on Windows.
-2. **The Skill Vault Pattern:** Separates a minimal native agent directory (containing only `hey-hi-hello` and a few pinned daily skills) from a local Vault (`~/.hey-hi-hello/vault/`) holding the rest of the library, eliminating the system-prompt token tax from a 100+ skill inventory.
+2. **The Skill Vault Pattern:** Moves selected native entries into a local vault. A shared copy may still appear in the host catalog. The [approved OpenCode pilot](PLAN.md#opencode-skills-on-demand) will control advertisement separately from storage.
 3. **Two-Mode Activation Contract:** Explicitly distinguishes between agents that support programmatic skill loading (`direct_api`) and agents that require injected instructions or CLI directives (`prompt_injection` / `cli_directive`).
 4. **Honest, Read-Only-by-Default Execution:** Discovery and ranking never mutate skill files or execute bundled scripts. Activation reports never claim a skill is "Verified" without evidence.
 

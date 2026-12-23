@@ -94,6 +94,33 @@ whether the generated rank command ran.
 Check the selected ID against the same task passed to `rank --stdin --json`.
 A startup file read alone cannot establish that the entry ran.
 
+## Planned OpenCode routing
+
+**Approved, pending implementation.** The [OpenCode pilot](PLAN.md#opencode-skills-on-demand)
+keeps the existing observer and adds two independent checks. First prove
+that an in-memory catalog change can hide descriptions while preserving
+native invocation and existing manual-only restrictions. Then prove the
+prompt hook can attach the requested ID through host permission checks.
+If a capability is missing, leave that feature off and report the limitation.
+
+| Input in the pilot | Expected behavior |
+| --- | --- |
+| Explicit skill name | Resolve before ranking. Request only that skill and its mandatory dependencies. |
+| Related skills or “all” | Search eligible candidates, then offer batches of up to three within 8,000 estimated tokens each. |
+| Ordinary prompt | At most one short hint when the hook is enabled. Automatic attachment needs separate opt-in and testing, with one primary plus dependencies within 4,000 estimated tokens. |
+
+Enforce the lower applicable limits and a cumulative 12,000 estimated
+tokens for router additions between confirmed context resets. Preserve
+the 10% estimation margin. Existing user selections count against the
+request without being added a second time. A named request cannot raise
+a limit. Keep the standing catalog measurement separate.
+
+The router entry and hook must share one decision. A request to attach
+is insufficient evidence for `loaded_verified`. Keep existing attachments
+intact. If a request conflicts with permission, a project restriction or
+budget, explain the conflict and add nothing. Never use a file read to
+bypass a host denial.
+
 ## Interpreting results
 
 `discovered` and `selected` describe the router's decision. A prompt hint

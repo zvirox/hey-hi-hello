@@ -73,6 +73,11 @@ before applying. Pins also protect native targets reached through chains
 of discovered links. Project ranking pins and global vault pins serve
 different purposes. Project files cannot authorize global moves.
 
+Vault pins protect folders from moves. Project pins guide ranking.
+The [planned OpenCode essentials](PLAN.md#opencode-skills-on-demand)
+govern description visibility separately. Moving an OpenCode link can
+leave a shared copy discoverable.
+
 A vaulted skill leaves its native folder. Restart the host to refresh
 its catalog. If routing misses, the host may no longer see the skill.
 A shared target can also affect another agent's links. Review the plan

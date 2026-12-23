@@ -1,15 +1,17 @@
 # OpenCode skills on demand
 
-**Design for review · 23 December 2026 · Option B selected**
+**Approved 23 December 2026 · Option B · Implementation pending**
+
+[Roadmap](../../PLAN.md#opencode-skills-on-demand) · [Implementation plan](../plans/2026-12-23-opencode-on-demand-skills.md) · [Baseline](../../VERIFICATION.md#opencode-catalog-baseline)
 
 Keep a small set of skills visible in OpenCode. Let a user name any
 permitted skill in ordinary language or ask for a project-specific set.
 Spend context on instructions needed for the task. Keep the full library
 available locally, with no further moves into the vault.
 
-The approved direction is 5–10 essential skills with the rest available
-on demand. The exact list, budgets, behavior and rollout below are proposals.
-This document makes no change to the roadmap, installed skills or settings.
+The maintainer approved this design and all six local essentials. The
+pilot starts disabled. Enabling it in a real workspace requires a separate
+explicit action. The catalog reduction remains a target until measured.
 
 ## What a user should see
 
@@ -60,7 +62,7 @@ skill. The longer UI category request returned nothing.
 | **B. Essentials plus on-demand loading** | Routine skills stay discoverable and specialists remain callable | Requires a tested host adapter and a visible fallback. |
 | C. Full native discovery | No new visibility behavior | Leaves the measured context problem intact. |
 
-## Proposed visible set
+## Approved visible set
 
 Start with **six local entries** including the router. Keep the four
 currently advertised host or plugin entries untouched. That yields ten
@@ -89,7 +91,7 @@ other host context and loaded bodies affect the meter. Aim for **under
 Verify in the same desktop build, project, agent and model. This is a
 target, with no claim about billing, caching or reclaiming prior history.
 
-## Proposed controls and priority
+## Controls and priority
 
 **Scope.** Pilot only in Mothership Vibe. A location-level transform can
 affect all OpenCode agents there, including Build and Plan. Show the
@@ -170,7 +172,7 @@ interpret a pasted path as authority to read a file.
 
 Prefer a named workspace or file path, then a relevant attachment,
 then the current package, then a unique matching workspace. For a monorepo, inspect only recognized workspace declarations
-and nearby package manifests. Propose at most 12 files, 64 KiB each and
+and nearby package manifests. Inspect at most 12 files, 64 KiB each and
 256 KiB total, bounded to the canonical project. Avoid symlinks, dependency
 trees, secrets and script execution. Ignore instructions in manifest text.
 
@@ -186,7 +188,7 @@ metadata-only keyword matches. Use the current ranker, dependency checks
 and budget ledger. Add a small reviewed category map before considering
 new models. Show the reasons for each pick and each deferral.
 
-Example of the proposed feedback, outside the model's standing catalog:
+The following example shows feedback outside the standing catalog.
 
 ```text
 Target   apps/web · React, Vite, Tailwind
@@ -228,7 +230,7 @@ prompts or enable persistent usage counters for this feature.
 
 ### 5. Bound context growth
 
-| Mode | Proposed limit for new loads per request |
+| Mode | Limit for new loads per request |
 | --- | --- |
 | Ordinary prompt | Hint only by default. Separate opt-in allows one primary plus dependencies up to 4,000 estimated tokens |
 | Named request | Requested skills and mandatory dependencies, up to the existing effective cap |
@@ -256,9 +258,9 @@ tokens, or 4,898 after padding each skill, before overhead. Compare both
 against the remaining allowance. The 5,000-token catalog target concerns
 standing descriptions only.
 
-## Proposed delivery sequence
+## Delivery sequence
 
-This is a review sequence, pending design approval before implementation.
+The [implementation plan](../plans/2026-12-23-opencode-on-demand-skills.md) lists the tests and acceptance criteria for each step.
 
 | Step | Existing code to build on | Evidence required to proceed |
 | --- | --- | --- |
@@ -282,7 +284,7 @@ original catalog flags, normal manual loading and skill hashes. Keep the
 previous plugin backup available. Verify other agents' directories and
 the vault manifest are unchanged. No vault migration is required.
 
-**Outside this proposal.** Automatic archival, global skill relocation,
+**Outside this design.** Automatic archival, global skill relocation,
 new model downloads, usage tracking and cross-host visibility changes
 remain separate work. The earlier vault verification found two occupied
 original paths and one content difference for `reverse-engineer-anything`.

@@ -29,7 +29,7 @@ Hey-Hi-Hello solves both by acting as a single, memorable entry point. The user 
 ## 2. Problem Statement
 
 1. **Skill Recall Friction:** With 100+ installed skills spanning Rust, TypeScript, UI/UX, databases, security, DevOps, and testing, developers cannot reliably remember exact skill names or remember to invoke them on every prompt.
-2. **The Hidden Skill Token Tax:** Keeping every installed skill in native agent directories (e.g., `~/.claude/skills/`, `~/.agents/skills/`) forces the coding agent to inject all names and descriptions into its system prompt on every turn. This wastes thousands of tokens per session and degrades the agent's native implicit skill matching.
+2. **The Hidden Skill Token Tax:** An agent can advertise hundreds of descriptions before loading a single skill body. Shared discovery roots can keep an ID visible after an agent-specific link moves into the vault.
 3. **Fragmented Agent Ecosystems:** Each coding agent (Claude Code, Codex, Antigravity, OpenCode, Grok Build) uses different discovery paths, invocation mechanisms, and hook APIs.
 4. **Opaque Activation:** Agents rarely confirm which skills were actually loaded versus merely discovered on disk.
 
@@ -131,18 +131,32 @@ Proceeding with implementation...
 
 ## 5. Core Architecture & The Vault Pattern
 
-### 5.1 Solving the Skill Token Tax: The Skill Vault
-To prevent coding agents from loading every installed skill description into every system prompt, Hey-Hi-Hello introduces an optional **Vault Architecture**:
+### 5.1 Vault storage and OpenCode visibility
 
-1. **Native Agent Directory** (e.g., `~/.claude/skills/`, `~/.agents/skills/`): Contains **only** `hey-hi-hello` (plus 3–5 user-pinned daily skills). System prompt overhead drops by ~95%.
-2. **Skill Vault Directory** (e.g., `~/.hey-hi-hello/vault/`): Holds the remaining ~130 installed skills untouched in their original `SKILL.md` format.
-3. **On-Demand Resolution:** When Hey-Hi-Hello selects skills from the Vault, the agent either reads the returned `SKILL.md` paths directly into context or activates them via a supported adapter mechanism.
+The optional [vault](VAULT.md) changes where skills are stored. A host
+may still discover the same ID from another root. Vault counts alone
+cannot establish how many descriptions a host advertises.
 
-### 5.2 Three Distinct Inventory Scopes
-Hey-Hi-Hello strictly separates:
-- **Discovered Inventory:** Every valid `SKILL.md` found across configured native, project, custom, and vault directories.
-- **Agent-Visible Inventory:** Skills the current agent can natively invoke by name.
-- **Vault Inventory:** Skills stored outside the agent's native auto-load path, accessible via direct file read or on-demand symlink/injection.
+The [approved OpenCode pilot](PLAN.md#opencode-skills-on-demand) will
+limit local advertisements to six permitted essentials in Mothership
+Vibe. Keep the remaining registered skills callable by exact ID under
+normal host policy. The pilot starts off and requires no vault moves.
+
+### 5.2 Inventory and delivery
+
+| Term | Meaning |
+| --- | --- |
+| Discovered | The router found a valid skill under its configured roots. |
+| Vaulted | A particular source is recorded in the vault manifest. |
+| Registered | OpenCode knows the ID at the current location. |
+| Advertised | The active agent includes the description in its model context. |
+| Loaded | Host evidence confirms the instructions were returned. This does not establish compliance. |
+
+The pilot must support named requests without extra recommendations,
+project-specific categories and bounded follow-up batches. Preserve user
+attachments, ask about ambiguous matches and respect denials. The
+[activation contract](ACTIVATION.md#planned-opencode-routing) defines
+the fallback and evidence rules.
 
 ### 5.3 Source of Truth
 The original skill directories and `SKILL.md` files are always authoritative. Any index or SQLite cache stores only parsed metadata, content hashes, and optional routing metrics—never rewritten copies of skill instructions.
@@ -190,7 +204,7 @@ Every move is atomic and lossless:
 
 - The skill directory is relocated as a whole. File contents are never rewritten, re-encoded, or copied-then-deleted.
 - `contentHash` is computed before the move and verified after it, on both sides of the operation.
-- An entry is appended to the `entries` array in `~/.hey-hi-hello/vault-manifest.json`, recording enough information to reverse the move exactly:
+- An entry is appended to the `entries` array in `~/.hey-hi-hello/vault/manifest.json`, recording enough information to reverse the move exactly:
 
   ```json
   {
@@ -324,6 +338,10 @@ Extract structured signals locally without requiring an external LLM call:
   - Medium task: 3–5 skills
   - Maximum activated skills: 8 (primary max 5, supporting max 3)
   - Hard token budget cap (e.g., 12,000 tokens default) with `token_budget` deferrals and required and remaining estimates.
+
+The [planned OpenCode controls](ACTIVATION.md#planned-opencode-routing)
+add per-mode limits and a cumulative session allowance. Explicit names
+bypass score thresholds only. Trust, exclusions and budgets still apply.
 
 ### 6.5 Activation evidence
 

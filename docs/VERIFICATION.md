@@ -7,6 +7,34 @@ hardware: Windows and macOS run in CI on every push, but nobody has installed
 the package on a real Mac or Windows machine yet. The maintainer deferred
 those real-device checks until after v1.0.0.
 
+## OpenCode catalog baseline
+
+**2026-12-23 · Before implementation.** The supplied Mothership Vibe
+screenshots showed 64k Skills tokens at 118–119k of 200k total context.
+The pasted catalog stopped inside entry 171. The project-scoped OpenCode
+2.6.7 `skill.list` response included all 171 IDs and 456 registrations.
+Of these, 435 had a description and allowed advertisement before
+agent-specific permissions. Four used host or plugin URIs.
+
+The installed router reported 44 native and 378 vaulted OpenCode entries.
+All 378 vaulted links still had shared targets. All 378 IDs appeared in
+the host catalog and 360 remained eligible for advertisement. These
+figures describe one inventory. The [approved pilot](PLAN.md#opencode-skills-on-demand)
+will preserve registrations and change visibility only.
+
+| Comparison | Evidence |
+| --- | --- |
+| 64k Skills tokens | Observed in an existing desktop session. A matched fresh-session baseline is still required. |
+| 66,250 → 760 tokens | Estimate for catalog entries using four characters per token on the supplied XML layout, comparing 435 eligible descriptions with six local and four host or plugin entries. Excludes the header and loaded bodies. |
+| Under 5,000 Skills tokens | Acceptance target. No enabled-session result yet. |
+
+For the pilot, compare fresh sessions using the same desktop build,
+workspace, agent, model and neutral first prompt. Record catalog counts,
+the meter before any specialist, the cost of one named load, the repeat
+request and latency. Repeat after restart and disablement. Check a second
+location, permissions, original flags, file hashes and the vault manifest.
+Record host request evidence separately from load confirmation.
+
 ## V2-P6 vault transactions
 
 On 2026-12-21, Linux x64 with Node 26.15.0 ran `npm run check`. Type

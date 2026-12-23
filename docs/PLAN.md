@@ -5,6 +5,10 @@
 **Aligned With:** `docs/PRD.md`, `docs/DISTRIBUTION.md`, `docs/ARCHITECTURE.md`  
 **Status:** V2-P0 shipped in v1.0.1 (2026-12-09). V2-P1 hardening is included in v1.0.9 (2026-12-10). V2-P2 passed the v1.1.0 prerelease gate on 2026-12-12 (npm `next`). v1.2.0 (2026-12-19) promotes V2-P2 to `latest` and ships experimental opt-in V2-P3 hybrid ranking. Lexical `baseline` remains the default. Hybrid missed its blind recall and Hit@3 targets. V2-P4 verified Antigravity CLI activation and [manual routing in Grok Build (formerly Cursor)](VERIFICATION.md#grok-build-manual-entry). [V2-P5](PROFILES.md) passed its local implementation checks on 2026-12-21. It is available in the source build. [V2-P6](VAULT.md) is in progress with local transfer and recovery checks passing. See [host verification](VERIFICATION.md#v2-p4-host-verification).
 
+**Approved on 2026-12-23.** [OpenCode skills on demand](#opencode-skills-on-demand)
+is a planned pilot alongside V2-P6. The existing vault work remains open.
+No release version or live enablement is implied by approval.
+
 ---
 
 ## 1. Non-Negotiable Engineering Invariants
@@ -278,6 +282,29 @@ The [v1.2.0 release evaluation](https://github.com/zvirox/hey-hi-hello/releases/
 - [ ] Verify native catalog visibility before move, after restart and after restore in each live host.
 
 **Exit gate:** byte-identical restoration on a 442+-skill fixture; crash-recovery and conflict tests pass; zero lost files; native-visibility implications verified per host.
+
+##### OpenCode skills on demand
+
+[Approved design](superpowers/specs/2026-12-23-opencode-on-demand-skills-design.md) · [Implementation plan](superpowers/plans/2026-12-23-opencode-on-demand-skills.md) · [Catalog baseline](VERIFICATION.md#opencode-catalog-baseline)
+
+Pilot in Mothership Vibe only, disabled by default. This work extends
+V2-P4 activation and V2-P5 budgeting without changing the vault or the
+existing V2-P6 exit gate. Keep the six local essentials visible when
+permitted. Leave host, plugin and remote registrations untouched.
+
+- [x] Approve option B and the six local IDs on 2026-12-23 — `hey-hi-hello`, `brainstorming`, `systematic-debugging`, `code-review-sensei`, `frontend-design` and `better-accessibility`.
+- [ ] **1. Verify the OpenCode API.** In a disposable location, hide one description, attach that skill by ID once, respect denials and reverse the change. Confirm a second location stays unchanged.
+- [ ] **2. Control visibility.** Add preview, explicit enable, status and disable. Report source counts and the affected agents. Preserve existing manual-only settings and all original skill files.
+- [ ] **3. Resolve named requests.** Recognize exact IDs, unique names and approved aliases before broad ranking. Respect exclusions and permissions. Never substitute an unrelated result or bypass a denial through the vault.
+- [ ] **4. Route by workspace and budget.** Detect the relevant package, batch related skills, support “load the rest” and prevent duplicate charges. Ordinary prompts keep a short hint by default when the hook is enabled.
+- [ ] **5. Verify delivery and rollback.** Coordinate the entry and hook, check host evidence, rerun evaluations and measure matched desktop sessions before enablement, after restart and after disablement.
+
+**Pilot acceptance.** Require fewer than 5,000 Skills tokens in a fresh
+session before specialist loading, zero extra skills on a single named
+request except mandatory dependencies, no repeated verified body, no
+new prohibited selections and no false load confirmations. Preserve
+original flags, other locations, skill hashes and the vault manifest.
+Record the desktop measurements separately from the catalog estimate.
 
 #### V2-P7 — Cross-platform validation & release engineering (1.6.0)
 
