@@ -2,7 +2,14 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { performance } from "node:perf_hooks";
-import { type AppConfig, DEFAULT_CONFIG, createTrustResolver, resolveVaultPath } from "./config.js";
+import {
+  type AppConfig,
+  DEFAULT_CONFIG,
+  createTrustResolver,
+  expandHome,
+  isInsideOrEqual,
+  resolveVaultPath,
+} from "./config.js";
 import {
   type CachedEntry,
   INDEX_VERSION,
@@ -63,10 +70,6 @@ interface SkillHit {
   filePath: string;
   root: DiscoveryRoot;
   viaSymlink: boolean;
-}
-
-function expandHome(value: string, home: string): string {
-  return value.replace(/^~(?=$|[\\/])/, home);
 }
 
 function samePath(left: string, right: string): boolean {
@@ -242,19 +245,7 @@ function resolveRoots(
 }
 
 export function isPathInsideAnyRoot(allowedRoots: string[], candidateRealPath: string): boolean {
-  const normalize = (value: string): string =>
-    process.platform === "win32" ? value.toLowerCase() : value;
-
-  // Both sides are canonical absolute paths, so a separator-aware prefix
-  // test is equivalent to the path.relative check (and far cheaper: this
-  // runs per file per root on the cold path).
-  const candidate = normalize(candidateRealPath);
-  return allowedRoots.some((root) => {
-    const base = normalize(root);
-    if (candidate === base) return true;
-    const prefix = base.endsWith(path.sep) ? base : base + path.sep;
-    return candidate.startsWith(prefix);
-  });
+  return allowedRoots.some((root) => isInsideOrEqual(root, candidateRealPath));
 }
 
 function collectSkillFiles(

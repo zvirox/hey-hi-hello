@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { agentSkillRoots } from "../src/init.js";
+import { withVaultLock } from "../src/vault-transaction.js";
 import {
   VAULT_MANIFEST_VERSION,
   discoverNativeSkills,
@@ -696,6 +697,39 @@ describe("vault recovery boundaries", () => {
     expect(vaultRecover({ homeDir: home, yes: true }).ok).toBe(true);
     expect(exists(lock)).toBe(false);
   });
+  it("reports lock contention when another process clears the stale lock first", () => {
+    const lock = path.join(resolveVaultDir(home), ".vault-lock");
+    fs.mkdirSync(lock, { recursive: true });
+    const rmdir = fs.rmdirSync;
+    vi.spyOn(fs, "rmdirSync").mockImplementationOnce(() => {
+      throw Object.assign(new Error("missing"), { code: "ENOENT" });
+    });
+    expect(() => withVaultLock(resolveVaultDir(home), true, () => true)).toThrow(/contention/i);
+    vi.restoreAllMocks();
+    rmdir(lock);
+  });
+
+  it("uses dir symlink type for relative links on win32 instead of junction", () => {
+    setup();
+    const link = path.join(home, ".claude/skills/rel-link");
+    fs.symlinkSync("../../.agents/skills/beta", link);
+    const original = Object.getOwnPropertyDescriptor(process, "platform");
+    const calls: Array<string | undefined> = [];
+    const symlink = fs.symlinkSync;
+    Object.defineProperty(process, "platform", { value: "win32", configurable: true });
+    vi.spyOn(fs, "symlinkSync").mockImplementationOnce((target, dest, type) => {
+      calls.push(typeof type === "string" ? type : undefined);
+      return symlink(target, dest, "dir");
+    });
+    try {
+      movePath(link, path.join(home, "dst-link"), hashPath(link), undefined, home);
+      expect(calls).toEqual(["dir"]);
+    } finally {
+      if (original) Object.defineProperty(process, "platform", original);
+      vi.restoreAllMocks();
+    }
+  });
+
   it("restores from the exact v0 backup after reverting an in-place migration", () => {
     setup();
     const opts = { homeDir: home, all: true, yes: true };

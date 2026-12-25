@@ -7,6 +7,7 @@ import { type AgentAdapter, getAgentAdapter } from "./adapters/index.js";
 import { bundledCliPath, currentNodePath, formatLocalInvocation, realFile } from "./executable.js";
 import { type HookChange, HookSettingsError } from "./hook-settings.js";
 import { MAX_SKILL_BYTES } from "./parser.js";
+import { backupPathWithStamp } from "./private-state.js";
 import type { AgentType } from "./types.js";
 
 import type { HookAgent } from "./adapters/types.js";
@@ -87,8 +88,6 @@ export interface InitOptions {
   /** Vault directory; defaults to `<home>/.hey-hi-hello/vault`. */
   vaultDir?: string;
   sourceSkillFile?: string;
-  /** Wire this agent's automatic hook. */
-  hook?: HookAgent;
   /** Wire several agents' automatic hooks (the wizard path). */
   hooks?: HookAgent[];
   /** Remove the requested hooks instead of installing them. */
@@ -231,7 +230,7 @@ export function runInit(options: InitOptions = {}): InitResult {
         ? options.agents.map((agent) => {
             const entry = AGENT_DIRECTORIES.find((candidate) => candidate.agent === agent);
             if (!entry) {
-              throw new Error(`Agent "${agent}" has no installer path in Phase 0.`);
+              throw new Error(`Agent "${agent}" has no installer path.`);
             }
             return {
               agent,
@@ -263,7 +262,7 @@ export function runInit(options: InitOptions = {}): InitResult {
     vaultStatus = existed ? "exists" : "created";
   }
 
-  const hookAgents = options.hooks ?? (options.hook !== undefined ? [options.hook] : []);
+  const hookAgents = options.hooks ?? [];
   const hooks: HookChange[] = [];
   const hookErrors: string[] = [];
   for (const agent of hookAgents) {
@@ -334,18 +333,6 @@ export interface InitRefreshResult {
 
 /** Most entry-skill backups kept per installed copy; older ones are pruned. */
 export const MAX_ENTRY_SKILL_BACKUPS = 3;
-
-/** Timestamped sibling backup path for an entry skill we are about to replace. */
-function backupEntrySkillPath(file: string): string {
-  const stamp = new Date().toISOString().replace(/[:.]/g, "-");
-  let candidate = `${file}.bak-${stamp}`;
-  let counter = 1;
-  while (fs.lstatSync(candidate, { throwIfNoEntry: false }) !== undefined) {
-    candidate = `${file}.bak-${stamp}-${counter}`;
-    counter++;
-  }
-  return candidate;
-}
 
 /** Keep only the newest MAX_ENTRY_SKILL_BACKUPS backups next to the entry file. */
 function pruneEntrySkillBackups(file: string): void {
@@ -493,7 +480,7 @@ function applyEntrySkill(
       throw new EntrySkillRefused("unrecognized entry skill");
 
     const temporary = `${file}.${randomUUID()}.tmp`;
-    const backupPath = backupEntrySkillPath(file);
+    const backupPath = backupPathWithStamp(file);
     const current = checkEntrySkillPath(homeDir, file);
     if (!current || !sameEntryFile(stat, current)) {
       throw new EntrySkillRefused("entry skill changed during inspection");

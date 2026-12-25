@@ -6,12 +6,10 @@ import {
   parseInvocation,
   resolvePackageScript,
 } from "./executable.js";
+import { backupPathWithStamp } from "./private-state.js";
 
 /** The prompt-submit event both Claude Code and Codex hooks use. */
 export const COMMAND_HOOK_EVENT = "UserPromptSubmit";
-
-/** Backwards-compatible alias for the Claude Code name of the same event. */
-export const CLAUDE_HOOK_EVENT = COMMAND_HOOK_EVENT;
 
 export class HookSettingsError extends Error {
   constructor(message: string) {
@@ -178,14 +176,8 @@ function detectIndent(raw: string | null): string | number {
 
 /** Timestamped so repeated edits never destroy the original file. */
 export function backupSettings(settingsPath: string, raw: string): string {
-  const stamp = new Date().toISOString().replace(/[:.]/g, "-");
-  let backupPath = `${settingsPath}.bak-${stamp}`;
-  let counter = 1;
-  while (fs.existsSync(backupPath)) {
-    backupPath = `${settingsPath}.bak-${stamp}-${counter}`;
-    counter++;
-  }
-  fs.writeFileSync(backupPath, raw, { encoding: "utf8", mode: 0o600 });
+  const backupPath = backupPathWithStamp(settingsPath);
+  fs.writeFileSync(backupPath, raw, { encoding: "utf8", mode: 0o600, flag: "wx" });
   return backupPath;
 }
 

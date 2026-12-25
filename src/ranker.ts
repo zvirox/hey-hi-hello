@@ -122,7 +122,12 @@ function selectWithinBudgets(
       deferred.push({ skill: item.skill, score: item.score, band, reason: "primary_limit" });
       continue;
     }
-    if (!isPrimary && item.evidence && item.evidence.facets.every((facet) => covered.has(facet))) {
+    if (
+      !isPrimary &&
+      item.evidence &&
+      item.evidence.facets.length > 0 &&
+      item.evidence.facets.every((facet) => covered.has(facet))
+    ) {
       deferred.push({ skill: item.skill, score: item.score, band, reason: "facet_covered" });
       continue;
     }
@@ -445,16 +450,19 @@ export function selectRanking(
   const prefs = options.profile?.effective;
   if (prefs && (prefs.pinned.length || prefs.technologies.length)) {
     // Reorder qualifying matches only. Preferences cannot create evidence.
+    const normalizeTech = (text: string): string =>
+      text
+        .toLowerCase()
+        .split(/[^a-z0-9.+#]+/u)
+        .map((token) => token.replace(/\.+$/g, ""))
+        .filter(Boolean)
+        .join(" ");
+    const wantedTech = prefs.technologies.map(normalizeTech).filter(Boolean);
     const priority = new Map(
       candidates.map(({ skill }) => {
         const pos = prefs.pinned.indexOf(skill.id);
-        const terms = new Set(
-          [skill.id, skill.name, ...skill.tags, skill.description]
-            .join(" ")
-            .toLowerCase()
-            .split(/[^a-z0-9.+#]+/u),
-        );
-        const preferred = prefs.technologies.some((tech) => terms.has(tech.toLowerCase()));
+        const text = ` ${normalizeTech([skill.id, skill.name, ...skill.tags, skill.description].join(" "))} `;
+        const preferred = wantedTech.some((tech) => text.includes(` ${tech} `));
         return [skill.id, pos >= 0 ? prefs.pinned.length - pos + 1 : Number(preferred)];
       }),
     );

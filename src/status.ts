@@ -1,11 +1,13 @@
 import fs from "node:fs";
 import os from "node:os";
+import path from "node:path";
 import {
   type AdapterPathOptions,
   type AgentCapabilities,
   getAgentAdapter,
 } from "./adapters/index.js";
 import { type AppConfig, DEFAULT_CONFIG, resolveConfigPath, resolveVaultPath } from "./config.js";
+import { type CachedEntry, loadIndex, resolveIndexPath } from "./index.js";
 import { agentSkillRoots } from "./init.js";
 import { estimateTokens } from "./parser.js";
 import type { AgentType } from "./types.js";
@@ -97,7 +99,31 @@ export function inspectRouting(
  * its name and description divided by four. This is an estimate, not a
  * tokenizer measurement, and is labeled as one everywhere it is shown.
  */
-export function estimateSkillTokens(skillDir: string): number {
+export function estimateSkillTokens(
+  skillDir: string,
+  cache?: ReadonlyMap<string, CachedEntry>,
+): number {
+  if (cache) {
+    const skillFile = path.join(skillDir, "SKILL.md");
+    const cached = cache.get(skillFile);
+    if (cached) {
+      try {
+        const stat = fs.lstatSync(skillFile);
+        if (
+          stat.isFile() &&
+          stat.dev === cached.dev &&
+          stat.ino === cached.ino &&
+          stat.size === cached.size &&
+          stat.mtimeMs === cached.mtimeMs &&
+          stat.ctimeMs === cached.ctimeMs
+        ) {
+          return estimateTokens(`${cached.name}${cached.description}`);
+        }
+      } catch {
+        // Fall back to reading the file directly.
+      }
+    }
+  }
   const { name, description } = readSkillSummary(skillDir);
   return estimateTokens(`${name}${description}`);
 }
@@ -137,17 +163,20 @@ export function collectStatus(
     }
   }
 
+  const cached = loadIndex(resolveIndexPath(homeDir));
+  const indexCache = cached ? new Map(cached.entries.map((item) => [item.file, item])) : undefined;
+
   for (const skill of discoverNativeSkills(homeDir)) {
     const status = entry(skill.agent);
     status.nativeSkills++;
-    status.nativeTokens += estimateSkillTokens(skill.path);
+    status.nativeTokens += estimateSkillTokens(skill.path, indexCache);
   }
 
   const manifest = loadManifest(resolveManifestPath(homeDir, vaultPath));
   for (const item of manifest.entries) {
     const status = entry(item.agent);
     status.vaultSkills++;
-    status.vaultTokens += estimateSkillTokens(resolveVaultSkillDir(item, manifest));
+    status.vaultTokens += estimateSkillTokens(resolveVaultSkillDir(item, manifest), indexCache);
   }
 
   const agents = Array.from(byAgent.values()).sort((left, right) =>

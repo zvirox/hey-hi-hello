@@ -1,7 +1,9 @@
+import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { OPEN_CODE_OBSERVER } from "./adapters/opencode-observer.js";
 import type { HookChange } from "./hook-settings.js";
+import { backupPathWithStamp } from "./private-state.js";
 
 /** Plugin id registered with OpenCode; also the on-disk directory name. */
 export const OPENCODE_PLUGIN_ID = "hey-hi-hello";
@@ -131,21 +133,14 @@ export function inspectOpenCodePackage(dir: string): boolean {
  * sibling would be discovered and loaded as a second copy of the plugin.
  */
 function backupDirPath(dir: string): string {
-  const stamp = new Date().toISOString().replace(/[:.]/g, "-");
   const backupsDir = path.join(path.dirname(path.dirname(dir)), "hey-hi-hello-backups");
-  let candidate = path.join(backupsDir, `${path.basename(dir)}.bak-${stamp}`);
-  let counter = 1;
-  while (fs.existsSync(candidate)) {
-    candidate = path.join(backupsDir, `${path.basename(dir)}.bak-${stamp}-${counter}`);
-    counter++;
-  }
-  return candidate;
+  return backupPathWithStamp(path.join(backupsDir, path.basename(dir)));
 }
 
 /**
- * Install (or refresh) the OpenCode plugin package. An existing directory
- * with different contents is renamed aside as a backup first — never
- * clobbered — and reported via `backupPath`.
+ * Install (or refresh) the OpenCode plugin package. New files are staged
+ * outside `plugins/` first, then swapped into place after backing up any
+ * existing directory so a write failure never leaves the plugin missing.
  */
 export function installOpenCodeHook(
   homeDir: string,
@@ -162,18 +157,36 @@ export function installOpenCodeHook(
     return { status: "unchanged", path: dir, agent: "opencode" };
   }
 
+  // Stage outside plugins/ so OpenCode never loads a partial temp copy.
+  const backupsDir = path.join(path.dirname(path.dirname(dir)), "hey-hi-hello-backups");
+  const stageDir = path.join(backupsDir, `.stage-${randomUUID()}`);
   let backupPath: string | undefined;
   let status: HookChange["status"] = "installed";
-  if (fs.existsSync(dir)) {
-    backupPath = backupDirPath(dir);
-    fs.mkdirSync(path.dirname(backupPath), { recursive: true });
-    fs.renameSync(dir, backupPath);
-    status = "updated";
+  fs.mkdirSync(stageDir, { recursive: true });
+  try {
+    fs.writeFileSync(path.join(stageDir, "package.json"), packageJson, {
+      encoding: "utf8",
+      mode: 0o600,
+    });
+    fs.writeFileSync(path.join(stageDir, "index.ts"), indexTs, {
+      encoding: "utf8",
+      mode: 0o600,
+    });
+    fs.mkdirSync(path.dirname(dir), { recursive: true });
+    if (fs.existsSync(dir)) {
+      backupPath = backupDirPath(dir);
+      fs.renameSync(dir, backupPath);
+      status = "updated";
+    }
+    try {
+      fs.renameSync(stageDir, dir);
+    } catch (err) {
+      if (backupPath !== undefined) fs.renameSync(backupPath, dir);
+      throw err;
+    }
+  } finally {
+    fs.rmSync(stageDir, { recursive: true, force: true });
   }
-
-  fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(packagePath, packageJson, { encoding: "utf8", mode: 0o600 });
-  fs.writeFileSync(indexPath, indexTs, { encoding: "utf8", mode: 0o600 });
   return {
     status,
     path: dir,

@@ -1,7 +1,14 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { DEFAULT_MIN_SCORE, rankSkills, scoreBand, tokenize } from "../src/ranker.js";
+import {
+  DEFAULT_MIN_SCORE,
+  prepareRanking,
+  rankSkills,
+  scoreBand,
+  selectRanking,
+  tokenize,
+} from "../src/ranker.js";
 import { splitIdentifiers } from "../src/task-envelope.js";
 import type { SkillRecord } from "../src/types.js";
 import { cleanup, makeTempDir } from "./helpers.js";
@@ -862,5 +869,76 @@ describe("nearMisses", () => {
     expect(ranked.selected).toHaveLength(0);
     expect(ranked.nearMisses).toHaveLength(2);
     expect(ranked.nearMisses[0]?.score).toBeGreaterThanOrEqual(ranked.nearMisses[1]?.score ?? 0);
+  });
+});
+
+describe("selection edge cases", () => {
+  it("does not defer a supporting hybrid candidate with empty facets as facet_covered", () => {
+    const candidate = skill({ id: "helper", name: "Helper", description: "Helpful notes" });
+    const prepared = prepareRanking("test", [candidate], { budgets: { maxContextTokens: 12000 } });
+    const out = selectRanking(prepared, [
+      {
+        skill: candidate,
+        score: 60,
+        matchedTerms: ["test"],
+        matchedFields: ["description"],
+        reason: "test",
+        evidence: { lexicalScore: 60, lexicalRank: 1, rrf: 1 / 61, facets: [], adjustment: 0 },
+      },
+    ]);
+
+    expect(out.selected.map((item) => item.skill.id)).toEqual(["helper"]);
+    expect(out.deferred).toEqual([]);
+  });
+
+  it("matches multi-word and punctuated profile technology preferences", () => {
+    const reactNative = skill({
+      id: "rn-ui",
+      name: "Mobile UI",
+      description: "Build React Native screens and navigation.",
+    });
+    const reactDot = skill({
+      id: "react-dot",
+      name: "Web UI",
+      description: "State tips when using React.",
+    });
+    const plain = skill({
+      id: "plain-ui",
+      name: "Plain UI",
+      description: "Build screens and navigation.",
+    });
+    const profile = {
+      project: "/tmp/proj",
+      file: "/tmp/proj/.hey-hi-hello.json",
+      status: "trusted" as const,
+      hash: "abc",
+      preferences: {},
+      effective: {
+        include: null,
+        exclude: [],
+        pinned: [],
+        technologies: ["React Native", "React"],
+        allowed_roots: null,
+        max_activated: 8,
+        max_context_tokens: 12000,
+        strict_trust: false,
+      },
+      reasons: [],
+    };
+    const result = rankSkills("Build screens and navigation", [plain, reactNative, reactDot], {
+      profile,
+      minScore: 0,
+    });
+    expect(result.selected[0]?.skill.id).toBe("rn-ui");
+
+    const dotProfile = {
+      ...profile,
+      effective: { ...profile.effective, technologies: ["React"] },
+    };
+    const dotResult = rankSkills("tips screens navigation", [plain, reactDot], {
+      profile: dotProfile,
+      minScore: 0,
+    });
+    expect(dotResult.selected[0]?.skill.id).toBe("react-dot");
   });
 });

@@ -3,7 +3,7 @@ import path from "node:path";
 import { PassThrough } from "node:stream";
 import { runInNewContext } from "node:vm";
 import ts from "typescript";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   installOpenCodeHook,
   opencodePluginDir,
@@ -160,6 +160,23 @@ describe("opencode plugin install/remove", () => {
       "// someone else's plugin\n",
     );
     expect(fs.readFileSync(path.join(dir, "index.ts"), "utf8")).toContain('id: "hey-hi-hello"');
+  });
+
+  it("keeps the existing plugin intact when staging the update fails", () => {
+    const first = installOpenCodeHook(home, ["hey-hi-hello"], "");
+    const dir = first.path;
+    const before = fs.readFileSync(path.join(dir, "index.ts"), "utf8");
+    const write = fs.writeFileSync;
+    vi.spyOn(fs, "writeFileSync").mockImplementation((file, data, opts) => {
+      if (String(file).endsWith("index.ts")) throw new Error("ENOSPC");
+      return write(file, data, opts);
+    });
+    try {
+      expect(() => installOpenCodeHook(home, ["node", "/new/cli.js"], "")).toThrow("ENOSPC");
+      expect(fs.readFileSync(path.join(dir, "index.ts"), "utf8")).toBe(before);
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 
   it("honors an XDG config home override", () => {

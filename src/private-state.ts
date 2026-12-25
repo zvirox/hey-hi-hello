@@ -1,6 +1,17 @@
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 
+export function backupPathWithStamp(basePath: string): string {
+  const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+  let candidate = `${basePath}.bak-${stamp}`;
+  let counter = 1;
+  while (fs.lstatSync(candidate, { throwIfNoEntry: false }) !== undefined) {
+    candidate = `${basePath}.bak-${stamp}-${counter}`;
+    counter++;
+  }
+  return candidate;
+}
+
 export function isOwned(stat: fs.Stats): boolean {
   const uid = process.getuid?.();
   return uid === undefined || stat.uid === uid;

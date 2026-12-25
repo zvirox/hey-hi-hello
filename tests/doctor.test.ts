@@ -88,6 +88,28 @@ describe("doctor vault check", () => {
     expect(vault?.status).toBe("ok");
     expect(vault?.detail).toContain("2 entries");
   });
+
+  it("fails vault check when a stale lock or pending transaction exists", () => {
+    const vaultDir = path.join(home, ".hey-hi-hello/vault");
+    fs.mkdirSync(path.join(vaultDir, ".vault-lock"), { recursive: true });
+    const stale = runDoctor({ homeDir: home }).checks.find((c) => c.name === "vault manifest");
+    expect(stale?.status).toBe("fail");
+    expect(stale?.detail).toContain("vault recover");
+
+    fs.rmdirSync(path.join(vaultDir, ".vault-lock"));
+    fs.writeFileSync(path.join(vaultDir, ".transaction.json"), "{}");
+    const pending = runDoctor({ homeDir: home }).checks.find((c) => c.name === "vault manifest");
+    expect(pending?.status).toBe("fail");
+    expect(pending?.detail).toContain("unfinished transaction");
+  });
+
+  it("reports unreadable entry skills as fail instead of crashing", () => {
+    fs.mkdirSync(path.join(home, ".claude/skills/hey-hi-hello/SKILL.md"), { recursive: true });
+    const report = runDoctor({ homeDir: home });
+    const check = report.checks.find((entry) => entry.name === "entry skill");
+    expect(check?.status).toBe("fail");
+    expect(check?.detail).toContain("unreadable entry skill");
+  });
 });
 
 describe("doctor config reporting", () => {

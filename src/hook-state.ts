@@ -7,6 +7,7 @@ import { resolveStateDir } from "./index.js";
 import { checkDirectory, isOwned, privateRead, privateReplace } from "./private-state.js";
 
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const STALE_LOCK_MS = 10_000;
 const MAX_SESSION_BYTES = 64 * 1024;
 const WAIT_CELL = new Int32Array(new SharedArrayBuffer(4));
 
@@ -62,12 +63,26 @@ function checkSessionPath(session: HookSession, create: boolean): boolean {
 
 function withLock<T>(lock: string, timeoutMs: number, task: () => T): T | undefined {
   const deadline = performance.now() + timeoutMs;
+  let clearedStale = false;
   for (;;) {
     try {
       fs.mkdirSync(lock, { mode: 0o700 });
       break;
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+      if (!clearedStale) {
+        const stat = fs.lstatSync(lock, { throwIfNoEntry: false });
+        if (stat?.isDirectory() && Date.now() - stat.mtimeMs > STALE_LOCK_MS) {
+          clearedStale = true;
+          try {
+            fs.rmdirSync(lock);
+          } catch (removeError) {
+            const code = (removeError as NodeJS.ErrnoException).code;
+            if (code !== "ENOENT" && code !== "ENOTEMPTY" && code !== "EEXIST") throw removeError;
+          }
+          continue;
+        }
+      }
       const remaining = deadline - performance.now();
       if (remaining <= 0) return undefined;
       Atomics.wait(WAIT_CELL, 0, 0, Math.min(5, remaining));

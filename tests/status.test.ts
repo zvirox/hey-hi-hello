@@ -131,6 +131,40 @@ describe("estimateSkillTokens", () => {
     // "alpha" (5) + 32 characters = 37 -> ceil(37 / 4) = 10.
     expect(estimateSkillTokens(path.dirname(dir))).toBe(10);
   });
+
+  it("reuses a matching index cache entry without reading SKILL.md", () => {
+    const file = writeSkill(home, ".claude/skills/alpha", "name: alpha\ndescription: alpha");
+    const stat = fs.lstatSync(file);
+    const cache = new Map([
+      [
+        file,
+        {
+          file,
+          sourcePath: path.dirname(file),
+          rootPath: path.dirname(path.dirname(file)),
+          size: stat.size,
+          mtimeMs: stat.mtimeMs,
+          ctimeMs: stat.ctimeMs,
+          dev: stat.dev,
+          ino: stat.ino,
+          contentHash: `sha256:${"0".repeat(64)}`,
+          id: "alpha",
+          name: "alpha",
+          description: "cached description value!",
+          tags: [],
+          estimatedTokens: 8,
+          extraFrontmatter: {},
+        },
+      ],
+    ]);
+    const spy = vi.spyOn(fs, "readFileSync");
+    try {
+      expect(estimateSkillTokens(path.dirname(file), cache)).toBe(8);
+      expect(spy).not.toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
+  });
 });
 
 describe("formatTokens", () => {

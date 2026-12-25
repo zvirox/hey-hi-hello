@@ -19,7 +19,14 @@ import { HOOK_MARKER } from "./hook.js";
 import { INDEX_FILE_NAME, loadIndex, resolveStateDir } from "./index.js";
 import { agentSkillRoots, packageVersion, parseEntryStamp } from "./init.js";
 import type { AgentType } from "./types.js";
-import { hashPath, loadManifest, pathExists, resolveManifestPath } from "./vault.js";
+import { vaultLock } from "./vault-transaction.js";
+import {
+  hashPath,
+  loadManifest,
+  pathExists,
+  resolveManifestPath,
+  resolveVaultDir,
+} from "./vault.js";
 
 export type DoctorStatus = "ok" | "warn" | "fail";
 
@@ -165,7 +172,13 @@ function checkEntrySkills(homeDir: string, cwd: string, pathEnv: string): Doctor
       continue;
     }
     installed.push(root.agent);
-    const content = fs.readFileSync(file, "utf8");
+    let content: string;
+    try {
+      content = fs.readFileSync(file, "utf8");
+    } catch (err) {
+      problems.push(`${root.agent}: unreadable entry skill (${errorMessage(err)})`);
+      continue;
+    }
     if (content.includes("{{HEY_HI_HELLO_COMMAND}}")) {
       problems.push(`${root.agent}: unrendered command placeholder`);
       continue;
@@ -319,7 +332,21 @@ function checkOpenCodeHook(homeDir: string): DoctorCheck {
 
 function checkVault(homeDir: string, config?: AppConfig): DoctorCheck {
   try {
-    const vaultPath = config !== undefined ? resolveVaultPath(config, homeDir) : undefined;
+    const vaultPath =
+      config !== undefined ? resolveVaultPath(config, homeDir) : resolveVaultDir(homeDir);
+    const lock = vaultLock(vaultPath);
+    const hasJournal = pathExists(path.join(vaultPath, ".transaction.json"));
+    if (lock === "stale" || hasJournal) {
+      const notes = [
+        ...(lock === "stale" ? ["stale vault lock"] : []),
+        ...(hasJournal ? ["unfinished transaction"] : []),
+      ];
+      return {
+        name: "vault manifest",
+        status: "fail",
+        detail: `${notes.join("; ")} — run \`hey-hi-hello vault recover\``,
+      };
+    }
     const manifest = loadManifest(resolveManifestPath(homeDir, vaultPath));
     const missing: string[] = [];
     const changed: string[] = [];
@@ -335,6 +362,7 @@ function checkVault(homeDir: string, config?: AppConfig): DoctorCheck {
     }
 
     const parts: string[] = [];
+    if (lock === "busy") parts.push("vault lock is busy (an operation is running)");
     if (missing.length > 0) parts.push(`missing from vault: ${missing.join(", ")}`);
     if (changed.length > 0) parts.push(`content changed: ${changed.join(", ")}`);
     if (reappeared.length > 0) parts.push(`original path exists again: ${reappeared.join(", ")}`);

@@ -394,7 +394,7 @@ export async function runUpdate(options: UpdateOptions = {}): Promise<UpdateOutc
       action: "refused",
       latest,
       updateAvailable: true,
-      message: `hey-hi-hello ${latest} is a major upgrade from ${current} and may contain breaking changes. Re-run with --yes to upgrade:\\n  hey-hi-hello update --yes`,
+      message: `hey-hi-hello ${latest} is a major upgrade from ${current} and may contain breaking changes. Re-run with --yes to upgrade:\n  hey-hi-hello update --yes`,
     };
   }
   if (!options.yes) {

@@ -113,8 +113,16 @@ export function withVaultLock<T>(vault: string, recover: boolean, run: () => T):
   if (previous !== undefined) {
     if (previous && alive(previous)) throw new VaultError("Vault locked by an active operation.");
     if (!recover) throw new VaultError("Stale vault lock. Run vault recover first.");
-    if (previous) release(dir, previous);
-    else fs.rmdirSync(dir);
+    try {
+      if (previous) release(dir, previous);
+      else fs.rmdirSync(dir);
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException).code;
+      if (code === "ENOENT" || code === "ENOTEMPTY" || code === "EEXIST") {
+        throw new VaultError("Vault lock contention. Retry later.");
+      }
+      throw err;
+    }
   }
   // Publish a non-empty directory in one rename, never an ownerless lock.
   const owner = `${process.pid}-${randomUUID()}`;
@@ -188,7 +196,10 @@ export function movePath(
   if (stat.isSymbolicLink()) {
     // rename would silently replace a racing file. Link creation is exclusive.
     const target = fs.readlinkSync(source);
-    fs.symlinkSync(target, destination, process.platform === "win32" ? "junction" : "dir");
+    // NTFS junctions require absolute paths and corrupt relative targets.
+    const linkType =
+      process.platform === "win32" ? (path.isAbsolute(target) ? "junction" : "dir") : "dir";
+    fs.symlinkSync(target, destination, linkType);
     checkHash(destination, expectedHash);
     verifySource();
     fs.unlinkSync(source);

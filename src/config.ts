@@ -285,7 +285,7 @@ export interface LoadedConfig {
   exists: boolean;
 }
 
-function expandHome(value: string, home: string): string {
+export function expandHome(value: string, home: string): string {
   return value.replace(/^~(?=$|[\\/])/, home);
 }
 
@@ -358,11 +358,13 @@ function canonicalizeSkillDirectory(value: string): string {
 }
 
 export function isInsideOrEqual(parent: string, candidate: string): boolean {
-  if (parent === candidate) return true;
-  const rel = path.relative(parent, candidate);
-  return (
-    rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel) && rel.length > 0
-  );
+  const normalize = (value: string): string =>
+    process.platform === "win32" ? value.toLowerCase() : value;
+  const base = normalize(parent);
+  const target = normalize(candidate);
+  if (base === target) return true;
+  const prefix = base.endsWith(path.sep) ? base : base + path.sep;
+  return target.startsWith(prefix);
 }
 
 /**

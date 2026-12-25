@@ -3,7 +3,7 @@ import { HOOK_ADAPTER_LIST } from "./adapters/index.js";
 import { type HookAgent, agentSkillRoots, detectAgents } from "./init.js";
 import type { AgentType } from "./types.js";
 
-const SUPPORTED_AGENTS: AgentType[] = ["claude", "codex", "opencode", "cursor"];
+const SUPPORTED_AGENTS: AgentType[] = ["claude", "codex", "opencode", "cursor", "antigravity"];
 
 export interface WizardMultiselectOptions {
   message: string;

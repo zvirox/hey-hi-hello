@@ -6,6 +6,7 @@ import {
   DEFAULT_CONFIG,
   createTrustResolver,
   getConfigSchema,
+  isInsideOrEqual,
   loadConfig,
   resolveConfigPath,
   resolveTrust,
@@ -390,5 +391,19 @@ describe("resolveVaultPath", () => {
         home,
       ),
     ).toBe(custom);
+  });
+});
+
+describe("isInsideOrEqual", () => {
+  it("matches identical paths with different casing on win32", () => {
+    const original = Object.getOwnPropertyDescriptor(process, "platform");
+    Object.defineProperty(process, "platform", { value: "win32", configurable: true });
+    try {
+      expect(isInsideOrEqual("c:/users/me/skills", "C:/Users/Me/skills")).toBe(true);
+      expect(isInsideOrEqual("c:/users/me/skills", "C:/Users/Me/skills/alpha")).toBe(true);
+      expect(isInsideOrEqual("c:/users/me/skills", "C:/Users/Me/skills-other")).toBe(false);
+    } finally {
+      if (original) Object.defineProperty(process, "platform", original);
+    }
   });
 });

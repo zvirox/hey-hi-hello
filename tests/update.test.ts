@@ -304,6 +304,8 @@ describe("runUpdate", () => {
 
     expect(outcome.action).toBe("refused");
     expect(outcome.message).toContain("--yes");
+    expect(outcome.message).not.toContain("\\n");
+    expect(outcome.message).toContain("\n  hey-hi-hello update --yes");
     expect(runner.calledWith("npm", ["install", "-g", "hey-hi-hello@1.0.0"])).toBe(false);
   });
 

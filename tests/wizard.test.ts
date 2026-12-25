@@ -118,6 +118,16 @@ describe("runInitWizard", () => {
     expect(prompter.outros).toEqual(["Installing."]);
   });
 
+  it("accepts antigravity when selected in the wizard", async () => {
+    fs.mkdirSync(path.join(home, ".gemini/config"), { recursive: true });
+    const prompter = new ScriptedPrompter(["antigravity"], [false, true, true]);
+
+    const result = await runInitWizard({ homeDir: home, prompter });
+
+    expect(result).toEqual({ agents: ["antigravity"], vault: false, hooks: ["antigravity"] });
+    expect(prompter.confirms[1]?.message).toBe("Wire the automatic Antigravity prompt hook?");
+  });
+
   it("asks the codex hook question when only codex is selected", async () => {
     detect("codex");
     const prompter = new ScriptedPrompter(["codex"], [false, true, true]);

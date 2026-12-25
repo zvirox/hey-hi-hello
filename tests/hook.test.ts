@@ -379,6 +379,23 @@ describe("antigravity hook contract", () => {
   });
 });
 
+it("recovers from a stale lock directory left behind by a killed hook", () => {
+  withHome(() => {
+    const file = hookStatePath(home, "stale-lock", home, "codex");
+    const sessionLock = `${file}.lock`;
+    const keyLock = path.join(home, ".hey-hi-hello", "hook-key.lock");
+    fs.mkdirSync(sessionLock, { recursive: true });
+    fs.mkdirSync(keyLock, { recursive: true });
+    const old = new Date(Date.now() - 60_000);
+    fs.utimesSync(sessionLock, old, old);
+    fs.utimesSync(keyLock, old, old);
+
+    expect(buildActivation(PROMPT, home, "stale-lock", "codex").skillIds).toContain("frontend-ui");
+    expect(fs.existsSync(sessionLock)).toBe(false);
+    expect(fs.existsSync(keyLock)).toBe(false);
+  });
+});
+
 it("avoids duplicate native Codex hints without hiding an explicitly named vault path", () => {
   withHome(() => {
     expect(buildActivation(`$frontend-ui ${PROMPT}`, home, undefined, "codex").skillIds).toEqual(

@@ -2706,4 +2706,30 @@ describe("context accounting", () => {
     });
     expect(measure(1).context.entryOverBudget).toBe(true);
   });
+
+  it("preserves = forms for scalar rank flags and avoids JSON errors from prompt text", () => {
+    writeSkill(home, ".agents/skills/alpha", "name: alpha\ndescription: alpha beta gamma");
+    writeSkill(home, ".agents/skills/beta", "name: beta\ndescription: alpha beta gamma");
+    const config = path.join(root, "rank.yaml");
+    fs.writeFileSync(config, "ranking:\n  minimum_score: 50\n");
+
+    const parsed = JSON.parse(
+      run([
+        "rank",
+        "--top=1",
+        "--min-score=50",
+        `--cwd=${home}`,
+        `--config=${config}`,
+        "--json",
+        "alpha beta gamma",
+      ]).stdout,
+    );
+    expect(parsed.query).toBe("alpha beta gamma");
+    expect(parsed.selected).toHaveLength(1);
+
+    const errRun = run(["rank", "explain --json", "--bogus-flag"]);
+    expect(errRun.status).toBe(2);
+    expect(errRun.stdout).toBe("");
+    expect(errRun.stderr).toContain("error:");
+  });
 });
