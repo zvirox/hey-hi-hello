@@ -2,11 +2,11 @@
 name: hey-hi-hello
 description: Use at the start of any coding, design, writing or analysis task to find which of the user's installed skills apply. Run before doing the task.
 ---
-<!-- hey-hi-hello v1.2.0 -->
+<!-- hey-hi-hello v1.3.0 -->
 # Hey-Hi-Hello
 1. Run:
    ```bash
-   npx -y hey-hi-hello@1.2.0 rank --stdin --json --top 3 <<'HEYHIHELLO_TASK'
+   npx -y hey-hi-hello@1.3.0 rank --stdin --json --top 3 <<'HEYHIHELLO_TASK'
    <the user's task in their own words>
    HEYHIHELLO_TASK
    ```

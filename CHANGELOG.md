@@ -4,7 +4,12 @@ All notable changes to this project are documented here, newest first. The forma
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.3.0] — 2026-12-25
+
+Ships V2-P4 (native activation reporting and OpenCode tool-result verification),
+V2-P5 (local project profiles and group context budgeting), V2-P6 (journaled
+vault transfers, writer lock, pins, groups, and recovery), and bug/hardening
+fixes across CLI parsing, hooks, Windows paths, and module structure.
 
 ### Added
 
@@ -38,6 +43,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Explicitly unsupported hook hosts such as Grok Build (formerly Cursor) now exit silently. The
   change preserves manual entry installation and calls without `--agent`.
+- Interactive `init` wizard now retains Antigravity when selected.
+- Hook session and key locks now recover stale lock directories left behind by crashed processes.
+- `rank` argument normalization now recognizes `--top=`, `--min-score=`, `--cwd=`, and `--config=`, and error output only switches to JSON when `--json` is passed as a CLI flag (not inside prompt text).
+- `isInsideOrEqual` now matches Windows paths case-insensitively (shared with `scanner.ts`), and vault moves preserve relative symlinks on Windows with type `"dir"` instead of `"junction"`.
+- Concurrent `vault recover --yes` calls now report lock contention instead of failing with `ENOENT`.
+- OpenCode plugin upgrades now stage files outside `plugins/` before swapping in place, preserving the existing plugin on write failure.
+- Supporting hybrid candidates with empty `facets` are no longer deferred as `facet_covered`, and profile `technologies` preferences now match multi-word names and trailing punctuation.
+- `doctor` now fails on stale vault locks or unfinished `.transaction.json` journals and reports unreadable entry skills instead of crashing.
+- `update` now renders a real newline in the major-upgrade refusal message.
+- `status` now reuses matching `index.json` cache entries for skill token estimates before falling back to reading `SKILL.md`.
 
 ### Documentation
 

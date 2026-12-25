@@ -248,19 +248,20 @@ Working today, verified on Linux:
   **50/50 Hit@3**, with 14 empty results at the production floor. The
   maintainer-reported OpenCode field test had **4/10 exact top-1 hits** and
   5 empty results. See [verification and methodology](docs/VERIFICATION.md).
-- v1.2.0 promotes the opt-in V2-P2 lexical mode from the `1.1.0` prerelease
-  to `latest` and adds experimental opt-in offline hybrid ranking
-  (`rank` / `explain --strategy hybrid`). The default scorer is `baseline`.
-  Set `ranking.lexical_mode: enhanced` to try identifier matching, explicit
-  requests, and independent scoring for multi-part tasks.
+- v1.3.0 ships native activation reporting (`agents`, OpenCode verification,
+  `inventory --vault-id`), local project profiles and group context budgeting,
+  journaled vault transfers/recovery (`vault plan`, `vault verify`,
+  `vault recover`), and CLI/hook/Windows hardening fixes. Default ranking
+  remains `baseline` lexical (opt-in `enhanced` and experimental `hybrid`
+  remain available).
 - On the V2-P2 validation split, enhanced mode improved Hit@3 from 31/80
   to 33/80 positive prompts. Baseline returned 71/112 empty results and
   enhanced returned 69/112. Both made the same three prohibited selections.
   [See the release evaluation](docs/VERIFICATION.md#v2-p2-lexical-evaluation-on-linux).
 
-### Project profiles in the development build
+### Project profiles (v1.3.0)
 
-Run `node dist/cli.js profile preview --json` after building to review a
+Run `hey-hi-hello profile preview --json` to review a
 project's `.hey-hi-hello.json`. Preferences take effect only after local
 `profile trust` approval. Editing the file invalidates the match. Use
 `profile revoke` to forget approval.
@@ -269,22 +270,22 @@ Manual ranking and hooks now budget complete skill groups. A group that
 doesn't fit is deferred with its dependencies. Smaller matches can still
 fit. See [profiles and context estimates](docs/PROFILES.md) for examples.
 
-### Vault recovery in the development build
+### Vault recovery (v1.3.0)
 
-Run `node dist/cli.js vault plan` to preview moves and
-`node dist/cli.js vault verify` to check the manifest against disk.
-After an interruption, preview `node dist/cli.js vault recover` before
+Run `hey-hi-hello vault plan` to preview moves and
+`hey-hi-hello vault verify` to check the manifest against disk.
+After an interruption, preview `hey-hi-hello vault recover` before
 applying it with `--yes`. See the [vault guide](docs/VAULT.md) for
 pins, groups, duplicate reports, conflict handling and rollback.
 
-### Native activation in the development build
+### Native activation (v1.3.0)
 
-Run `node dist/cli.js agents --json` after building to compare host
+Run `hey-hi-hello agents --json` to compare host
 capabilities, the evidence from each client check and local hook registration.
 Only a matching OpenCode skill
 tool result can verify loading. A ranking or a hint alone cannot.
 When the user names a vaulted skill and routing abstains, use
-`node dist/cli.js inventory --vault-id <id> --json` for its read-only path.
+`hey-hi-hello inventory --vault-id <id> --json` for its read-only path.
 See [host support, evidence and upgrade instructions](docs/ACTIVATION.md).
 
 CI covers Windows and macOS. The maintainer deferred clean installs on real

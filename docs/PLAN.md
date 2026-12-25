@@ -3,7 +3,7 @@
 **Repository:** `https://github.com/zvirox/hey-hi-hello`  
 **Package:** `hey-hi-hello` (TypeScript / Node.js 20+ LTS)  
 **Aligned With:** `docs/PRD.md`, `docs/DISTRIBUTION.md`, `docs/ARCHITECTURE.md`  
-**Status:** V2-P0 shipped in v1.0.1 (2026-12-09). V2-P1 hardening is included in v1.0.9 (2026-12-10). V2-P2 passed the v1.1.0 prerelease gate on 2026-12-12 (npm `next`). v1.2.0 (2026-12-19) promotes V2-P2 to `latest` and ships experimental opt-in V2-P3 hybrid ranking. Lexical `baseline` remains the default. Hybrid missed its blind recall and Hit@3 targets. V2-P4 verified Antigravity CLI activation and [manual routing in Grok Build (formerly Cursor)](VERIFICATION.md#grok-build-manual-entry). [V2-P5](PROFILES.md) passed its local implementation checks on 2026-12-21. It is available in the source build. [V2-P6](VAULT.md) is in progress with local transfer and recovery checks passing. See [host verification](VERIFICATION.md#v2-p4-host-verification).
+**Status:** V2-P0 shipped in v1.0.1 (2026-12-09). V2-P1 hardening is included in v1.0.9 (2026-12-10). V2-P2 passed the v1.1.0 prerelease gate on 2026-12-12 (npm `next`). v1.2.0 (2026-12-19) promoted V2-P2 to `latest` and shipped experimental opt-in V2-P3 hybrid ranking. v1.3.0 (2026-12-25) ships V2-P4 activation reporting, [V2-P5](PROFILES.md) project profiles and context budgeting, [V2-P6](VAULT.md) journaled vault transfers/recovery, and audit fixes. Lexical `baseline` remains the default; hybrid missed its blind recall and Hit@3 targets. See [host verification](VERIFICATION.md#v2-p4-host-verification).
 
 **Approved on 2026-12-23.** [OpenCode skills on demand](#opencode-skills-on-demand)
 is a planned pilot alongside V2-P6. The existing vault work remains open.
