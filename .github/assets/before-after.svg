@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="284" viewBox="0 0 880 284" role="img" aria-labelledby="hhh-ba-title hhh-ba-desc">
+  <title id="hhh-ba-title">Before and after using hey-hi-hello and the optional vault</title>
+  <desc id="hhh-ba-desc">Side-by-side comparison showing an agent loading hundreds of skill descriptions before every chat versus picking only matching skills and storing unused skills in a reversible vault.</desc>
+
+  <rect width="880" height="284" rx="12" fill="#0F172A" stroke="#334155" stroke-width="1"/>
+  <text x="36" y="38" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" letter-spacing="1.4" fill="#94A3B8">BEFORE / AFTER</text>
+  <text x="36" y="66" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="22" font-weight="700" fill="#F8FAFC">Stop paying for skills you do not need on this turn</text>
+
+  <!-- Left card: Without -->
+  <rect x="36" y="88" width="392" height="164" rx="8" fill="#1E293B" stroke="#475569" stroke-width="1"/>
+  <rect x="56" y="106" width="150" height="22" rx="4" fill="#3F1D24" stroke="#9F1239" stroke-width="1"/>
+  <text x="68" y="121" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" font-weight="600" fill="#FDA4AF">WITHOUT HEY-HI-HELLO</text>
+
+  <text x="56" y="158" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="26" font-weight="700" fill="#E2E8F0">435 descriptions</text>
+  <text x="56" y="182" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13" fill="#94A3B8">Listed in context before the task starts (~64k tokens</text>
+  <text x="56" y="200" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13" fill="#94A3B8">observed in one OpenCode desktop baseline session).</text>
+  <text x="56" y="232" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#CBD5E1">Unused descriptions stay loaded on every turn.</text>
+
+  <!-- Right card: With -->
+  <rect x="452" y="88" width="392" height="164" rx="8" fill="#0D261A" stroke="#22C55E" stroke-width="1.5"/>
+  <rect x="472" y="106" width="136" height="22" rx="4" fill="#14532D" stroke="#22C55E" stroke-width="1"/>
+  <text x="484" y="121" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" font-weight="600" fill="#BBF7D0">WITH HEY-HI-HELLO</text>
+
+  <text x="472" y="158" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="26" font-weight="700" fill="#F0FDF4">Only the matches</text>
+  <text x="472" y="182" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13" fill="#BBF7D0">Unused skills move to the vault with SHA-256 checks.</text>
+  <text x="472" y="200" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13" fill="#BBF7D0">One command restores every file byte-identically.</text>
+  <text x="472" y="232" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#86EFAC">442-skill test: move --all then restore --all</text>
+
+  <!-- Footnote -->
+  <text x="36" y="270" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11" fill="#94A3B8">Source: docs/VERIFICATION.md (OpenCode baseline 2026-12-23; 442-skill vault test 2026-12-07). Run hey-hi-hello status for your own numbers.</text>
+</svg>

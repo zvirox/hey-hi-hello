@@ -6,7 +6,7 @@
 
 <h1 align="center">hey-hi-hello</h1>
 
-<p align="center"><strong>Finds the right AI skill for your task, automatically.</strong></p>
+<p align="center"><em><strong>Finds the right AI skill for your task, automatically.</strong></em></p>
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-22C55E?style=flat-square&labelColor=0F172A" alt="License: MIT" /></a>
@@ -17,6 +17,14 @@
 </p>
 
 <a id="top"></a>
+
+<p align="center">
+  <img src=".github/assets/hero.svg" alt="hey-hi-hello overview: 163 installed skills narrowed to 2 matching skills offline in 1.39 ms p95 across 5 coding agents" width="880" />
+</p>
+
+<p align="center">
+  <strong>1.39 ms</strong> lexical p95 · <strong>83.3 ms</strong> cold CLI median · <strong>5 agents</strong> (4 auto hooks + manual) · <strong>0 network calls</strong> during routing
+</p>
 
 Too many AI skills to remember? Just describe your task. hey-hi-hello looks at
 the skills already on your computer, picks the few that fit, and hands them to
@@ -61,7 +69,19 @@ Checked 163 skills, picked 2:
 
 Your agent now reads just those two skills instead of all 163.
 
+## Numbers
+
+<p align="center">
+  <img src=".github/assets/evaluation.svg" alt="Horizontal bar chart showing verified Hit@3 rates across curated benchmark (50/50), synthetic tuning (48/50), historical validation (15/30), V2-P2 baseline (31/80), V2-P2 enhanced (33/80), and V2-P3 experimental hybrid (38/80)" width="880" />
+</p>
+
+All figures come from frozen prompt sets on Linux in [docs/VERIFICATION.md](docs/VERIFICATION.md). The curated benchmark (50/50 Hit@3) and synthetic tuning set (48/50 Hit@3) are in-sample. On out-of-sample V2-P2 validation, `baseline` lexical stays the default while opt-in `enhanced` moved Hit@3 from 31/80 to 33/80. Experimental `hybrid` reached 38/80 Hit@3 and 80/80 empty supplemental negatives after the writing-context fix, though it missed selection and false activation targets.
+
 ## How it saves tokens
+
+<p align="center">
+  <img src=".github/assets/before-after.svg" alt="Before and after comparison showing 435 skill descriptions loaded in one OpenCode baseline session versus selecting only matching skills and moving unused skills into a SHA-256 verified vault" width="880" />
+</p>
 
 Agents spend context listing skill descriptions before loading any instructions. The optional vault moves selected skills out of native folders and saves their original paths so you can restore them later.
 
@@ -75,7 +95,15 @@ If routing finds no match, a vaulted skill can be missed. A shared copy can also
 
 Keep skills you need in place with `vault move --all --keep <ids...>`. Bring one back with `vault restore <id>`. Results depend on how clearly your skills are described.
 
-Run `status` to see your own before-and-after numbers. This README quotes no saving figure.
+Run `status` to see your own before-and-after estimate. This README quotes no guaranteed saving figure.
+
+## How it works
+
+<p align="center">
+  <img src=".github/assets/routing-flow.svg" alt="Routing pipeline diagram showing task prompt entering the scanner, index.json cache, lexical or optional hybrid ranker, trust and profile group budget check, and final agent hint output" width="880" />
+</p>
+
+Every prompt goes through the local scanner (backed by a stat-checked `index.json` cache), lexical ranking (`baseline` by default, opt-in `enhanced`, or experimental offline `hybrid` with `vectors.json`), and trust, dependency, and project profile budget checks. Automatic hooks stay lexical and fail silent on any error. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full design.
 
 ## Installation
 
@@ -335,6 +363,10 @@ Run `hey-hi-hello profile preview --json` to inspect `.hey-hi-hello.json`. Prefe
 Ranking and hooks budget complete skill groups. If a group does not fit, it is deferred with its dependencies so smaller matches can still fit. Examples live in [docs/PROFILES.md](docs/PROFILES.md).
 
 ### Vault recovery (v1.3.0)
+
+<p align="center">
+  <img src=".github/assets/vault-safety.svg" alt="Five-step journaled vault transfer diagram showing writer lock, transaction journal, SHA-256 verification and move, atomic manifest save, journal cleanup, and safe vault recover path" width="880" />
+</p>
 
 Run `hey-hi-hello vault plan` to preview moves and `hey-hi-hello vault verify` to check the manifest against disk. After an interruption, preview `hey-hi-hello vault recover` before passing `--yes`. See [docs/VAULT.md](docs/VAULT.md) for pins, groups, duplicate reports, conflicts, and rollback.
 

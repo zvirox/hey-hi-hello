@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="372" viewBox="0 0 880 372" role="img" aria-labelledby="hhh-eval-title hhh-eval-desc">
+  <title id="hhh-eval-title">Measured Hit@3 accuracy across evaluation sets</title>
+  <desc id="hhh-eval-desc">Horizontal bar chart comparing verified Hit@3 rates for hey-hi-hello across curated, synthetic tuning, historical validation, V2-P2 lexical, and V2-P3 experimental hybrid prompt sets.</desc>
+
+  <rect width="880" height="372" rx="12" fill="#0F172A" stroke="#334155" stroke-width="1"/>
+  <text x="36" y="38" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" letter-spacing="1.4" fill="#94A3B8">EVALUATION · HIT@3</text>
+  <text x="36" y="66" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="22" font-weight="700" fill="#F8FAFC">Measured retrieval accuracy across frozen prompt sets</text>
+
+  <!-- Legend -->
+  <rect x="36" y="82" width="12" height="12" rx="2" fill="#64748B"/>
+  <text x="54" y="92" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12" fill="#CBD5E1">Baseline lexical (default)</text>
+  <rect x="220" y="82" width="12" height="12" rx="2" fill="#14B8A6"/>
+  <text x="238" y="92" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12" fill="#CBD5E1">Enhanced lexical (opt-in)</text>
+  <rect x="404" y="82" width="12" height="12" rx="2" fill="#22C55E"/>
+  <text x="422" y="92" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12" fill="#CBD5E1">Hybrid (experimental)</text>
+
+  <!-- Gridlines (x=296 is 0%, x=696 is 100%, width=400) -->
+  <line x1="296" y1="112" x2="296" y2="292" stroke="#475569" stroke-width="1"/>
+  <line x1="396" y1="112" x2="396" y2="292" stroke="#263348" stroke-width="1" stroke-dasharray="3,4"/>
+  <line x1="496" y1="112" x2="496" y2="292" stroke="#263348" stroke-width="1" stroke-dasharray="3,4"/>
+  <line x1="596" y1="112" x2="596" y2="292" stroke="#263348" stroke-width="1" stroke-dasharray="3,4"/>
+  <line x1="696" y1="112" x2="696" y2="292" stroke="#263348" stroke-width="1" stroke-dasharray="3,4"/>
+
+  <text x="296" y="308" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#94A3B8">0%</text>
+  <text x="396" y="308" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#94A3B8">25%</text>
+  <text x="496" y="308" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#94A3B8">50%</text>
+  <text x="596" y="308" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#94A3B8">75%</text>
+  <text x="696" y="308" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#94A3B8">100%</text>
+
+  <!-- Row 1: Curated benchmark 50/50 = 100% -->
+  <text x="284" y="132" text-anchor="end" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12.5" fill="#E2E8F0">Curated benchmark (in-sample)</text>
+  <rect x="296" y="118" width="400" height="18" rx="3" fill="#64748B"/>
+  <text x="708" y="132" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" fill="#E2E8F0">50/50 (100%)</text>
+
+  <!-- Row 2: Synthetic tuning 48/50 = 96% -->
+  <text x="284" y="162" text-anchor="end" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12.5" fill="#E2E8F0">Synthetic tuning (in-sample)</text>
+  <rect x="296" y="148" width="384" height="18" rx="3" fill="#64748B"/>
+  <text x="692" y="162" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" fill="#E2E8F0">48/50 (96%)</text>
+
+  <!-- Row 3: Historical validation 15/30 = 50% -->
+  <text x="284" y="192" text-anchor="end" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12.5" fill="#E2E8F0">Historical validation</text>
+  <rect x="296" y="178" width="200" height="18" rx="3" fill="#64748B"/>
+  <text x="508" y="192" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" fill="#CBD5E1">15/30 (50%)</text>
+
+  <!-- Row 4: V2-P2 validation baseline 31/80 = 38.75% -->
+  <text x="284" y="222" text-anchor="end" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12.5" fill="#E2E8F0">V2-P2 validation · baseline</text>
+  <rect x="296" y="208" width="155" height="18" rx="3" fill="#64748B"/>
+  <text x="463" y="222" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" fill="#CBD5E1">31/80 (38.8%)</text>
+
+  <!-- Row 5: V2-P2 validation enhanced 33/80 = 41.25% -->
+  <text x="284" y="252" text-anchor="end" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12.5" fill="#E2E8F0">V2-P2 validation · enhanced</text>
+  <rect x="296" y="238" width="165" height="18" rx="3" fill="#14B8A6"/>
+  <text x="473" y="252" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" fill="#5EEAD4">33/80 (41.3%)</text>
+
+  <!-- Row 6: V2-P3 validation hybrid 38/80 = 47.5% -->
+  <text x="284" y="282" text-anchor="end" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12.5" fill="#E2E8F0">V2-P3 validation · hybrid</text>
+  <rect x="296" y="268" width="190" height="18" rx="3" fill="#22C55E"/>
+  <text x="498" y="282" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" font-weight="600" fill="#86EFAC">38/80 (47.5%)</text>
+
+  <!-- Footer -->
+  <text x="36" y="336" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11" fill="#94A3B8">Supplemental negatives: 70/80 empty in lexical modes, 80/80 empty in hybrid after writing-context fix.</text>
+  <text x="36" y="352" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11" fill="#94A3B8">Hybrid remains experimental; baseline lexical is the default. Source: docs/VERIFICATION.md.</text>
+</svg>

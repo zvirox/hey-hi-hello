@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="268" viewBox="0 0 880 268" role="img" aria-labelledby="hhh-vault-title hhh-vault-desc">
+  <title id="hhh-vault-title">Crash-safe vault transfer and recovery flow</title>
+  <desc id="hhh-vault-desc">Five-step journaled transfer pipeline for hey-hi-hello vault moves and restores: writer lock, pending transaction journal, SHA-256 verification and staging, atomic swap, and manifest commit, with a safe vault recover path after crashes.</desc>
+  <defs>
+    <marker id="hhh-vt-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0,1 L8,5 L0,9" fill="none" stroke="#14B8A6" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <marker id="hhh-vt-warn" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0,1 L8,5 L0,9" fill="none" stroke="#F59E0B" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+
+  <rect width="880" height="268" rx="12" fill="#0F172A" stroke="#334155" stroke-width="1"/>
+  <text x="36" y="36" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" letter-spacing="1.4" fill="#94A3B8">VAULT LIFECYCLE · V2-P6</text>
+  <text x="36" y="64" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="22" font-weight="700" fill="#F8FAFC">Every move is journaled, hashed, and recoverable</text>
+
+  <!-- Main horizontal arrows -->
+  <line x1="176" y1="120" x2="202" y2="120" stroke="#14B8A6" stroke-width="1.8" marker-end="url(#hhh-vt-arrow)"/>
+  <line x1="344" y1="120" x2="370" y2="120" stroke="#14B8A6" stroke-width="1.8" marker-end="url(#hhh-vt-arrow)"/>
+  <line x1="512" y1="120" x2="538" y2="120" stroke="#14B8A6" stroke-width="1.8" marker-end="url(#hhh-vt-arrow)"/>
+  <line x1="680" y1="120" x2="706" y2="120" stroke="#14B8A6" stroke-width="1.8" marker-end="url(#hhh-vt-arrow)"/>
+
+  <!-- 5 step boxes -->
+  <rect x="36" y="88" width="140" height="64" rx="6" fill="#1E293B" stroke="#475569" stroke-width="1"/>
+  <text x="48" y="108" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#14B8A6">STEP 1</text>
+  <text x="48" y="128" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="600" fill="#F8FAFC">Writer lock</text>
+  <text x="48" y="144" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#94A3B8">.vault-lock</text>
+
+  <rect x="204" y="88" width="140" height="64" rx="6" fill="#1E293B" stroke="#475569" stroke-width="1"/>
+  <text x="216" y="108" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#14B8A6">STEP 2</text>
+  <text x="216" y="128" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="600" fill="#F8FAFC">Write journal</text>
+  <text x="216" y="144" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#94A3B8">.transaction.json</text>
+
+  <rect x="372" y="88" width="140" height="64" rx="6" fill="#0B2529" stroke="#14B8A6" stroke-width="1.5"/>
+  <text x="384" y="108" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#5EEAD4">STEP 3</text>
+  <text x="384" y="128" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#F0FDFA">Hash &amp; move</text>
+  <text x="384" y="144" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#5EEAD4">SHA-256 verified</text>
+
+  <rect x="540" y="88" width="140" height="64" rx="6" fill="#1E293B" stroke="#475569" stroke-width="1"/>
+  <text x="552" y="108" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#14B8A6">STEP 4</text>
+  <text x="552" y="128" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="600" fill="#F8FAFC">Save manifest</text>
+  <text x="552" y="144" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#94A3B8">atomic replace</text>
+
+  <rect x="708" y="88" width="136" height="64" rx="6" fill="#0D261A" stroke="#22C55E" stroke-width="1.5"/>
+  <text x="720" y="108" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#86EFAC">STEP 5</text>
+  <text x="720" y="128" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#F0FDF4">Clear journal</text>
+  <text x="720" y="144" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#86EFAC">release lock</text>
+
+  <!-- Recovery lane -->
+  <rect x="36" y="176" width="808" height="58" rx="6" fill="#2A1F0D" stroke="#B45309" stroke-width="1" stroke-dasharray="5,4"/>
+  <text x="54" y="199" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="600" fill="#FCD34D">INTERRUPTED?</text>
+  <line x1="158" y1="195" x2="188" y2="195" stroke="#F59E0B" stroke-width="1.6" marker-end="url(#hhh-vt-warn)"/>
+  <text x="200" y="199" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#FDE68A">hey-hi-hello vault recover</text>
+  <text x="54" y="219" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" fill="#FDE68A">Commits verified destinations or cancels intact sources. Conflicts keep both copies untouched.</text>
+
+  <text x="36" y="253" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11" fill="#94A3B8">Tested with 445 skill trees across 5 native roots, ENOSPC, EACCES, EXDEV cross-device staging, and killed writer recovery.</text>
+</svg>
