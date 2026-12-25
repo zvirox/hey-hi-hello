@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-22C55E?style=flat-square&labelColor=0F172A" alt="License: MIT" /></a>
-  <a href="#install"><img src="https://img.shields.io/badge/node-%3E%3D20-22C55E?style=flat-square&logo=node.js&logoColor=white&labelColor=0F172A" alt="Requires Node.js 20 or newer" /></a>
+  <a href="#installation"><img src="https://img.shields.io/badge/node-%3E%3D20-22C55E?style=flat-square&logo=node.js&logoColor=white&labelColor=0F172A" alt="Requires Node.js 20 or newer" /></a>
   <a href="https://github.com/zvirox/hey-hi-hello/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/zvirox/hey-hi-hello/ci.yml?branch=main&style=flat-square&label=CI&labelColor=0F172A" alt="CI status" /></a>
   <a href="https://www.npmjs.com/package/hey-hi-hello"><img src="https://img.shields.io/npm/v/hey-hi-hello?style=flat-square&logo=npm&logoColor=white&labelColor=0F172A&color=22C55E" alt="npm version" /></a>
 </p>
@@ -88,49 +88,176 @@ described.
 The `status` command shows your own before-and-after numbers — we do not
 quote a saving figure in this README.
 
-## Install
+## Installation
 
-Requires **Node.js 20.12 or newer**. Install the published package:
+Requires **Node.js 20.12 or newer**. Pick the prompt route if you want your coding agent to run the steps for you, or run the commands yourself.
 
-```sh
-npm install -g hey-hi-hello && hey-hi-hello --version
+### Automatic installation
+
+Paste one of these prompts into your coding agent.
+
+#### 1. Install
+
+```text
+Install hey-hi-hello globally on this machine. First check that Node.js is 20.12 or newer. Then run `npm install -g hey-hi-hello`, verify it with `hey-hi-hello --version`, and run `hey-hi-hello init --yes`. Ask me which automatic hook I want to wire (`claude`, `codex`, `opencode`, or `antigravity`), or skip hooks if I prefer manual mode. For Grok Build (formerly Cursor), run `hey-hi-hello init --agents cursor` and remind me to attach it manually. Finish with `hey-hi-hello doctor` and summarize what changed.
 ```
 
-Or run it once without installing: `npx hey-hi-hello rank "<your task>"`.
+If you wire Codex, open `/hooks` inside Codex afterward and approve the command.
 
-## Turn on automatic mode
+#### 2. Update
 
-Run once:
+```text
+Update hey-hi-hello to the latest version. Run `hey-hi-hello update --check` first and show me the current and latest versions. After I confirm, run `hey-hi-hello update --yes` (or if this copy is a git clone, pull the latest commits, run `npm ci && npm run build && npm install -g .`, then run `hey-hi-hello init --refresh`). Finish with `hey-hi-hello doctor` and tell me if any entry skill or hook changed.
+```
+
+#### 3. Rollback
+
+Replace `<previous-version>` with the npm version you want back before sending the prompt.
+
+```text
+Roll back hey-hi-hello to version <previous-version>. Install `hey-hi-hello@<previous-version>` globally with npm, verify `hey-hi-hello --version`, and run `hey-hi-hello init --refresh`. If a vault move was interrupted or needs undoing, preview `hey-hi-hello vault recover` first and ask before applying anything. Run `hey-hi-hello doctor` at the end and report any `.bak-*` backup files left in place.
+```
+
+#### 4. Uninstall
+
+```text
+Uninstall hey-hi-hello safely. First run `hey-hi-hello vault restore --all --yes` so no skills stay parked in the vault, and verify with `hey-hi-hello vault verify`. Next remove any wired hooks for claude, codex, opencode, and antigravity using `init --hook <agent> --remove`. Show me every installed `hey-hi-hello` entry skill folder and config or state folder you plan to delete, wait for my okay, remove them, and finish with `npm uninstall -g hey-hi-hello`.
+```
+
+### Manual installation
+
+#### 1. Install
+
+Install the package from npm and check the version:
+
+```sh
+npm install -g hey-hi-hello
+hey-hi-hello --version
+```
+
+Set up the entry skill for every detected agent (Claude Code, Codex, OpenCode, Grok Build, and Antigravity):
 
 ```sh
 hey-hi-hello init --yes
 ```
 
-That installs a small entry skill into every coding agent it finds (Claude
-Code, Codex, OpenCode, Grok Build and Antigravity). In Codex, mention
-`$hey-hi-hello` or use `/skills`. In OpenCode, attach `@hey-hi-hello` through
-the skill picker. In Claude Code and Antigravity CLI, use `/hey-hi-hello`.
-
-On Claude Code you can go one step further and route every prompt with no
-command typed at all:
+Optional. Wire an automatic prompt hook for the agent you use:
 
 ```sh
 hey-hi-hello init --hook claude
+hey-hi-hello init --hook codex
+hey-hi-hello init --hook opencode
+hey-hi-hello init --hook antigravity
 ```
 
-The hook prints the matching skill files just before Claude answers. It fails
-silent on any error, so a broken install can never block your prompt. The
-command merges into `~/.claude/settings.json` after backing it up; remove it
-with `hey-hi-hello init --hook claude --remove`. If you move or delete the
-folder this was installed from, run `hey-hi-hello doctor` — it checks that
-the wired command still runs.
+For Grok Build (formerly Cursor), run `hey-hi-hello init --agents cursor` and attach the skill manually. Codex also asks you to review and trust its hook via `/hooks`.
 
-Codex gets the same treatment: `hey-hi-hello init --hook codex` merges a
-`UserPromptSubmit` command hook into `~/.codex/hooks.json` (Codex then asks
-you to review and trust it via `/hooks`). `hey-hi-hello init --hook opencode`
-installs a small local OpenCode plugin that appends the same hint block to
-admitted prompts. Antigravity gets the same via `init --hook antigravity`
-(its `PreInvocation` hook injects through JSON steps).
+Run a health check when you are done:
+
+```sh
+hey-hi-hello doctor
+```
+
+Want to try it once without installing? Replace `<your task>` with a short task description:
+
+```sh
+npx hey-hi-hello rank "<your task>"
+```
+
+#### 2. Update
+
+Check npm, upgrade in place, and refresh installed entry skills and hooks:
+
+```sh
+hey-hi-hello update --check
+hey-hi-hello update
+```
+
+Use `hey-hi-hello update --yes` for non-interactive shells or major upgrades. To refresh installed files offline without checking npm:
+
+```sh
+hey-hi-hello init --refresh
+```
+
+If you installed from a git clone:
+
+```sh
+git pull
+npm ci
+npm run build
+npm install -g .
+hey-hi-hello init --refresh
+```
+
+Routing runs offline. Only `update` and `model install --yes` contact the network, and both require you to run them directly. If you copy the root `SKILL.md` to a machine without hey-hi-hello installed, it falls back to a pinned `npx -y hey-hi-hello@<version>` command that downloads that version on first use.
+
+#### 3. Rollback
+
+Replace `<previous-version>` with the version you want to return to (for example `1.2.0`):
+
+```sh
+npm install -g hey-hi-hello@<previous-version>
+hey-hi-hello init --refresh
+hey-hi-hello doctor
+```
+
+Before editing your files, `init` and hook installers save timestamped backups:
+
+- Entry skill backups sit next to each `SKILL.md` as `SKILL.md.bak-*` (the newest 3 are kept).
+- Hook settings backups sit next to `~/.claude/settings.json.bak-*`, `~/.codex/hooks.json.bak-*`, and `~/.gemini/config/hooks.json.bak-*`.
+- OpenCode plugin backups go in `~/.config/opencode/hey-hi-hello-backups/`.
+
+If a vault transfer was interrupted, preview recovery before applying it, or put all vaulted skills back:
+
+```sh
+hey-hi-hello vault recover
+hey-hi-hello vault recover --yes
+hey-hi-hello vault restore --all --yes
+```
+
+#### 4. Uninstall
+
+Restore any vaulted skills first so nothing stays hidden from your agents:
+
+```sh
+hey-hi-hello vault restore --all --yes
+hey-hi-hello vault verify
+```
+
+Remove the hooks you wired (skip any agent you did not configure):
+
+```sh
+hey-hi-hello init --hook claude --remove
+hey-hi-hello init --hook codex --remove
+hey-hi-hello init --hook opencode --remove
+hey-hi-hello init --hook antigravity --remove
+```
+
+Delete the entry skill folders and local state/config if you want a clean slate. On macOS the config folder is `~/Library/Application Support/hey-hi-hello`. On Windows it is `%APPDATA%\hey-hi-hello`.
+
+```sh
+rm -rf ~/.claude/skills/hey-hi-hello
+rm -rf ~/.agents/skills/hey-hi-hello
+rm -rf ~/.config/opencode/skills/hey-hi-hello
+rm -rf ~/.cursor/skills/hey-hi-hello
+rm -rf ~/.gemini/config/skills/hey-hi-hello
+rm -rf ~/.hey-hi-hello
+rm -rf ~/.config/hey-hi-hello
+```
+
+Uninstall the global package last:
+
+```sh
+npm uninstall -g hey-hi-hello
+```
+
+## Turn on automatic mode
+
+After installing, in Codex mention `$hey-hi-hello` or use `/skills`. In OpenCode, attach `@hey-hi-hello` through the skill picker. In Claude Code and Antigravity CLI, use `/hey-hi-hello`.
+
+With `hey-hi-hello init --hook claude`, the hook prints matching skill files just before Claude answers. It fails silent on any error, so a broken install never blocks your prompt. The command merges into `~/.claude/settings.json` after backing it up. If you move or delete the folder it was installed from, run `hey-hi-hello doctor` to check that the wired command still runs.
+
+Codex merges a `UserPromptSubmit` hook into `~/.codex/hooks.json` (approve it via `/hooks`). OpenCode installs a local plugin that appends the same hint block to admitted prompts. Antigravity uses a `PreInvocation` hook that injects through JSON steps.
 
 In [Grok Build (formerly Cursor)](https://grok.com/news/cursor-is-now-grok-build?full=1),
 attach **Hey Hi Hello** to your message in the desktop Agents Window.
@@ -180,24 +307,6 @@ installed.
 
 Every command except `hook` takes `--json` for machine-readable output. Every flag
 and exit code is in [docs/CLI.md](docs/CLI.md).
-
-## Updating
-
-```sh
-hey-hi-hello update          # checks npm, upgrades, refreshes your agents
-hey-hi-hello update --check  # just look, change nothing
-hey-hi-hello init --refresh  # refresh the installed skill only (works offline)
-```
-
-Using `npx`? You always get the newest version. Installed from a clone?
-`git pull && npm ci && npm run build`, then `hey-hi-hello init --refresh`.
-
-Routing runs offline. `update` contacts npm. In the development build,
-`model install --yes` downloads an optional model and runtime from Hugging
-Face and jsDelivr. Both commands require explicit invocation. The verbatim-copied
-entry skill on a machine without hey-hi-hello installed uses a pinned
-`npx -y hey-hi-hello@<version>` fallback, which downloads that exact
-version on first use.
 
 ## Experimental offline ranking (source checkout)
 
