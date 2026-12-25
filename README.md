@@ -6,8 +6,6 @@
 
 <h1 align="center">hey-hi-hello</h1>
 
-[![Reviewed by HOL Guard](https://img.shields.io/badge/HOL_Guard%20|%20hey_hi_hello-2E5AAC?logo=shield&logoColor=white)](https://hol.org/guard/extensions/command.hey-hi-hello)
-
 <p align="center"><strong>Finds the right AI skill for your task, automatically.</strong></p>
 
 <p align="center">
@@ -15,6 +13,7 @@
   <a href="#installation"><img src="https://img.shields.io/badge/node-%3E%3D20-22C55E?style=flat-square&logo=node.js&logoColor=white&labelColor=0F172A" alt="Requires Node.js 20 or newer" /></a>
   <a href="https://github.com/zvirox/hey-hi-hello/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/zvirox/hey-hi-hello/ci.yml?branch=main&style=flat-square&label=CI&labelColor=0F172A" alt="CI status" /></a>
   <a href="https://www.npmjs.com/package/hey-hi-hello"><img src="https://img.shields.io/npm/v/hey-hi-hello?style=flat-square&logo=npm&logoColor=white&labelColor=0F172A&color=22C55E" alt="npm version" /></a>
+  <a href="https://hol.org/guard/extensions/command.hey-hi-hello"><img src="https://img.shields.io/badge/HOL_Guard-hey_hi_hello-2E5AAC?style=flat-square&labelColor=0F172A&logo=shield&logoColor=white" alt="Reviewed by HOL Guard" /></a>
 </p>
 
 <a id="top"></a>
@@ -50,8 +49,7 @@ In your coding agent, start with `/hey-hi-hello` and describe the task:
 /hey-hi-hello design an accessible settings dashboard
 ```
 
-hey-hi-hello checks all your installed skills and answers (abridged — `--json`
-prints the full scored detail):
+hey-hi-hello checks your installed skills and replies (shortened here, pass `--json` for full scores):
 
 ```text
 Task: design an accessible settings dashboard
@@ -65,28 +63,19 @@ Your agent now reads just those two skills instead of all 163.
 
 ## How it saves tokens
 
-An agent can spend context listing skill descriptions before it loads
-any instructions. The optional vault moves selected skills out of native
-folders and records their original paths for restoration.
+Agents spend context listing skill descriptions before loading any instructions. The optional vault moves selected skills out of native folders and saves their original paths so you can restore them later.
 
 ```sh
-hey-hi-hello vault move --all      # dry run: shows exactly what would move
+hey-hi-hello vault move --all      # dry run: shows what would move
 hey-hi-hello vault move --all --yes
 hey-hi-hello vault restore --all --yes
 ```
 
-A skill available only through the vault can be missed when routing finds
-no match. A shared copy can still appear in OpenCode’s catalog after you
-vault an agent-specific link. The [OpenCode on-demand pilot](docs/PLAN.md#opencode-skills-on-demand)
-is approved for development and has yet to ship.
+If routing finds no match, a vaulted skill can be missed. A shared copy can also still show up in OpenCode's catalog after you vault an agent-specific link. The [OpenCode on-demand pilot](docs/PLAN.md#opencode-skills-on-demand) is approved for development and has not shipped yet.
 
-Keep skills you depend on in place with
-`vault move --all --keep <ids...>`, and bring any single skill back with
-`vault restore <id>`. Results depend on how clearly your skills are
-described.
+Keep skills you need in place with `vault move --all --keep <ids...>`. Bring one back with `vault restore <id>`. Results depend on how clearly your skills are described.
 
-The `status` command shows your own before-and-after numbers — we do not
-quote a saving figure in this README.
+Run `status` to see your own before-and-after numbers. This README quotes no saving figure.
 
 ## Installation
 
@@ -270,9 +259,7 @@ After `hey-hi-hello init --hook claude`, just type your task normally:
 the pod keeps crash looping with OOMKilled
 ```
 
-hey-hi-hello quietly adds a short hint for Claude before it answers (actual
-output, captured from `hey-hi-hello hook` against a test skill set; the home
-path is shortened):
+hey-hi-hello adds a short hint for Claude before it answers (captured from `hey-hi-hello hook` on a test skill set, with the home path shortened):
 
 ```
 Relevant skills for this task (read before starting):
@@ -285,7 +272,7 @@ installed.
 | Agent | Install | Automatic routing |
 | :--- | :--- | :--- |
 | Claude Code | `init --yes` / `init --hook claude` | Yes, via its `UserPromptSubmit` hook |
-| Codex | `init --yes` | Yes, via its `UserPromptSubmit` hook (`init --hook codex`; trust it via `/hooks` in Codex) |
+| Codex | `init --yes` | Yes, via its `UserPromptSubmit` hook (`init --hook codex`, trust it via `/hooks` in Codex) |
 | OpenCode | `init --yes` | Yes, via a local plugin (`init --hook opencode`) |
 | Grok Build (formerly Cursor) | `init --agents cursor` | Manual only. [Desktop attachment and ranking verified](docs/VERIFICATION.md#grok-build-manual-entry). |
 | Antigravity | `init --yes` | Yes, via its `PreInvocation` hook (`init --hook antigravity`) |
@@ -298,7 +285,7 @@ installed.
 | `hey-hi-hello scan` | Lists every skill it found, plus any problems. Read-only. |
 | `hey-hi-hello init --yes` | Installs the entry skill into your agents. |
 | `hey-hi-hello init --hook claude` | Wires automatic routing into Claude Code, Codex, OpenCode, or Antigravity (`--hook claude|codex|opencode|antigravity`). |
-| `hey-hi-hello vault move --all` | Moves unused skills into the vault (dry run; `--yes` applies). |
+| `hey-hi-hello vault move --all` | Moves unused skills into the vault (dry run, pass `--yes` to apply). |
 | `hey-hi-hello status` | Shows the estimated tokens saved per turn. |
 | `hey-hi-hello inventory` | Lists every skill, where it lives, and its trust. |
 | `hey-hi-hello explain <skill> "<task>"` | Says why one skill matched or did not. |
@@ -329,87 +316,42 @@ but missed the selection and false activation targets. See the
 
 ## Status
 
-Working today, verified on Linux:
+Tested and working on Linux:
 
-- Discovers and ranks installed skills. The index caches file metadata and
-  parsed skills for repeat runs. See the [latency measurements](docs/VERIFICATION.md#latency-figures-quoted-in-the-docs)
-  for cold and warm startup results.
-- Installs the entry skill into all five supported agents, with a command inside it that
-  actually runs on your machine.
-- Automatic skill hints have been verified in live Claude Code, Codex CLI,
-  Antigravity, and OpenCode sessions. The OpenCode probe used a local model
-  stub. Routing deduplicates identical prompts within a session and caps
-  injections. See [Verification](docs/VERIFICATION.md).
-- Moves skills into the vault and restores them losslessly
-  (`vault move/restore`, dry run by default, hash-verified), and `status`
-  reports the estimated per-turn token saving. Verified by the maintainer
-  end to end on a real 442-skill inventory on 2026-12-07 (Linux; details in
-  [docs/VERIFICATION.md](docs/VERIFICATION.md)): only the entry skills remained after `move --all`,
-  routing still found vaulted skills, and `restore --all` left the tree
-  byte-identical.
-- `inventory` lists every skill with its location and trust, `explain`
-  shows why a skill matched or missed, and `doctor` checks the install.
-  `status` reports each agent's routing capabilities and configured hooks.
+- Discovers and ranks installed skills, caching file metadata and parsed skills for repeat runs. See [latency measurements](docs/VERIFICATION.md#latency-figures-quoted-in-the-docs) for cold and warm numbers.
+- Installs the entry skill into all five supported agents with a runnable local command.
+- Automatic skill hints are verified in live Claude Code, Codex CLI, Antigravity, and OpenCode sessions (the OpenCode check used a local model stub). Routing deduplicates repeated prompts per session and caps injections. See [Verification](docs/VERIFICATION.md).
+- `vault move` and `vault restore` are dry runs by default and hash-check every skill. `status` estimates per-turn token savings. On 2026-12-07 (Linux, 442 skills), only the entry skills stayed after `move --all`, routing still found vaulted skills, and `restore --all` left the tree byte-identical. Details live in [docs/VERIFICATION.md](docs/VERIFICATION.md).
+- `inventory` lists skills with locations and trust. `explain` shows why a skill matched or missed. `doctor` checks the install, and `status` shows routing capabilities and hooks per agent.
 - `scan` and `rank` leave skill files and agent settings untouched.
-- Baseline quality on the synthetic tuning set (in-sample) was **48/50
-  Hit@3**, with 1 empty result. The historical validation set was **15/30
-  Hit@3**, with 15 empty results. The curated benchmark (in-sample) reached
-  **50/50 Hit@3**, with 14 empty results at the production floor. The
-  maintainer-reported OpenCode field test had **4/10 exact top-1 hits** and
-  5 empty results. See [verification and methodology](docs/VERIFICATION.md).
-- v1.3.0 ships native activation reporting (`agents`, OpenCode verification,
-  `inventory --vault-id`), local project profiles and group context budgeting,
-  journaled vault transfers/recovery (`vault plan`, `vault verify`,
-  `vault recover`), and CLI/hook/Windows hardening fixes. Default ranking
-  remains `baseline` lexical (opt-in `enhanced` and experimental `hybrid`
-  remain available).
-- On the V2-P2 validation split, enhanced mode improved Hit@3 from 31/80
-  to 33/80 positive prompts. Baseline returned 71/112 empty results and
-  enhanced returned 69/112. Both made the same three prohibited selections.
-  [See the release evaluation](docs/VERIFICATION.md#v2-p2-lexical-evaluation-on-linux).
+- Baseline quality: **48/50 Hit@3** (1 empty) on the in-sample synthetic tuning set, **15/30 Hit@3** (15 empty) on historical validation, **50/50 Hit@3** (14 empty) on the in-sample curated benchmark, and **4/10 exact top-1 hits** (5 empty) in the OpenCode field test. See [verification and methodology](docs/VERIFICATION.md).
+- v1.3.0 ships native activation reporting (`agents`, OpenCode verification, `inventory --vault-id`), local project profiles, group context budgeting, journaled vault transfers and recovery (`vault plan`, `vault verify`, `vault recover`), and CLI/hook/Windows hardening. Default ranking stays `baseline` lexical, with opt-in `enhanced` and experimental `hybrid` available.
+- On V2-P2 validation, `enhanced` mode raised Hit@3 from 31/80 to 33/80 positive prompts. Baseline returned 71/112 empty results and `enhanced` returned 69/112, with the same three prohibited selections. See [the release evaluation](docs/VERIFICATION.md#v2-p2-lexical-evaluation-on-linux).
 
 ### Project profiles (v1.3.0)
 
-Run `hey-hi-hello profile preview --json` to review a
-project's `.hey-hi-hello.json`. Preferences take effect only after local
-`profile trust` approval. Editing the file invalidates the match. Use
-`profile revoke` to forget approval.
+Run `hey-hi-hello profile preview --json` to inspect `.hey-hi-hello.json`. Preferences apply only after local `profile trust` approval, and any edit invalidates approval. Run `profile revoke` to clear it.
 
-Manual ranking and hooks now budget complete skill groups. A group that
-doesn't fit is deferred with its dependencies. Smaller matches can still
-fit. See [profiles and context estimates](docs/PROFILES.md) for examples.
+Ranking and hooks budget complete skill groups. If a group does not fit, it is deferred with its dependencies so smaller matches can still fit. Examples live in [docs/PROFILES.md](docs/PROFILES.md).
 
 ### Vault recovery (v1.3.0)
 
-Run `hey-hi-hello vault plan` to preview moves and
-`hey-hi-hello vault verify` to check the manifest against disk.
-After an interruption, preview `hey-hi-hello vault recover` before
-applying it with `--yes`. See the [vault guide](docs/VAULT.md) for
-pins, groups, duplicate reports, conflict handling and rollback.
+Run `hey-hi-hello vault plan` to preview moves and `hey-hi-hello vault verify` to check the manifest against disk. After an interruption, preview `hey-hi-hello vault recover` before passing `--yes`. See [docs/VAULT.md](docs/VAULT.md) for pins, groups, duplicate reports, conflicts, and rollback.
 
 ### Native activation (v1.3.0)
 
-Run `hey-hi-hello agents --json` to compare host
-capabilities, the evidence from each client check and local hook registration.
-Only a matching OpenCode skill
-tool result can verify loading. A ranking or a hint alone cannot.
-When the user names a vaulted skill and routing abstains, use
-`hey-hi-hello inventory --vault-id <id> --json` for its read-only path.
-See [host support, evidence and upgrade instructions](docs/ACTIVATION.md).
+Run `hey-hi-hello agents --json` to see host capabilities, client-check evidence, and local hook registration. Only a matching OpenCode skill tool result can verify loading. Ranking or a hint alone cannot. When a user names a vaulted skill and routing abstains, `hey-hi-hello inventory --vault-id <id> --json` returns its read-only path. See [docs/ACTIVATION.md](docs/ACTIVATION.md).
 
-CI covers Windows and macOS. The maintainer deferred clean installs on real
-Windows and macOS devices until after v1.0.0.
+CI runs on Windows and macOS. Clean installs on physical Windows and macOS machines were deferred past v1.0.0.
 
 ## Docs
 
-- [CLI reference](docs/CLI.md) — every command and flag
-- [Configuration](docs/CONFIGURATION.md) — the optional config file and trust rules
-- [Architecture](docs/ARCHITECTURE.md) — how discovery, trust, and scoring work
-- [Verification](docs/VERIFICATION.md) — real-machine checks, dates, and how to repeat them
-- [Distribution](docs/DISTRIBUTION.md) · [Plan](docs/PLAN.md) · [PRD](docs/PRD.md) —
-  install paths, the roadmap, and the product spec
-- [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) ·
-  [Security](SECURITY.md) — what changed, how to work on it, how to report a bug
+- [CLI reference](docs/CLI.md): every command and flag
+- [Configuration](docs/CONFIGURATION.md): optional config file and trust rules
+- [Architecture](docs/ARCHITECTURE.md): discovery, trust, and scoring
+- [Verification](docs/VERIFICATION.md): real-machine checks, dates, and steps to repeat
+- [Distribution](docs/DISTRIBUTION.md) · [Plan](docs/PLAN.md) · [PRD](docs/PRD.md): install paths, roadmap, and product spec
+- [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md): history, workflow, and reporting bugs
 
 ## Development
 
@@ -419,10 +361,7 @@ npm run build      # bundle src/cli.ts -> dist/cli.js
 npm run check      # typecheck, lint, and the test suite
 ```
 
-Test fixtures build a throwaway `HOME`, so the suite never touches your real
-skill directories. [CONTRIBUTING.md](CONTRIBUTING.md) covers the invariants —
-read-only scanning, no deleted skills, hooks that fail silent, measured numbers
-only — and the conventions for tests and commits.
+Test fixtures use a throwaway `HOME`, so tests never touch your real skill folders. [CONTRIBUTING.md](CONTRIBUTING.md) covers the invariants (read-only scanning, no deleted skills, fail-silent hooks, measured numbers only) plus test and commit rules.
 
 ## Maintainer and Ecosystem
 
@@ -446,7 +385,7 @@ only — and the conventions for tests and commits.
   </a>
 </p>
 
-I build local-first open-source Linux and Android tools under **Zvirox**. Writing real software helps me study system boundaries and security architecture hands-on while giving creators and Linux users fast desktop tools free from subscriptions and telemetry. Releases are optional and published at the maintainer's discretion — there is no fixed schedule.
+I build local-first open-source Linux and Android tools under **Zvirox**. It lets me test system boundaries and security architecture hands-on while keeping desktop tools free from subscriptions and telemetry. Releases happen at my discretion with no fixed schedule.
 
 ### Connect and Support
 
@@ -472,5 +411,4 @@ All six applications in the Zvirox desktop suite work standalone and connect tog
 
 ## License
 
-Released under the [MIT License](LICENSE) — SPDX `MIT`, copyright (c) 2026
-Zvirox.
+Released under the [MIT License](LICENSE) (SPDX `MIT`), copyright (c) 2026 Zvirox.
