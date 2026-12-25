@@ -358,12 +358,14 @@ function canonicalizeSkillDirectory(value: string): string {
 }
 
 export function isInsideOrEqual(parent: string, candidate: string): boolean {
+  const isWin = process.platform === "win32";
+  const sep = isWin ? "\\" : path.sep;
   const normalize = (value: string): string =>
-    process.platform === "win32" ? value.toLowerCase() : value;
+    isWin ? value.replaceAll("/", "\\").toLowerCase() : value;
   const base = normalize(parent);
   const target = normalize(candidate);
   if (base === target) return true;
-  const prefix = base.endsWith(path.sep) ? base : base + path.sep;
+  const prefix = base.endsWith(sep) ? base : base + sep;
   return target.startsWith(prefix);
 }
 

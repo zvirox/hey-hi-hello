@@ -31,13 +31,16 @@ function padded(tokens: number) {
   return Math.ceil((tokens * (100 + marginPercent)) / 100);
 }
 
+// Match scanner.ts: on Windows native realpath expands short 8.3 names differently.
+const realpath = process.platform === "win32" ? fs.realpathSync : fs.realpathSync.native;
+
 function referenceEstimate(skill: SkillRecord, name: string, options: ContextOptions) {
   // A single regular Markdown file one level below a real references directory.
   if (!/^references\/[a-zA-Z0-9][a-zA-Z0-9._-]{0,150}\.md$/u.test(name)) return;
   const dir = path.join(skill.sourcePath, "references");
   const file = path.join(skill.sourcePath, name);
   try {
-    if (!fs.lstatSync(dir).isDirectory() || fs.realpathSync.native(dir) !== dir) return;
+    if (!fs.lstatSync(dir).isDirectory() || realpath(dir) !== dir) return;
     if (!options.allowReference?.(file)) return;
     const content = readBoundedFile(file);
     if (content !== undefined) return padded(estimateTokens(content));

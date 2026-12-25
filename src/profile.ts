@@ -116,9 +116,14 @@ export function resolveProfile(
     : trustState(project, hash, action === "revoke" ? "preview" : action);
   const active = status === "trusted" ? preferences : {};
   const global = config.ranking;
-  const roots = active.allowed_roots?.map((value) =>
-    path.resolve(project, value.replace(/^~(?=$|[\\/])/, os.homedir())),
-  );
+  const roots = active.allowed_roots?.map((value) => {
+    const resolved = path.resolve(project, value.replace(/^~(?=$|[\\/])/, os.homedir()));
+    try {
+      return fs.realpathSync(resolved);
+    } catch {
+      return resolved;
+    }
+  });
   const effective = {
     include: active.include ?? null,
     exclude: active.exclude ?? [],
