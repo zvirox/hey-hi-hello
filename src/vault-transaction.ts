@@ -196,10 +196,21 @@ export function movePath(
   if (stat.isSymbolicLink()) {
     // rename would silently replace a racing file. Link creation is exclusive.
     const target = fs.readlinkSync(source);
-    // NTFS junctions require absolute paths and corrupt relative targets.
-    const linkType =
-      process.platform === "win32" ? (path.isAbsolute(target) ? "junction" : "dir") : "dir";
-    fs.symlinkSync(target, destination, linkType);
+    if (process.platform === "win32" && path.isAbsolute(target) && target.endsWith("\\")) {
+      fs.symlinkSync(target, destination, "junction");
+    } else if (process.platform === "win32" && path.isAbsolute(target)) {
+      // Preserve directory symlinks so Node 20's junction trailing backslash
+      // does not alter readlink text or the recorded content hash.
+      try {
+        fs.symlinkSync(target, destination, "dir");
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code !== "EPERM") throw err;
+        fs.symlinkSync(target, destination, "junction");
+      }
+    } else {
+      // NTFS junctions require absolute paths and corrupt relative targets.
+      fs.symlinkSync(target, destination, "dir");
+    }
     checkHash(destination, expectedHash);
     verifySource();
     fs.unlinkSync(source);
