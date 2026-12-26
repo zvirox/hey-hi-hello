@@ -159,6 +159,14 @@ export function saveManifest(manifestPath: string, manifest: VaultManifest): voi
   privateReplace(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
 }
 
+// Find the recorded folder containing a target, including nested skills.
+export function containingFolder<T>(folders: ReadonlyMap<string, T>, target: string) {
+  for (let dir = target; dir !== path.dirname(dir); dir = path.dirname(dir)) {
+    const value = folders.get(dir);
+    if (value) return { dir, value };
+  }
+}
+
 /**
  * Directory whose `SKILL.md` describes a vaulted skill.
  *
@@ -168,17 +176,16 @@ export function saveManifest(manifestPath: string, manifest: VaultManifest): voi
  * manifest owns it. Targets outside the vault (a project folder, an unmoved
  * skill) are read where they are.
  */
-export function resolveVaultSkillDir(entry: VaultManifestEntry, manifest: VaultManifest): string {
-  if (entry.kind === "directory") return entry.vaultPath;
-
-  const byOriginalPath = new Map(
-    manifest.entries.map((candidate) => [candidate.originalPath, candidate]),
-  );
+export function resolveVaultSkillDir(
+  entry: VaultManifestEntry,
+  byOriginalPath: ReadonlyMap<string, VaultManifestEntry>,
+): string {
   const seen = new Set<string>();
   let current = entry;
+  let suffix = "";
 
   for (;;) {
-    if (current.kind === "directory") return current.vaultPath;
+    if (current.kind === "directory") return path.join(current.vaultPath, suffix);
 
     let target: string;
     try {
@@ -187,12 +194,12 @@ export function resolveVaultSkillDir(entry: VaultManifestEntry, manifest: VaultM
       return current.vaultPath;
     }
 
-    const resolved = path.resolve(path.dirname(current.originalPath), target);
-    if (seen.has(resolved)) return current.vaultPath;
-    seen.add(resolved);
-
-    const next = byOriginalPath.get(resolved);
-    if (next === undefined) return resolved;
-    current = next;
+    const resolved = path.resolve(path.dirname(current.originalPath), target, suffix);
+    if (seen.has(current.originalPath)) return current.vaultPath;
+    seen.add(current.originalPath);
+    const owner = containingFolder(byOriginalPath, resolved);
+    if (!owner) return resolved;
+    suffix = path.relative(owner.dir, resolved);
+    current = owner.value;
   }
 }

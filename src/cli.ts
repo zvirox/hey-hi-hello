@@ -2,7 +2,6 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { performance } from "node:perf_hooks";
-import { fileURLToPath } from "node:url";
 import { Command, CommanderError } from "commander";
 import { routingEvents } from "./activation.js";
 import { agentReport } from "./adapters/capabilities.js";
@@ -38,7 +37,7 @@ import {
 } from "./config.js";
 import { runDoctor } from "./doctor.js";
 import { runHook } from "./hook.js";
-import { type HookAgent, parseAgentList, runInit, runInitRefresh } from "./init.js";
+import { type HookAgent, packageVersion, parseAgentList, runInit, runInitRefresh } from "./init.js";
 import { slugifySkillId } from "./parser.js";
 import { type ProfileAction, profileBudgets, profileExclusion, resolveProfile } from "./profile.js";
 import { readProjectSignals } from "./project-signals.js";
@@ -67,16 +66,6 @@ class CliError extends Error {
     this.name = "CliError";
     this.code = code;
     this.exitCode = exitCode;
-  }
-}
-
-function readVersion(): string {
-  try {
-    const packageFile = fileURLToPath(new URL("../package.json", import.meta.url));
-    const parsed = JSON.parse(fs.readFileSync(packageFile, "utf8")) as { version?: string };
-    return parsed.version ?? "0.0.0";
-  } catch {
-    return "0.0.0";
   }
 }
 
@@ -280,7 +269,7 @@ const program = new Command();
 program
   .name("hey-hi-hello")
   .description("Local skill discovery and keyword skill router for AI coding agents")
-  .version(readVersion())
+  .version(packageVersion())
   .exitOverride();
 
 program
@@ -687,20 +676,39 @@ program
         throw usageError("Choose one of --profile, --duplicates or --vault-id.");
       if (id !== undefined && slugifySkillId(id) !== id)
         throw usageError("Expected a canonical skill ID for --vault-id.");
-      const scan = scanSkills({ cwd: process.cwd(), config, vaultOnly: id !== undefined });
-      if (id !== undefined || opts.profile) {
-        const profile = resolveProfile(process.cwd(), config);
+      const cwd = process.cwd();
+      const scan = scanSkills({ cwd, config, vaultOnly: id !== undefined });
+      if (id !== undefined) {
+        const target = scan.skills.find((skill) => skill.id === id);
+        scan.skills = [];
+        if (target && !scan.collisions.some((c) => c.skillId === id)) {
+          // Only the requested ID may come from the vault-only view. Budget
+          // the installed entry and resolve dependencies with normal precedence.
+          const profile = resolveProfile(cwd, config);
+          const inventory = scanSkills({ cwd, config, useCache: false });
+          const group = rankSkills(
+            `use skill ${id}`,
+            [target, ...inventory.skills.filter((skill) => skill.id !== id)],
+            {
+              mode: "enhanced",
+              cwd,
+              profile,
+              strictTrust: config.safety.strict_trust,
+              dependencies: config.dependencies,
+              budgets: {
+                ...profileBudgets(config, profile),
+                maxActivated: Math.min(3, profile.effective.max_activated),
+              },
+            },
+          );
+          if (group.selected[0]?.skill.id === id)
+            scan.skills = group.selected.map(({ skill }) => skill);
+        }
+      } else if (opts.profile) {
+        const profile = resolveProfile(cwd, config);
         scan.skills = scan.skills.filter((skill) => !profileExclusion(skill, profile));
       }
-      const entries = inventoryEntries(scan).filter(
-        (entry) =>
-          id === undefined ||
-          (entry.id === id &&
-            id !== "hey-hi-hello" &&
-            entry.trust !== "disabled" &&
-            (!config.safety.strict_trust || entry.trust === "trusted") &&
-            !scan.collisions.some((c) => c.skillId === id)),
-      );
+      const entries = inventoryEntries(scan);
       if (opts.json) {
         writeJson(
           {
@@ -1073,6 +1081,7 @@ program
       try {
         outcome = await runUpdate({
           checkOnly: opts.check,
+          json: opts.json,
           yes: opts.yes,
           dryRun: opts.dryRun,
           ...(opts.tag !== undefined ? { tag: opts.tag } : {}),

@@ -942,3 +942,27 @@ describe("selection edge cases", () => {
     expect(dotResult.selected[0]?.skill.id).toBe("react-dot");
   });
 });
+
+it.each(["baseline", "enhanced"] as const)(
+  "puts named skills first and honors vetoes in %s",
+  (mode) => {
+    const skills = ["alpha", "zebra"].map((id) =>
+      skill({ id, name: id, description: `Review dashboard designs with ${id}.` }),
+    );
+    const options = { mode, budgets: { maxActivated: 1 } };
+    const result = rankSkills(
+      "review dashboard designs with alpha; use skill zebra",
+      skills,
+      options,
+    );
+    expect(result.selected.map((item) => item.skill.id)).toEqual(["zebra"]);
+    expect(rankSkills("do not use skill alpha", skills, options).selected).toEqual([]);
+    expect(
+      rankSkills("use skill zebra; skip skill alpha", skills, {
+        ...options,
+        budgets: { maxActivated: 2 },
+        dependencies: { zebra: ["alpha"] },
+      }).selected,
+    ).toEqual([]);
+  },
+);

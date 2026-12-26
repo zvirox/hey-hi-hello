@@ -203,9 +203,9 @@ existing activation policy. A context-free follow-up has no lexical query in
 enhanced mode.
 
 ### 4.5 `vault.ts` (Opt-In Reversible Mutations)
-> V2-P6 adds [planning, integrity checks and recovery](VAULT.md) in the source build.
-* `vault-transaction.ts` coordinates one writer per vault. The writer publishes a private journal before each transfer, updates the v1 manifest after verification and clears the journal last. A failure stops the batch.
-* Recovery compares the recorded hash, both paths and the digest of all other entries. Ambiguous copies require manual review.
+> V2-P6 adds [planning, integrity checks and recovery](VAULT.md) in v1.3.0, with bulk checkpoints in v1.3.1.
+* `vault-transaction.ts` coordinates one writer per vault. The writer checkpoints the first transfer alone and subsequent groups of up to 32. Each group has a private v2 journal with per-item IDs. The v1 manifest is saved after verification, then the journal is removed. A failure stops the batch.
+* Recovery accepts v1 and v2 journals, checks both paths and hashes for every item and verifies the digest of unrelated entries. It reconciles only the completed transfers at the start of a group. Ambiguous copies require manual review.
 * Discovery and ranking are strictly read-only.
 * `vault move` and `vault restore` are explicit, opt-in commands that move skill directories between native agent paths and `~/.hey-hi-hello/vault/` without modifying file contents. The `hey-hi-hello` entry skill is never moved.
 * Every move is recorded atomically in `~/.hey-hi-hello/vault/manifest.json`:

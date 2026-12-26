@@ -3,6 +3,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { agentSkillRoots } from "../src/init.js";
+import { scanSkills } from "../src/scanner.js";
+import { collectStatus } from "../src/status.js";
 import { withVaultLock } from "../src/vault-transaction.js";
 import {
   VAULT_MANIFEST_VERSION,
@@ -336,12 +338,12 @@ describe("antigravity symlink farm", () => {
     ).toBe(true);
     expect(fs.readdirSync(path.join(home, ".gemini/config/skills"))).toEqual(["hey-hi-hello"]);
 
-    vaultRestore({ homeDir: home, all: true, yes: true, agents: ["antigravity"] });
-    expect(fs.lstatSync(path.join(home, ".gemini/config/skills/alpha")).isSymbolicLink()).toBe(
-      true,
-    );
-
-    vaultRestore({ homeDir: home, all: true, yes: true, agents: ["codex"] });
+    const partial = vaultRestore({ homeDir: home, all: true, yes: true, agents: ["antigravity"] });
+    expect(partial).toMatchObject({ ok: false, changed: 0 });
+    expect(partial.items[0]?.reason).toContain("vault restore --all");
+    expect(exists(path.join(home, ".gemini/config/skills/alpha"))).toBe(false);
+    expect(vaultVerify({ homeDir: home }).checked).toBe(4);
+    expect(vaultRestore({ homeDir: home, all: true, yes: true }).changed).toBe(4);
     expect(
       fs.readFileSync(path.join(home, ".gemini/config/skills/alpha/SKILL.md"), "utf8"),
     ).toContain("name: alpha");
@@ -747,5 +749,138 @@ describe("vault recovery boundaries", () => {
     fs.writeFileSync(file, bytes);
     expect(vaultVerify(opts)).toMatchObject({ ok: true, checked: 2 });
     expect(vaultRestore(opts).changed).toBe(2);
+  });
+});
+
+describe("audit regression cases", () => {
+  it("retains the owner of a pinned nested target", () => {
+    setup();
+    writeSkill(home, ".agents/skills/beta/nested", "name: nested\ndescription: nested");
+    const alias = path.join(home, ".claude/skills/alias");
+    fs.symlinkSync(path.join(home, ".agents/skills/beta/nested"), alias, "junction");
+    const result = vaultMove({ homeDir: home, all: true, yes: true, pinned: ["alias"] });
+    expect(result.changed).toBe(1);
+    expect(readSkill(alias)).toContain("nested");
+  });
+
+  it("orders link chains and refuses a restore without the shared directory", () => {
+    setup();
+    const first = path.join(home, ".claude/skills/alias");
+    const second = path.join(home, ".claude/skills/target");
+    fs.symlinkSync(path.join(home, ".agents/skills/beta"), second, "junction");
+    fs.symlinkSync(second, first, "junction");
+    const options = { homeDir: home, all: true, yes: true };
+    expect(vaultMove(options).changed).toBe(4);
+    expect(vaultRestore({ homeDir: home, skillIds: ["alias"] }).ok).toBe(false);
+    expect(vaultRestore(options).changed).toBe(4);
+    expect(readSkill(first)).toContain("beta skill");
+  });
+
+  it("hides interrupted staging trees in native and vault discovery", () => {
+    const dir = ".hhh-stage-98ae9897-50fc-4c99-818c-0ae8954319d0";
+    writeSkill(home, `.agents/skills/${dir}`, "name: native\ndescription: native");
+    writeSkill(home, `.hey-hi-hello/vault/claude/${dir}`, "name: pending\ndescription: pending");
+    expect(discoverNativeSkills(home)).toEqual([]);
+    for (const vaultOnly of [false, true])
+      expect(scanSkills({ cwd: home, homeDir: home, vaultOnly, useCache: false }).skills).toEqual(
+        [],
+      );
+  });
+
+  it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+    "reports unreadable roots before moving any skills",
+    () => {
+      setup();
+      const folder = path.join(home, ".agents/skills");
+      fs.chmodSync(folder, 0);
+      try {
+        expect(() => vaultMove({ homeDir: home, all: true, yes: true })).toThrow(/EACCES/);
+        expect(() => collectStatus(home)).toThrow(/EACCES/);
+        expect(readSkill(path.join(home, ".claude/skills/alpha"))).toContain("alpha skill");
+      } finally {
+        fs.chmodSync(folder, 0o700);
+      }
+    },
+  );
+});
+
+describe("bulk journal checkpoints", () => {
+  const all = () => ({ homeDir: home, yes: true, all: true });
+  function seed(count: number) {
+    for (let i = 0; i < count; i++)
+      writeSkill(home, `.agents/skills/s${i}`, `name: s${i}\ndescription: test`);
+  }
+
+  it.each(["move", "restore"])(
+    "recovers only the verified prefix after a mid-batch %s failure",
+    (action) => {
+      seed(6);
+      if (action === "restore") vaultMove(all());
+      const root =
+        action === "restore"
+          ? path.join(resolveVaultDir(home), "codex")
+          : path.join(home, ".agents/skills");
+      const rename = fs.renameSync;
+      vi.spyOn(fs, "renameSync").mockImplementation((src, dst) => {
+        if (src === path.join(root, "s3")) throw new Error("interrupted");
+        rename(src, dst);
+      });
+      const transfer = action === "move" ? vaultMove : vaultRestore;
+      expect(transfer(all()).ok).toBe(false);
+      vi.restoreAllMocks();
+      expect(vaultRecover({ homeDir: home }).decision).toBe("commit");
+      expect(vaultRecover(all()).decision).toBe("commit");
+      expect(vaultVerify(all())).toMatchObject({ ok: true, checked: 3 });
+      expect(transfer(all()).changed).toBe(3);
+      expect(vaultVerify(all()).ok).toBe(true);
+    },
+  );
+
+  it("keeps the journal when an untouched row changed and accepts a clean retry", () => {
+    seed(4);
+    const rename = fs.renameSync;
+    vi.spyOn(fs, "renameSync").mockImplementation((src, dst) => {
+      if (src === path.join(home, ".agents/skills/s2")) throw new Error("interrupted");
+      rename(src, dst);
+    });
+    vaultMove(all());
+    vi.restoreAllMocks();
+    const file = path.join(home, ".agents/skills/s3/SKILL.md");
+    const original = fs.readFileSync(file);
+    fs.appendFileSync(file, "changed");
+    expect(vaultRecover(all()).decision).toBe("conflict");
+    fs.writeFileSync(file, original);
+    expect(vaultRecover(all()).decision).toBe("commit");
+    expect(vaultVerify(all()).checked).toBe(2);
+  });
+
+  it("can reconcile a pending v1 journal", () => {
+    seed(1);
+    const unlink = fs.unlinkSync;
+    vi.spyOn(fs, "unlinkSync").mockImplementation((file) => {
+      if (String(file).endsWith(".transaction.json")) throw new Error("interrupted");
+      unlink(file);
+    });
+    vaultMove(all());
+    vi.restoreAllMocks();
+    const file = path.join(resolveVaultDir(home), ".transaction.json");
+    const { transfers, action, otherEntriesHash } = JSON.parse(fs.readFileSync(file, "utf8"));
+    fs.writeFileSync(
+      file,
+      JSON.stringify({ version: 1, action, otherEntriesHash, ...transfers[0] }),
+    );
+    expect(vaultRecover(all()).decision).toBe("commit");
+    expect(vaultVerify(all())).toMatchObject({ ok: true, checked: 1 });
+  });
+
+  it("publishes one initial manifest and two checkpoints for 65 items each way", () => {
+    seed(65);
+    const spy = vi.spyOn(fs, "renameSync");
+    const publications = () =>
+      spy.mock.calls.filter(([, to]) => to === resolveManifestPath(home)).length;
+    expect(vaultMove(all()).changed).toBe(65);
+    expect(publications()).toBe(3);
+    expect(vaultRestore(all()).changed).toBe(65);
+    expect(publications()).toBe(6);
   });
 });

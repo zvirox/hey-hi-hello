@@ -229,7 +229,12 @@ function routeHook(
   // Codex expands a leading native mention itself. Never suppress a vault
   // fallback or a skill from another host just because it has the same ID.
   const mention =
-    agent === "codex" ? /^\$([a-z0-9-]+)(?:\s|$)/u.exec(prompt.trimStart())?.[1] : undefined;
+    agent === "codex"
+      ? (/^\$([a-z0-9-]+)(?:\s|$)/u.exec(prompt.trimStart())?.[1] ??
+        /^\[\$([a-z0-9-]+)\]\([^\r\n]*?[/\\]\1[/\\]SKILL\.md\)(?:\s|$)/u.exec(
+          prompt.trimStart(),
+        )?.[1])
+      : undefined;
   if (mention === "hey-hi-hello") return noHint("skipped");
   // The initial read saves a scan for duplicates. The reservation after
   // ranking makes the final decision against concurrent writers.

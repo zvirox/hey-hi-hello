@@ -279,24 +279,27 @@ describe("runUpdate", () => {
     expect(runner.calls).toHaveLength(1);
   });
 
-  it("upgrades a patch release: install exact, verify with new binary, refresh from it", async () => {
-    const runner = npmView(new FakeRunner(), "0.1.2")
-      .on("npm", ["install", "-g", "hey-hi-hello@0.1.2"], ok("added 1 package"))
-      .on(process.execPath, [NPM_GLOBAL_CLI, "--version"], ok("0.1.2\n"))
-      .on(process.execPath, [NPM_GLOBAL_CLI, "init", "--refresh", "--json"], ok(refreshJson));
+  it.each([false, true])(
+    "installs, verifies and refreshes a patch release (JSON %s)",
+    async (json) => {
+      const runner = npmView(new FakeRunner(), "0.1.2")
+        .on("npm", ["install", "-g", "hey-hi-hello@0.1.2"], ok("added 1 package"))
+        .on(process.execPath, [NPM_GLOBAL_CLI, "--version"], ok("0.1.2\n"))
+        .on(process.execPath, [NPM_GLOBAL_CLI, "init", "--refresh", "--json"], ok(refreshJson));
 
-    const outcome = await runUpdate(baseOptions(runner));
+      const outcome = await runUpdate(baseOptions(runner, { json }));
 
-    expect(outcome.action).toBe("updated");
-    expect(outcome.rollbackCommands?.[0]).toContain("hey-hi-hello@0.1.1");
-    expect(runner.calls.map((call) => call.file)).toEqual([
-      "npm",
-      "npm",
-      process.execPath,
-      process.execPath,
-    ]);
-    expect(runner.calls[1]?.options?.inherit).toBe(true);
-  });
+      expect(outcome.action).toBe("updated");
+      expect(outcome.rollbackCommands?.[0]).toContain("hey-hi-hello@0.1.1");
+      expect(runner.calls.map((call) => call.file)).toEqual([
+        "npm",
+        "npm",
+        process.execPath,
+        process.execPath,
+      ]);
+      expect(runner.calls[1]?.options?.inherit).toBe(!json);
+    },
+  );
 
   it("refuses a major upgrade without --yes", async () => {
     const runner = npmView(new FakeRunner(), "1.0.0");

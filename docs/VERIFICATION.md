@@ -7,6 +7,75 @@ hardware: Windows and macOS run in CI on every push, but nobody has installed
 the package on a real Mac or Windows machine yet. The maintainer deferred
 those real-device checks until after v1.0.0.
 
+## Post-v1.3.0 audit checks
+
+**2026-12-26 · Linux, Node 26.15.0, source build based on `2c86e81`.**
+The tests used temporary homes. The installed agents, settings and
+maintainer vault were left alone. These local checks cover the changes prepared for v1.3.1.
+
+| Findings | Reproduction and result |
+| --- | --- |
+| 1, 2, 7 | A zero budget, missing helper, oversized entry or count limit blocked named fallback. A complete group returned in dependency order with its root first. A named request won a 100-point tie and beat a project pin. Both lexical modes honored direct exclusions and dependency exclusions. |
+| 3, 5 | An agent-only restore with a missing target kept the link vaulted. Restoring the complete chain succeeded. A pinned link protected its nested target's parent folder. |
+| 4, 9 | Synthetic staging trees were absent from discovery. A permission-denied native root stopped movement and status reporting. |
+| 6 | A simulated disk-full error on first install left no partial entry. A retry succeeded. |
+| 8 | Codex hook fixtures suppressed redundant hints for bare and Markdown skill mentions. No live Codex session was used. |
+| 10, 11 | Interrupted bulk moves and restores reconciled only the verified transfers. Changes to a remaining source stopped recovery. A v1 journal and a 445-tree round trip across five layouts passed. Nested links retained their status estimates. |
+| 12–14 | The offline npm tarball initialized a temporary Codex home with local dependencies. A mock npm executable printed progress during both successful and failed updates. Each CLI response parsed as a single JSON document. CLI and package versions agreed. All 37 repository path references in the packaged README resolved against the checkout. Remote availability was not tested. |
+
+### Commands and quality checks
+
+`npm run check` passed type checking, lint, build and 541 tests in 23
+files. Two platform-specific configuration tests were skipped on Linux.
+`npm run eval:development`, `npm run eval:validation` and
+`npm run eval:negatives` reported no new prohibited pairs or newly
+activated negative prompts.
+
+| Frozen evaluation | Baseline | Enhanced |
+| --- | ---: | ---: |
+| Development Hit@3 | 53/108 | 54/108 |
+| Validation Hit@3 | 31/80 | 33/80 |
+| Validation false activations | 4/32 | 4/32 |
+| Validation prohibited selections | 3 | 3 |
+| Supplemental false activations | 10/80 | 10/80 |
+
+The existing false activations remain. The checks did not run the blind
+release gate, download a model, change a global installation or verify
+the planned OpenCode catalog reduction.
+
+### Stable v1.3.1 release checks
+
+The package, lockfile, CLI, entry stamp and npx pin matched 1.3.1. The
+offline pack preview contained 36 files. The release candidate passed
+the validation and negative-prompt regression checks.
+
+One local run returned four hints in the concurrent hook test with a
+limit of two. A separate stress check ran four distinct prompts against
+each of 20 fresh homes. Every round returned two hints and persisted
+two events in one session file. The unchanged full suite then passed
+541 tests with two platform skips. The initial failure remains unexplained.
+
+### Bulk vault comparison
+
+One paired Linux run used the same synthetic home for commit `2c86e81`
+and the checkpoint implementation. The fixture had one shared folder
+and 900 Claude links to it. The test counted serialized manifest writes
+during the move, counted rows mapped into the original-path lookup during
+status, verified the vault, restored all entries and checked the bytes
+through all 900 links. Both runs returned the same token estimate.
+
+| Measurement | Before | With checkpoints |
+| --- | ---: | ---: |
+| Manifest publications | 901 | 30 |
+| Serialized manifest bytes | 189,659,213 | 6,497,780 |
+| Status lookup rows processed | 810,900 | 901 |
+| Move time, one run | 891 ms | 101 ms |
+| Status time, one run | 147 ms | 39 ms |
+
+Manifest bytes exclude journals, transferred files and filesystem overhead.
+Path lengths affect the byte count. Timings are single local observations.
+For recovery and downgrade instructions, see the [vault guide](VAULT.md).
+
 ## OpenCode catalog baseline
 
 **2026-12-23 · Before implementation.** The supplied Mothership Vibe

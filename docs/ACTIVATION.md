@@ -24,8 +24,9 @@
   what this adapter can observe. They never run executables from PATH.
 - `inventory --vault-id <id> [--config <file>] [--json] [--pretty]` looks up
   one exact canonical skill ID in the enabled vault, irrespective of native
-  name collisions. JSON returns `{ok:true, skills:[...]}` with zero or one
-  eligible result using the inventory schema. A miss, disabled vault,
+  name collisions. In v1.3.1, `{ok:true, skills:[...]}` holds
+  the exact skill first, then each required dependency once. A missing
+  dependency or insufficient budget blocks the group. A miss, disabled vault,
   ambiguous vault ID, disabled skill, router itself or strict-trust rejection
   returns an empty list. No skill is moved or activated.
 - Neither command reads stdin. Successful commands exit 0. Invalid flags,
@@ -150,17 +151,16 @@ followed the instructions requires separate evaluation.
 
 ## Vault fallback and upgrade
 
-For a user who explicitly names a vaulted skill after ranking returns no
-selection, run `hey-hi-hello inventory --vault-id quasar-photometry --json`.
-Use the returned `skills[0].path` only when the user and host allow the read.
-Respect exclusions, disabled skills, and permissions. Never use a fallback
-to override a refusal. The lookup scans the configured vault alone with
-caching disabled and never exposes files to the host's native catalog.
-Normal inventory continues to use ordinary scope precedence.
+If the user names a vaulted skill and the final activation evidence is
+`no_match`, run `hey-hi-hello inventory --vault-id quasar-photometry --json`
+once. Never retry a deferral, exclusion or refusal. Check permissions for
+every returned `skills[].path` before reading the group. If any read is
+denied, stop. The lookup resolves the primary ID in the vault alone and
+uses normal inventory precedence for dependencies and router entry costs.
+Both scans skip cache writes. The lookup leaves host registration untouched.
 
-Use a source build for these changes. The published 1.2.0 CLI predates
-`agents` and `--vault-id`. After upgrading, `init --refresh` updates existing
+After upgrading to v1.3.1, `init --refresh` updates existing
 entry skills and plugins, backing up changed files. Restart the host and
 review changed Codex commands. Remove a hook with `init --hook <agent> --remove`.
-To roll back, reinstall 1.2.0, refresh installed files and restart. No vault
-migration is needed. See [test results](VERIFICATION.md#v2-p4-host-verification).
+Before rolling back, [resolve pending transfers](VAULT.md#format-rollback-and-limits)
+with v1.3.1. Then reinstall v1.3.0, refresh installed files and restart. See [test results](VERIFICATION.md#v2-p4-host-verification).

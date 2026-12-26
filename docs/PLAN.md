@@ -3,7 +3,7 @@
 **Repository:** `https://github.com/zvirox/hey-hi-hello`  
 **Package:** `hey-hi-hello` (TypeScript / Node.js 20+ LTS)  
 **Aligned With:** `docs/PRD.md`, `docs/DISTRIBUTION.md`, `docs/ARCHITECTURE.md`  
-**Status:** V2-P0 shipped in v1.0.1 (2026-12-09). V2-P1 hardening is included in v1.0.9 (2026-12-10). V2-P2 passed the v1.1.0 prerelease gate on 2026-12-12 (npm `next`). v1.2.0 (2026-12-19) promoted V2-P2 to `latest` and shipped experimental opt-in V2-P3 hybrid ranking. v1.3.0 (2026-12-25) ships V2-P4 activation reporting, [V2-P5](PROFILES.md) project profiles and context budgeting, [V2-P6](VAULT.md) journaled vault transfers/recovery, and audit fixes. Lexical `baseline` remains the default; hybrid missed its blind recall and Hit@3 targets. See [host verification](VERIFICATION.md#v2-p4-host-verification).
+**Status:** V2-P0 shipped in v1.0.1 (2026-12-09). V2-P1 hardening is included in v1.0.9 (2026-12-10). V2-P2 passed the v1.1.0 prerelease gate on 2026-12-12 (npm `next`). v1.2.0 (2026-12-19) promoted V2-P2 to `latest` and shipped experimental opt-in V2-P3 hybrid ranking. v1.3.0 (2026-12-25) ships V2-P4 activation reporting, [V2-P5](PROFILES.md) project profiles and context budgeting, [V2-P6](VAULT.md) journaled vault transfers/recovery, and audit fixes. v1.3.1 (2026-12-26) resolves the [14 audit findings](#post-v130-audit-follow-up). Lexical `baseline` remains the default; hybrid missed its blind recall and Hit@3 targets. See [host verification](VERIFICATION.md#v2-p4-host-verification).
 
 **Approved on 2026-12-23.** [OpenCode skills on demand](#opencode-skills-on-demand)
 is a planned pilot alongside V2-P6. The existing vault work remains open.
@@ -282,6 +282,16 @@ The [v1.2.0 release evaluation](https://github.com/zvirox/hey-hi-hello/releases/
 - [ ] Verify native catalog visibility before move, after restart and after restore in each live host.
 
 **Exit gate:** byte-identical restoration on a 442+-skill fixture; crash-recovery and conflict tests pass; zero lost files; native-visibility implications verified per host.
+
+##### Post-v1.3.0 audit follow-up
+
+- [x] P0 (1–7) — enforce group budgets, prioritize exact requests, honor explicit exclusions, protect nested targets, validate partial restores, hide staging trees and publish complete first installs.
+- [x] P1 (8–12) — recognize Codex Markdown mentions, report unreadable roots, checkpoint bulk transfers, reuse the status lookup map and keep update JSON parseable.
+- [x] P2 (13–14) — share the package version reader and use portable README links.
+
+These changes are included in stable v1.3.1 (2026-12-26). See the [audit checks](VERIFICATION.md#post-v130-audit-checks).
+The exact-ID syntax is available independently of the aliases, workspace
+selection and visibility controls planned below.
 
 ##### OpenCode skills on demand
 

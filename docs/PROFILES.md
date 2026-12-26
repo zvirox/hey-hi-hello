@@ -73,7 +73,11 @@ skill passes `--top 3`. Otherwise the
 smaller of project and user limits applies. The token limit can only
 decrease. Global trust restrictions apply in every case. Hooks have a
 three-skill cap including dependencies. Normal inventory still shows
-everything for auditing. Named vault fallback applies project filters.
+everything for auditing. Named vault fallback applies project filters and budgets the router
+entry, hints and complete dependency group. It uses the lower of the
+effective skill cap and three. A blocked group returns an empty list.
+An exact `use skill <id>` clause outranks project pins, while exclusions
+still win.
 
 The preview checks only `package.json`, `Cargo.toml`, `pyproject.toml`,
 `go.mod` and `build.gradle.kts` at the root. It ignores links and files

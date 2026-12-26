@@ -991,7 +991,7 @@ describe("inventory and explain commands", () => {
     fs.writeFileSync(config, "ranking:\n  strategy: bm25\n  lexical_mode: enhanced\n");
     const defaultRank = run(["rank", "use skill docker", "--json"]);
     expectOk(defaultRank);
-    expect(parseJson(defaultRank).selected).not.toEqual([
+    expect(parseJson(defaultRank).selected).toEqual([
       expect.objectContaining({ reason: "Explicit skill request" }),
     ]);
     const rank = run(["rank", "use skill docker", "--config", config, "--json"]);
@@ -2552,6 +2552,9 @@ describe("project profiles", () => {
     expect(manage("trust", "--config", config).profile.effective.max_context_tokens).toBe(2500);
     expect(rank("--config", config).selected).toHaveLength(0);
     expect(rank().selected[0].skill.id).toBe("beta");
+    expect(parseJson(run(["rank", `${task}; use skill alpha`, "--json"]))).toMatchObject({
+      selected: [{ skill: { id: "alpha" } }],
+    });
     expect(rank("--top", "2").selected).toHaveLength(2);
     expect(rank("--top", "2", "--strict-trust").selected).toHaveLength(0);
   });
@@ -2732,4 +2735,41 @@ describe("context accounting", () => {
     expect(errRun.stdout).toBe("");
     expect(errRun.stderr).toContain("error:");
   });
+});
+
+it("budgets named vault fallback with its complete dependency group", () => {
+  const config = path.join(home, "config.yaml");
+  writeSkill(home, ".hey-hi-hello/vault/codex/guide", "name: guide\ndescription: guide");
+  const lookup = (settings: string) => {
+    fs.writeFileSync(config, settings);
+    return JSON.parse(
+      run(["inventory", "--vault-id", "guide", "--json", "--config", config]).stdout,
+    ).skills;
+  };
+  expect(lookup("ranking: {max_context_tokens: 0}")).toEqual([]);
+  const dependencies = "dependencies: {guide: [helper]}";
+  expect(lookup(dependencies)).toEqual([]);
+  writeSkill(home, ".agents/skills/helper", "name: helper\ndescription: helper");
+  expect(lookup(dependencies)).toMatchObject([{ id: "guide" }, { id: "helper" }]);
+  expect(lookup(`${dependencies}\nranking: {max_activated: 1}`)).toEqual([]);
+  writeSkill(
+    home,
+    ".agents/skills/hey-hi-hello",
+    "name: hey-hi-hello\ndescription: router",
+    "x".repeat(5000),
+  );
+  expect(lookup("ranking: {max_context_tokens: 1000}")).toEqual([]);
+});
+
+it("uses the package version and portable README links in the distributed CLI", () => {
+  const version = JSON.parse(fs.readFileSync("package.json", "utf8")).version;
+  expect(run(["--version"]).stdout.trim()).toBe(version);
+  const readme = fs.readFileSync("README.md", "utf8");
+  for (const [, url] of readme.matchAll(/(?:src="|href="|\]\()([^" )]+)/g)) {
+    expect(url).toMatch(/^(https:\/\/|mailto:|#)/);
+    const local = url?.match(
+      /^https:\/\/(?:raw\.githubusercontent\.com|github\.com)\/zvirox\/hey-hi-hello\/(?:blob\/)?main\/([^#]+)/,
+    )?.[1];
+    if (local) expect(fs.existsSync(local), local).toBe(true);
+  }
 });

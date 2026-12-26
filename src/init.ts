@@ -469,7 +469,20 @@ function applyEntrySkill(
       if (!installMissing) return { status: "skipped" };
       fs.mkdirSync(path.dirname(file), { recursive: true });
       checkEntrySkillPath(homeDir, file);
-      fs.writeFileSync(file, content, { flag: "wx", mode: 0o644 });
+      // Publish a complete file exclusively. A rename could replace a racing install.
+      const temporary = `${file}.${randomUUID()}.tmp`;
+      const fd = fs.openSync(temporary, "wx", 0o644);
+      try {
+        try {
+          fs.writeFileSync(fd, content);
+        } finally {
+          fs.closeSync(fd);
+        }
+        checkEntrySkillPath(homeDir, file);
+        fs.linkSync(temporary, file);
+      } finally {
+        fs.rmSync(temporary, { force: true });
+      }
       return { status: "installed" };
     }
 

@@ -404,6 +404,10 @@ it("avoids duplicate native Codex hints without hiding an explicitly named vault
     expect(buildActivation(`$frontend-ui ${PROMPT}`, home, undefined, "claude").skillIds).toContain(
       "frontend-ui",
     );
+    for (const name of ["hey-hi-hello", "frontend-ui"]) {
+      const linked = `[$${name}](${home}/my skills/${name}/SKILL.md) ${PROMPT}`;
+      expect(buildActivation(linked, home, undefined, "codex").skillIds).toEqual([]);
+    }
     expect(buildActivation(`$hey-hi-hello ${PROMPT}`, home, undefined, "codex").skillIds).toEqual(
       [],
     );

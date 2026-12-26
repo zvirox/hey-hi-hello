@@ -281,6 +281,8 @@ async function confirmWithClack(message: string): Promise<boolean> {
 export interface UpdateOptions {
   /** Report current vs latest only; change nothing (still spawns npm view). */
   checkOnly?: boolean;
+  /** Reserve stdout for the single structured CLI response. */
+  json?: boolean;
   /** Skip confirmation. Required for major upgrades and non-interactive runs. */
   yes?: boolean;
   /** Show what would run; run nothing beyond the version lookup. */
@@ -421,7 +423,7 @@ export async function runUpdate(options: UpdateOptions = {}): Promise<UpdateOutc
 
   const install = runner.run("npm", ["install", "-g", `hey-hi-hello@${latest}`], {
     timeoutMs: 180_000,
-    inherit: true,
+    inherit: !options.json,
   });
   if (install.error !== undefined || install.status !== 0) {
     throw new UpdateError(

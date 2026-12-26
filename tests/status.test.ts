@@ -78,6 +78,22 @@ describe("collectStatus", () => {
     expect(after.totals.savedTokens).toBe(after.totals.vaultTokens);
   });
 
+  it("resolves nested targets across multiple links in the same manifest", () => {
+    writeSkill(home, ".agents/skills/parent", "name: parent\ndescription: parent skill");
+    writeSkill(
+      home,
+      ".agents/skills/parent/child",
+      "name: child\ndescription: a nested child with a longer description",
+    );
+    fs.mkdirSync(path.join(home, ".claude/skills"), { recursive: true });
+    const target = path.join(home, ".agents/skills/parent/child");
+    for (const id of ["alias-a", "alias-b"])
+      fs.symlinkSync(target, path.join(home, ".claude/skills", id), "junction");
+    const before = collectStatus(home);
+    expect(vaultMove({ homeDir: home, all: true, yes: true }).changed).toBe(3);
+    expect(collectStatus(home).totals.vaultTokens).toBe(before.totals.nativeTokens);
+  });
+
   it("labels the estimate and never claims it is a measurement", () => {
     expect(collectStatus(home).estimate).toContain("estimate");
   });

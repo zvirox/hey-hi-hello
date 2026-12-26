@@ -334,13 +334,10 @@ export function prepareRanking(query: string, skills: SkillRecord[], options: Ra
   const triggerFacets = [...original.facets];
   if (task !== original) triggerFacets.push(...task.facets);
   if (routingQuery !== query) triggerFacets.push(...analyzeTask(query, cwd, options.agent).facets);
-  const suppressedIds = new Set<string>();
+  const suppressedIds = new Set(task.constraints.excludedSkillIds);
   if (!baseline) {
     for (const skill of skills) {
-      if (
-        task.constraints.excludedSkillIds.has(skill.id) ||
-        matchesNegativeTrigger(skill.extraFrontmatter, triggerFacets)
-      ) {
+      if (matchesNegativeTrigger(skill.extraFrontmatter, triggerFacets)) {
         suppressedIds.add(skill.id);
       }
     }
@@ -467,6 +464,15 @@ export function selectRanking(
       }),
     );
     candidates.sort((a, b) => (priority.get(b.skill.id) ?? 0) - (priority.get(a.skill.id) ?? 0));
+  }
+
+  // A direct request wins even a 100-point tie or a project preference.
+  // Keep all eligibility checks and the group budget in the normal path.
+  const requested = prepared.task.explicitRequests;
+  if (requested.size) {
+    candidates.sort(
+      (a, b) => Number(requested.has(b.skill.id)) - Number(requested.has(a.skill.id)),
+    );
   }
 
   let selectedCandidates: ScoredCandidate[];

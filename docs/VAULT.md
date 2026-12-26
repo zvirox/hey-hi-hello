@@ -3,8 +3,8 @@
 ## Implementation and acceptance plan
 
 1. Add the mutation lock and staged transfer in `src/vault-transaction.ts`.
-   Update `src/vault.ts` to journal one item at a time before transfer and
-   retire it only after saving the manifest. Preserve the v1 manifest format.
+   Journal each transfer before moving files and retire the journal only
+   after saving the v1 manifest. See the checkpoint rules below.
 2. Exercise interruptions, contention, conflicting files, stale locks,
    permission and storage errors, changed links and migration in
    `tests/vault.test.ts`. Compare hashes before and after at least 442
@@ -46,8 +46,7 @@ cannot be combined with one another or `--vault-id`. Neither deletes files.
 
 ## Using the source build
 
-Run `npm run build` in the checkout. The published v1.2.0 CLI predates
-the new commands. For example, add these settings to your user `config.yaml`.
+Run `npm run build` in the checkout. The checkpoint changes below are included in v1.3.1. For example, add these settings to your user `config.yaml`.
 
 ```yaml
 vault:
@@ -70,7 +69,9 @@ Only `typography` can move in this example. Use the same agent filter
 on restore to target a specific copy. A group restore includes all
 matching manifest entries, even ones moved earlier. Inspect the preview
 before applying. Pins also protect native targets reached through chains
-of discovered links. Project ranking pins and global vault pins serve
+of discovered links, including folders containing a nested target.
+Unreadable native roots stop planning, moves and status reporting with
+an error. Missing optional roots are ignored. Project ranking pins and global vault pins serve
 different purposes. Project files cannot authorize global moves.
 
 Vault pins protect folders from moves. Project pins guide ranking.
@@ -82,6 +83,12 @@ A vaulted skill leaves its native folder. Restart the host to refresh
 its catalog. If routing misses, the host may no longer see the skill.
 A shared target can also affect another agent's links. Review the plan
 across agents before moving shared skills. Routing never initiates a move.
+
+A restore plans directories before links and follows link chains in
+dependency order. When restoring just one agent would leave a shortcut
+without a readable target, the shortcut stays vaulted with a failed
+result. Restore the target first or preview `vault restore --all`.
+The filter never authorizes restoring extra agents.
 
 ## If a transfer stops
 
@@ -100,8 +107,12 @@ across agents before moving shared skills. Routing never initiates a move.
    matches and the other manifest entries agree. Never clear a journal
    just to make the next command run.
 4. Run `vault verify` again, then preview the remaining moves or restores.
-   Recovery handles the interrupted item only. Earlier successful items
-   stay committed and later items need a new command.
+   Recovery reconciles the completed transfers at the start of the pending
+   group. Each completed destination and each remaining source must match
+   its recorded hash. Missing, competing, staged or out-of-order copies
+   require inspection. Earlier checkpoints stay committed. Retry remaining
+   items separately. The reported operation ID identifies the first item
+   in the pending group.
 
 A restore that encounters a changed, missing or occupied path reports
 `skipped` with a reason and retains its manifest entry. Inspect individual
@@ -112,8 +123,13 @@ also reports untracked children in each agent directory under the vault.
 
 The manifest remains v1. An applied operation backs up v0 as
 `manifest.json.bak-*` before upgrading it. Preview and verification
-read v0 in memory. The pending record in `.transaction.json` binds one
-operation to both paths, a content hash and a digest of the other entries.
+read v0 in memory. Version 1.3.1 saves the first item separately, then
+checkpoints up to 32 transfers at once. Before any transfer in the group,
+it publishes a v2 `.transaction.json` with individual operation IDs, paths,
+hashes and a digest of all other entries. It can recover older single-item
+v1 journals. Finish recovery with this build before downgrading.
+Discovery ignores internal `.hhh-stage-<uuid>` copies during recovery.
+Status builds the original-path index once for all vaulted links.
 Keep the vault and its backups private because they contain local paths.
 
 Before downgrading, resolve any interrupted operation with the new CLI,

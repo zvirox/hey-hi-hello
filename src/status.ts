@@ -173,10 +173,14 @@ export function collectStatus(
   }
 
   const manifest = loadManifest(resolveManifestPath(homeDir, vaultPath));
+  const byOriginalPath = new Map(manifest.entries.map((item) => [item.originalPath, item]));
   for (const item of manifest.entries) {
     const status = entry(item.agent);
     status.vaultSkills++;
-    status.vaultTokens += estimateSkillTokens(resolveVaultSkillDir(item, manifest), indexCache);
+    status.vaultTokens += estimateSkillTokens(
+      resolveVaultSkillDir(item, byOriginalPath),
+      indexCache,
+    );
   }
 
   const agents = Array.from(byAgent.values()).sort((left, right) =>

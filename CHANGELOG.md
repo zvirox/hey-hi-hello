@@ -4,6 +4,26 @@ All notable changes to this project are documented here, newest first. The forma
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.1] — 2026-12-26
+
+### Fixed
+
+- Honor exact skill requests and explicit exclusions in both lexical modes.
+  Named vault fallback returns only complete groups that fit the budget.
+- Avoid duplicate Codex hints for Markdown mentions. Publish a complete
+  entry on first install and keep npm progress out of JSON update output.
+- Protect nested targets of pinned shortcuts, refuse broken partial restores,
+  ignore staging copies and report unreadable native directories.
+- Use a single version reader and portable links in the packaged README.
+
+### Changed
+
+- Checkpoint bulk transfers with a v2 journal, retain v1 manifest and journal
+  compatibility for recovery, and reuse the status lookup table.
+  [Finish pending recovery before downgrading](docs/VAULT.md).
+- After upgrading, run `init --refresh` so installed entries understand
+  grouped fallback results and skip deferred requests.
+
 ## [1.3.0] — 2026-12-25
 
 Ships V2-P4 (native activation reporting and OpenCode tool-result verification),

@@ -2,7 +2,7 @@
 
 - **Status:** Accepted for V2-P6
 - **Date:** 2026-12-09
-- **Implementation update:** 2026-12-21
+- **Implementation update:** 2026-12-26
 
 ## Context
 
@@ -12,13 +12,18 @@ writers can also plan from the same old snapshot.
 
 ## Decision
 
-Serialize applied operations with a per-vault lock. Before each transfer,
-publish a versioned journal with a unique ID, the intended manifest
-entry, the direction and a digest of the other entries. Use staged,
+Serialize applied operations with a per-vault lock. Commit the first item
+alone so a failed manifest write stops the operation early. Then save
+one checkpoint per group of up to 32 items to reduce repeated writes.
+Before transferring a group, publish a v2 journal with each unique ID,
+the intended entries, the direction and a digest of all unrelated entries.
+Read v1 journals as groups of one. Use staged,
 verified copies across filesystems. Save the manifest before retiring
 the journal. A failed item stops the batch.
 
-Recovery compares the surviving copy and manifest with the journal.
+Recovery verifies every surviving copy against the journal and checks
+the manifest. It can commit a contiguous run of completed transfers from
+the start of the group while retaining all untouched sources.
 Conflicts require review. Preserve competing files and refuse automatic
 deletion. Keep previews read-only and all moves outside prompt routing.
 See [commands and operating limits](../VAULT.md).

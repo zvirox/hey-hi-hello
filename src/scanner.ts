@@ -30,6 +30,8 @@ import {
   type TrustState,
 } from "./types.js";
 
+import { isVaultStage } from "./vault-transaction.js";
+
 const IGNORED_DIRS = new Set([
   ".git",
   "node_modules",
@@ -175,7 +177,7 @@ function resolveRoots(
 
   for (const root of roots) {
     const realPath = tryRealpath(root.path);
-    if (!realPath) continue;
+    if (!realPath || realPath.split(path.sep).some(isVaultStage)) continue;
 
     try {
       if (!fs.statSync(realPath).isDirectory()) {
@@ -281,7 +283,7 @@ function collectSkillFiles(
     }
 
     for (const child of entries) {
-      if (IGNORED_DIRS.has(child.name)) continue;
+      if (IGNORED_DIRS.has(child.name) || isVaultStage(child.name)) continue;
       const isSkillFile = child.name.toLowerCase() === "skill.md";
 
       if (child.isDirectory()) {
@@ -299,6 +301,7 @@ function collectSkillFiles(
             continue;
           }
           const target = realpath(link);
+          if (target.split(path.sep).some(isVaultStage)) continue;
           if (!isPathInsideAnyRoot(allowedRoots, target)) {
             issues.push({ path: link, reason: `Symlink escapes configured roots (${target})` });
           } else if (stat.isDirectory()) {

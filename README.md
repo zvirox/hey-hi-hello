@@ -1,6 +1,6 @@
 <p align="center">
   <a href="https://github.com/zvirox/hey-hi-hello">
-    <img src=".github/assets/logo.png" alt="hey-hi-hello logo" width="140" height="140" />
+    <img src="https://raw.githubusercontent.com/zvirox/hey-hi-hello/main/.github/assets/logo.png" alt="hey-hi-hello logo" width="140" height="140" />
   </a>
 </p>
 
@@ -9,7 +9,7 @@
 <p align="center"><em><strong>Finds the right AI skill for your task, automatically.</strong></em></p>
 
 <p align="center">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-22C55E?style=flat-square&labelColor=0F172A" alt="License: MIT" /></a>
+  <a href="https://github.com/zvirox/hey-hi-hello/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-22C55E?style=flat-square&labelColor=0F172A" alt="License: MIT" /></a>
   <a href="#installation"><img src="https://img.shields.io/badge/node-%3E%3D20-22C55E?style=flat-square&logo=node.js&logoColor=white&labelColor=0F172A" alt="Requires Node.js 20 or newer" /></a>
   <a href="https://github.com/zvirox/hey-hi-hello/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/zvirox/hey-hi-hello/ci.yml?branch=main&style=flat-square&label=CI&labelColor=0F172A" alt="CI status" /></a>
   <a href="https://www.npmjs.com/package/hey-hi-hello"><img src="https://img.shields.io/npm/v/hey-hi-hello?style=flat-square&logo=npm&logoColor=white&labelColor=0F172A&color=22C55E" alt="npm version" /></a>
@@ -19,7 +19,7 @@
 <a id="top"></a>
 
 <p align="center">
-  <img src=".github/assets/hero.svg" alt="hey-hi-hello overview: 163 installed skills narrowed to 2 matching skills offline in 1.39 ms p95 across 5 coding agents" width="880" />
+  <img src="https://raw.githubusercontent.com/zvirox/hey-hi-hello/main/.github/assets/hero.svg" alt="hey-hi-hello overview: 163 installed skills narrowed to 2 matching skills offline in 1.39 ms p95 across 5 coding agents" width="880" />
 </p>
 
 <p align="center">
@@ -72,15 +72,15 @@ Your agent now reads just those two skills instead of all 163.
 ## Numbers
 
 <p align="center">
-  <img src=".github/assets/evaluation.svg" alt="Horizontal bar chart showing verified Hit@3 rates across curated benchmark (50/50), synthetic tuning (48/50), historical validation (15/30), V2-P2 baseline (31/80), V2-P2 enhanced (33/80), and V2-P3 experimental hybrid (38/80)" width="880" />
+  <img src="https://raw.githubusercontent.com/zvirox/hey-hi-hello/main/.github/assets/evaluation.svg" alt="Horizontal bar chart showing verified Hit@3 rates across curated benchmark (50/50), synthetic tuning (48/50), historical validation (15/30), V2-P2 baseline (31/80), V2-P2 enhanced (33/80), and V2-P3 experimental hybrid (38/80)" width="880" />
 </p>
 
-All figures come from frozen prompt sets on Linux in [docs/VERIFICATION.md](docs/VERIFICATION.md). The curated benchmark (50/50 Hit@3) and synthetic tuning set (48/50 Hit@3) are in-sample. On out-of-sample V2-P2 validation, `baseline` lexical stays the default while opt-in `enhanced` moved Hit@3 from 31/80 to 33/80. Experimental `hybrid` reached 38/80 Hit@3 and 80/80 empty supplemental negatives after the writing-context fix, though it missed selection and false activation targets.
+All figures come from frozen prompt sets on Linux in [docs/VERIFICATION.md](https://github.com/zvirox/hey-hi-hello/blob/main/docs/VERIFICATION.md). The curated benchmark (50/50 Hit@3) and synthetic tuning set (48/50 Hit@3) are in-sample. On out-of-sample V2-P2 validation, `baseline` lexical stays the default while opt-in `enhanced` moved Hit@3 from 31/80 to 33/80. Experimental `hybrid` reached 38/80 Hit@3 and 80/80 empty supplemental negatives after the writing-context fix, though it missed selection and false activation targets.
 
 ## How it saves tokens
 
 <p align="center">
-  <img src=".github/assets/before-after.svg" alt="Before and after comparison showing 435 skill descriptions loaded in one OpenCode baseline session versus selecting only matching skills and moving unused skills into a SHA-256 verified vault" width="880" />
+  <img src="https://raw.githubusercontent.com/zvirox/hey-hi-hello/main/.github/assets/before-after.svg" alt="Before and after comparison showing 435 skill descriptions loaded in one OpenCode baseline session versus selecting only matching skills and moving unused skills into a SHA-256 verified vault" width="880" />
 </p>
 
 Agents spend context listing skill descriptions before loading any instructions. The optional vault moves selected skills out of native folders and saves their original paths so you can restore them later.
@@ -91,7 +91,7 @@ hey-hi-hello vault move --all --yes
 hey-hi-hello vault restore --all --yes
 ```
 
-If routing finds no match, a vaulted skill can be missed. A shared copy can also still show up in OpenCode's catalog after you vault an agent-specific link. The [OpenCode on-demand pilot](docs/PLAN.md#opencode-skills-on-demand) is approved for development and has not shipped yet.
+If routing finds no match, a vaulted skill can be missed. A shared copy can also still show up in OpenCode's catalog after you vault an agent-specific link. The [OpenCode on-demand pilot](https://github.com/zvirox/hey-hi-hello/blob/main/docs/PLAN.md#opencode-skills-on-demand) is approved for development and has not shipped yet.
 
 Keep skills you need in place with `vault move --all --keep <ids...>`. Bring one back with `vault restore <id>`. Results depend on how clearly your skills are described.
 
@@ -100,10 +100,10 @@ Run `status` to see your own before-and-after estimate. This README quotes no gu
 ## How it works
 
 <p align="center">
-  <img src=".github/assets/routing-flow.svg" alt="Routing pipeline diagram showing task prompt entering the scanner, index.json cache, lexical or optional hybrid ranker, trust and profile group budget check, and final agent hint output" width="880" />
+  <img src="https://raw.githubusercontent.com/zvirox/hey-hi-hello/main/.github/assets/routing-flow.svg" alt="Routing pipeline diagram showing task prompt entering the scanner, index.json cache, lexical or optional hybrid ranker, trust and profile group budget check, and final agent hint output" width="880" />
 </p>
 
-Every prompt goes through the local scanner (backed by a stat-checked `index.json` cache), lexical ranking (`baseline` by default, opt-in `enhanced`, or experimental offline `hybrid` with `vectors.json`), and trust, dependency, and project profile budget checks. Automatic hooks stay lexical and fail silent on any error. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full design.
+Every prompt goes through the local scanner (backed by a stat-checked `index.json` cache), lexical ranking (`baseline` by default, opt-in `enhanced`, or experimental offline `hybrid` with `vectors.json`), and trust, dependency, and project profile budget checks. Automatic hooks stay lexical and fail silent on any error. See [docs/ARCHITECTURE.md](https://github.com/zvirox/hey-hi-hello/blob/main/docs/ARCHITECTURE.md) for the full design.
 
 ## Installation
 
@@ -302,7 +302,7 @@ installed.
 | Claude Code | `init --yes` / `init --hook claude` | Yes, via its `UserPromptSubmit` hook |
 | Codex | `init --yes` | Yes, via its `UserPromptSubmit` hook (`init --hook codex`, trust it via `/hooks` in Codex) |
 | OpenCode | `init --yes` | Yes, via a local plugin (`init --hook opencode`) |
-| Grok Build (formerly Cursor) | `init --agents cursor` | Manual only. [Desktop attachment and ranking verified](docs/VERIFICATION.md#grok-build-manual-entry). |
+| Grok Build (formerly Cursor) | `init --agents cursor` | Manual only. [Desktop attachment and ranking verified](https://github.com/zvirox/hey-hi-hello/blob/main/docs/VERIFICATION.md#grok-build-manual-entry). |
 | Antigravity | `init --yes` | Yes, via its `PreInvocation` hook (`init --hook antigravity`) |
 
 ## Commands
@@ -321,11 +321,11 @@ installed.
 | `hey-hi-hello doctor` | Checks the install: config, entry skill, hook, vault, cache. |
 
 Every command except `hook` takes `--json` for machine-readable output. Every flag
-and exit code is in [docs/CLI.md](docs/CLI.md).
+and exit code is in [docs/CLI.md](https://github.com/zvirox/hey-hi-hello/blob/main/docs/CLI.md).
 
 ## Experimental offline ranking (source checkout)
 
-After building the development branch, preview the [optional model](docs/MODEL.md)
+After building the development branch, preview the [optional model](https://github.com/zvirox/hey-hi-hello/blob/main/docs/MODEL.md)
 and its licenses. Installation downloads about 102 MB. Large inventories can
 take minutes to index, so build the cache before the first query.
 
@@ -338,52 +338,69 @@ node dist/cli.js model remove --yes  # remove model and cached vectors
 ```
 
 Automatic hooks and the default strategy stay lexical. The experimental
-strategy improved retrieval on the [validation set](docs/VERIFICATION.md#v2-p3-writing-and-technical-requests)
+strategy improved retrieval on the [validation set](https://github.com/zvirox/hey-hi-hello/blob/main/docs/VERIFICATION.md#v2-p3-writing-and-technical-requests)
 but missed the selection and false activation targets. See the
-[CLI guide](docs/CLI.md#experimental-hybrid-ranking) for fallback behavior.
+[CLI guide](https://github.com/zvirox/hey-hi-hello/blob/main/docs/CLI.md#experimental-hybrid-ranking) for fallback behavior.
+
+## Request a specific skill (v1.3.1)
+
+Use the exact installed ID on its own line. For example, if you have
+`ui-ux-pro-max` installed, try this prompt.
+
+```text
+use skill ui-ux-pro-max
+Review and polish the settings dashboard.
+do not use skill animate
+```
+
+Both lexical modes give an eligible named skill priority over a tied score
+or a project pin. Exclusions also apply to required dependencies. Check
+`rank --json` for the reason when a group cannot fit. The
+[OpenCode pilot](https://github.com/zvirox/hey-hi-hello/blob/main/docs/PLAN.md#opencode-skills-on-demand)
+still has separate work for aliases and catalog visibility.
 
 ## Status
 
 Tested and working on Linux:
 
-- Discovers and ranks installed skills, caching file metadata and parsed skills for repeat runs. See [latency measurements](docs/VERIFICATION.md#latency-figures-quoted-in-the-docs) for cold and warm numbers.
+- Discovers and ranks installed skills, caching file metadata and parsed skills for repeat runs. See [latency measurements](https://github.com/zvirox/hey-hi-hello/blob/main/docs/VERIFICATION.md#latency-figures-quoted-in-the-docs) for cold and warm numbers.
 - Installs the entry skill into all five supported agents with a runnable local command.
-- Automatic skill hints are verified in live Claude Code, Codex CLI, Antigravity, and OpenCode sessions (the OpenCode check used a local model stub). Routing deduplicates repeated prompts per session and caps injections. See [Verification](docs/VERIFICATION.md).
-- `vault move` and `vault restore` are dry runs by default and hash-check every skill. `status` estimates per-turn token savings. On 2026-12-07 (Linux, 442 skills), only the entry skills stayed after `move --all`, routing still found vaulted skills, and `restore --all` left the tree byte-identical. Details live in [docs/VERIFICATION.md](docs/VERIFICATION.md).
+- Automatic skill hints are verified in live Claude Code, Codex CLI, Antigravity, and OpenCode sessions (the OpenCode check used a local model stub). Routing deduplicates repeated prompts per session and caps injections. See [Verification](https://github.com/zvirox/hey-hi-hello/blob/main/docs/VERIFICATION.md).
+- `vault move` and `vault restore` are dry runs by default and hash-check every skill. `status` estimates per-turn token savings. On 2026-12-07 (Linux, 442 skills), only the entry skills stayed after `move --all`, routing still found vaulted skills, and `restore --all` left the tree byte-identical. Details live in [docs/VERIFICATION.md](https://github.com/zvirox/hey-hi-hello/blob/main/docs/VERIFICATION.md).
 - `inventory` lists skills with locations and trust. `explain` shows why a skill matched or missed. `doctor` checks the install, and `status` shows routing capabilities and hooks per agent.
 - `scan` and `rank` leave skill files and agent settings untouched.
-- Baseline quality: **48/50 Hit@3** (1 empty) on the in-sample synthetic tuning set, **15/30 Hit@3** (15 empty) on historical validation, **50/50 Hit@3** (14 empty) on the in-sample curated benchmark, and **4/10 exact top-1 hits** (5 empty) in the OpenCode field test. See [verification and methodology](docs/VERIFICATION.md).
+- Baseline quality: **48/50 Hit@3** (1 empty) on the in-sample synthetic tuning set, **15/30 Hit@3** (15 empty) on historical validation, **50/50 Hit@3** (14 empty) on the in-sample curated benchmark, and **4/10 exact top-1 hits** (5 empty) in the OpenCode field test. See [verification and methodology](https://github.com/zvirox/hey-hi-hello/blob/main/docs/VERIFICATION.md).
 - v1.3.0 ships native activation reporting (`agents`, OpenCode verification, `inventory --vault-id`), local project profiles, group context budgeting, journaled vault transfers and recovery (`vault plan`, `vault verify`, `vault recover`), and CLI/hook/Windows hardening. Default ranking stays `baseline` lexical, with opt-in `enhanced` and experimental `hybrid` available.
-- On V2-P2 validation, `enhanced` mode raised Hit@3 from 31/80 to 33/80 positive prompts. Baseline returned 71/112 empty results and `enhanced` returned 69/112, with the same three prohibited selections. See [the release evaluation](docs/VERIFICATION.md#v2-p2-lexical-evaluation-on-linux).
+- On V2-P2 validation, `enhanced` mode raised Hit@3 from 31/80 to 33/80 positive prompts. Baseline returned 71/112 empty results and `enhanced` returned 69/112, with the same three prohibited selections. See [the release evaluation](https://github.com/zvirox/hey-hi-hello/blob/main/docs/VERIFICATION.md#v2-p2-lexical-evaluation-on-linux).
 
 ### Project profiles (v1.3.0)
 
 Run `hey-hi-hello profile preview --json` to inspect `.hey-hi-hello.json`. Preferences apply only after local `profile trust` approval, and any edit invalidates approval. Run `profile revoke` to clear it.
 
-Ranking and hooks budget complete skill groups. If a group does not fit, it is deferred with its dependencies so smaller matches can still fit. Examples live in [docs/PROFILES.md](docs/PROFILES.md).
+Ranking and hooks budget complete skill groups. If a group does not fit, it is deferred with its dependencies so smaller matches can still fit. Examples live in [docs/PROFILES.md](https://github.com/zvirox/hey-hi-hello/blob/main/docs/PROFILES.md).
 
 ### Vault recovery (v1.3.0)
 
 <p align="center">
-  <img src=".github/assets/vault-safety.svg" alt="Five-step journaled vault transfer diagram showing writer lock, transaction journal, SHA-256 verification and move, atomic manifest save, journal cleanup, and safe vault recover path" width="880" />
+  <img src="https://raw.githubusercontent.com/zvirox/hey-hi-hello/main/.github/assets/vault-safety.svg" alt="Five-step journaled vault transfer diagram showing writer lock, transaction journal, SHA-256 verification and move, atomic manifest save, journal cleanup, and safe vault recover path" width="880" />
 </p>
 
-Run `hey-hi-hello vault plan` to preview moves and `hey-hi-hello vault verify` to check the manifest against disk. After an interruption, preview `hey-hi-hello vault recover` before passing `--yes`. See [docs/VAULT.md](docs/VAULT.md) for pins, groups, duplicate reports, conflicts, and rollback.
+Run `hey-hi-hello vault plan` to preview moves and `hey-hi-hello vault verify` to check the manifest against disk. After an interruption, preview `hey-hi-hello vault recover` before passing `--yes`. v1.3.1 saves bulk moves in checkpoints. A shortcut whose target is still vaulted stays in the vault until you restore its target too. See [docs/VAULT.md](https://github.com/zvirox/hey-hi-hello/blob/main/docs/VAULT.md) for pins, groups, duplicate reports, conflicts, and rollback.
 
 ### Native activation (v1.3.0)
 
-Run `hey-hi-hello agents --json` to see host capabilities, client-check evidence, and local hook registration. Only a matching OpenCode skill tool result can verify loading. Ranking or a hint alone cannot. When a user names a vaulted skill and routing abstains, `hey-hi-hello inventory --vault-id <id> --json` returns its read-only path. See [docs/ACTIVATION.md](docs/ACTIVATION.md).
+Run `hey-hi-hello agents --json` to see host capabilities, client-check evidence, and local hook registration. Only a matching OpenCode skill tool result can verify loading. Ranking or a hint alone cannot. In v1.3.1, use `hey-hi-hello inventory --vault-id <id> --json` only after a genuine miss for a named vaulted skill. It returns the skill and its required dependencies together when allowed. Never retry a refused or deferred group. See [docs/ACTIVATION.md](https://github.com/zvirox/hey-hi-hello/blob/main/docs/ACTIVATION.md).
 
 CI runs on Windows and macOS. Clean installs on physical Windows and macOS machines were deferred past v1.0.0.
 
 ## Docs
 
-- [CLI reference](docs/CLI.md): every command and flag
-- [Configuration](docs/CONFIGURATION.md): optional config file and trust rules
-- [Architecture](docs/ARCHITECTURE.md): discovery, trust, and scoring
-- [Verification](docs/VERIFICATION.md): real-machine checks, dates, and steps to repeat
-- [Distribution](docs/DISTRIBUTION.md) · [Plan](docs/PLAN.md) · [PRD](docs/PRD.md): install paths, roadmap, and product spec
-- [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md): history, workflow, and reporting bugs
+- [CLI reference](https://github.com/zvirox/hey-hi-hello/blob/main/docs/CLI.md): every command and flag
+- [Configuration](https://github.com/zvirox/hey-hi-hello/blob/main/docs/CONFIGURATION.md): optional config file and trust rules
+- [Architecture](https://github.com/zvirox/hey-hi-hello/blob/main/docs/ARCHITECTURE.md): discovery, trust, and scoring
+- [Verification](https://github.com/zvirox/hey-hi-hello/blob/main/docs/VERIFICATION.md): real-machine checks, dates, and steps to repeat
+- [Distribution](https://github.com/zvirox/hey-hi-hello/blob/main/docs/DISTRIBUTION.md) · [Plan](https://github.com/zvirox/hey-hi-hello/blob/main/docs/PLAN.md) · [PRD](https://github.com/zvirox/hey-hi-hello/blob/main/docs/PRD.md): install paths, roadmap, and product spec
+- [Changelog](https://github.com/zvirox/hey-hi-hello/blob/main/CHANGELOG.md) · [Contributing](https://github.com/zvirox/hey-hi-hello/blob/main/CONTRIBUTING.md) · [Security](https://github.com/zvirox/hey-hi-hello/blob/main/SECURITY.md): history, workflow, and reporting bugs
 
 ## Development
 
@@ -393,13 +410,13 @@ npm run build      # bundle src/cli.ts -> dist/cli.js
 npm run check      # typecheck, lint, and the test suite
 ```
 
-Test fixtures use a throwaway `HOME`, so tests never touch your real skill folders. [CONTRIBUTING.md](CONTRIBUTING.md) covers the invariants (read-only scanning, no deleted skills, fail-silent hooks, measured numbers only) plus test and commit rules.
+Test fixtures use a throwaway `HOME`, so tests never touch your real skill folders. [CONTRIBUTING.md](https://github.com/zvirox/hey-hi-hello/blob/main/CONTRIBUTING.md) covers the invariants (read-only scanning, no deleted skills, fail-silent hooks, measured numbers only) plus test and commit rules.
 
 ## Maintainer and Ecosystem
 
 <p align="center">
   <a href="https://www.zvirox.in">
-    <img src=".github/assets/zvirox-logo.png" alt="Zvirox Logo" width="220" />
+    <img src="https://raw.githubusercontent.com/zvirox/hey-hi-hello/main/.github/assets/zvirox-logo.png" alt="Zvirox Logo" width="220" />
   </a>
 </p>
 
@@ -443,4 +460,4 @@ All six applications in the Zvirox desktop suite work standalone and connect tog
 
 ## License
 
-Released under the [MIT License](LICENSE) (SPDX `MIT`), copyright (c) 2026 Zvirox.
+Released under the [MIT License](https://github.com/zvirox/hey-hi-hello/blob/main/LICENSE) (SPDX `MIT`), copyright (c) 2026 Zvirox.

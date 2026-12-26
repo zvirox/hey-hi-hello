@@ -144,6 +144,10 @@ export function withVaultLock<T>(vault: string, recover: boolean, run: () => T):
   }
 }
 
+export function isVaultStage(name: string): boolean {
+  return /^\.hhh-stage-[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(name);
+}
+
 export function stagePath(destination: string, id: string) {
   return path.join(path.dirname(destination), `.hhh-stage-${id}`);
 }

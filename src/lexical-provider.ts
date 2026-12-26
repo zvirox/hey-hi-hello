@@ -648,7 +648,11 @@ export const lexicalProvider: CandidateProvider<LexicalOptions> = {
           uniqueTokens(tokenizeSequence(text, false, splitTerms)).map(({ stem }) => stem),
         );
     const facets = baseline
-      ? [task.prompt]
+      ? [
+          task.explicitRequests.size || task.constraints.excludedSkillIds.size
+            ? task.facets.join(" ")
+            : task.prompt,
+        ]
       : disabledSignals.has("facets")
         ? [task.facets.join(" ") || ""]
         : task.facets.length > 0
@@ -671,7 +675,7 @@ export const lexicalProvider: CandidateProvider<LexicalOptions> = {
       }
     }
 
-    if (!baseline) {
+    if (task.explicitRequests.size) {
       for (const item of best.values()) {
         if (!task.explicitRequests.has(item.skill.id)) continue;
         item.score = 100;

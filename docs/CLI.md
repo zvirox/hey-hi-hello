@@ -1,7 +1,7 @@
 # CLI reference
 
-This reference covers the source build. The [activation commands](ACTIVATION.md)
-and [project profiles](PROFILES.md) are available in the development build.
+This reference covers v1.3.1, including [activation commands](ACTIVATION.md)
+and [project profiles](PROFILES.md).
 
 Discovery and ranking leave skill files unchanged. They may write local caches.
 `update` can upgrade the CLI. `model` manages the optional local encoder. `vault` moves skills only
@@ -27,7 +27,7 @@ into your agent skill directories, can merge a hook into
 | `profile trust`, `profile revoke` | Approve the exact profile for this canonical project or remove that local approval. |
 | `status` | Native and vaulted skill counts, estimated tokens per turn, per-agent routing capabilities and hook configuration, and resolved settings. Read-only. |
 | `agents` | Five host capability records with local hook registration and trust requirements. |
-| `inventory --vault-id <id>` | Find a single eligible, unambiguous vault skill by exact ID. A miss returns an empty list. |
+| `inventory --vault-id <id>` | Look up a unique vaulted ID and return its complete eligible group in order. A miss or blocked group returns an empty list. |
 | `inventory` | Every discovered skill with scope, trust, agent, and whether it lives natively or in the vault. Read-only. |
 | `explain <skill> "<prompt>"` | Why one skill was or was not selected for a prompt: score, band, matched terms and fields, or the reason it was excluded (disabled, strict trust, no match, below minimum). |
 | `doctor` | Health check: config validity, entry skill installed and its command runnable, hook installed and actually executed, vault manifest consistent with disk, privacy switches, index cache readable. Read-only. |
@@ -90,11 +90,16 @@ are read as `lexical`. Set `ranking.lexical_mode: enhanced` in your user config
 to try richer task analysis in `rank`, `explain`, and supported hooks. The
 default is `baseline`. See the [evaluation results](VERIFICATION.md#v2-p2-lexical-evaluation-on-linux).
 
-Enhanced mode recognizes a standalone `use skill <id>` or `do not use skill
-<id>` clause. Use semicolons or newlines to separate clauses. An explicit
-request still goes through eligibility and selection limits. An exclusion
-applies to declared dependencies as well. Skill frontmatter can provide up to
-eight literal `negative_triggers`; a match can only suppress that skill.
+Baseline and enhanced modes recognize standalone `use skill <id>` and
+`do not use skill <id>` clauses. Separate them with newlines or semicolons.
+An exact request takes priority over score ties and project preferences.
+Eligibility, exclusions, dependency checks and limits still apply. An
+exclusion wins even for a required dependency. Enhanced mode also checks
+up to eight literal `negative_triggers` from skill metadata.
+
+```sh
+hey-hi-hello rank 'use skill frontend-design; review this dashboard; skip skill animate' --json
+```
 
 ## Experimental hybrid ranking
 
@@ -210,6 +215,12 @@ hey-hi-hello update --check                  # report current vs latest, change 
 hey-hi-hello update --yes                    # upgrade, refresh agents, print rollback line
 ```
 
+In v1.3.1, `update --yes --json` captures npm output so stdout
+contains one JSON response. A first install writes a complete temporary
+entry in the destination folder and publishes it with an exclusive hard
+link. This requires a filesystem that supports hard links. A failed write
+leaves the final name free for a retry.
+
 In a non-interactive shell without `--yes` or `--agents` — including `--json`
 mode — `init` fails closed: no filesystem changes, exit code `2`, and one line
 naming the flag it needs. `--hook claude` counts as an explicit target, so it
@@ -281,7 +292,14 @@ The agent ID and `~/.cursor/skills/` path are unchanged.
 The [activation contract](ACTIVATION.md) describes `rank --json` events,
 OpenCode tool evidence, Codex trust and named vault lookup. Ordinary
 `inventory` still reports disabled entries for inspection. The exact lookup
-excludes them and honors `safety.strict_trust`.
+excludes them and honors `safety.strict_trust`. A successful exact lookup
+places the named vault file first, then mandatory dependencies. The group
+must fit the approved profile, user limits and a maximum of three skills.
+Use fallback only for `no_match`. Never retry a deferral or refusal.
+
+The Codex hook recognizes a leading `$hey-hi-hello` and the Markdown form
+`[$hey-hi-hello](/path/hey-hi-hello/SKILL.md)`. Both leave routing to the
+entry skill. A matching native skill mention suppresses its redundant hint.
 
 ## Automatic mode (the Claude Code hook)
 
