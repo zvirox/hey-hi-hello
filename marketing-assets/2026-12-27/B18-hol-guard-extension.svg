@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1080" viewBox="0 0 1080 1080" role="img" aria-labelledby="b18-title b18-desc">
+  <title id="b18-title">HOL Guard community extension: command.hey-hi-hello</title>
+  <desc id="b18-desc">Highlights four hey-hi-hello commands that change state (vault ... --yes, init --hook, init, update). Clearly notes it is an opt-in community extension and not a security certification.</desc>
+  <style>
+    .bg { fill: #090C11; }
+    .sans { font-family: 'Noto Sans', 'Segoe UI', system-ui, sans-serif; }
+    .mono { font-family: 'Hack', 'JetBrains Mono', ui-monospace, monospace; }
+    .r1 { animation: b18-h1 9s ease-in-out infinite; }
+    .r2 { animation: b18-h2 9s ease-in-out infinite; }
+    .r3 { animation: b18-h3 9s ease-in-out infinite; }
+    .r4 { animation: b18-h4 9s ease-in-out infinite; }
+    .note { opacity: 0; animation: b18-n 9s ease-out infinite; }
+    @keyframes b18-h1 { 0%, 6% { fill: #161C24; stroke: #262D37; } 12%, 24% { fill: #16293D; stroke: #58A6FF; } 30%, 100% { fill: #161C24; stroke: #262D37; } }
+    @keyframes b18-h2 { 0%, 22% { fill: #161C24; stroke: #262D37; } 28%, 40% { fill: #16293D; stroke: #58A6FF; } 46%, 100% { fill: #161C24; stroke: #262D37; } }
+    @keyframes b18-h3 { 0%, 38% { fill: #161C24; stroke: #262D37; } 44%, 56% { fill: #16293D; stroke: #58A6FF; } 62%, 100% { fill: #161C24; stroke: #262D37; } }
+    @keyframes b18-h4 { 0%, 54% { fill: #161C24; stroke: #262D37; } 60%, 72% { fill: #16293D; stroke: #58A6FF; } 78%, 100% { fill: #161C24; stroke: #262D37; } }
+    @keyframes b18-n { 0%, 62% { opacity: 0; } 70%, 96% { opacity: 1; } 100% { opacity: 0; } }
+    @media (prefers-reduced-motion: reduce) {
+      .r1, .r2, .r3, .r4, .note { animation: none; }
+      .r1 { fill: #16293D; stroke: #58A6FF; }
+      .note { opacity: 1; }
+    }
+  </style>
+
+  <rect width="1080" height="1080" class="bg"/>
+  <rect x="0" y="0" width="1080" height="6" fill="#58A6FF"/>
+
+  <text x="72" y="128" class="mono" font-size="24" letter-spacing="2" fill="#58A6FF">HOL GUARD · PR #9570 · V3.63.0</text>
+  <text x="72" y="210" class="mono" font-size="48" font-weight="700" fill="#E6EDF3">command.hey-hi-hello</text>
+
+  <!-- Main card -->
+  <rect x="72" y="264" width="936" height="466" rx="18" fill="#11161D" stroke="#262D37" stroke-width="2"/>
+  <text x="112" y="320" class="sans" font-size="26" fill="#8B949E">Commands flagged as modifying state:</text>
+
+  <rect x="112" y="346" width="856" height="78" rx="12" fill="#161C24" stroke="#262D37" stroke-width="2" class="r1"/>
+  <text x="148" y="395" class="mono" font-size="30" font-weight="600" fill="#E6EDF3">vault ... --yes</text>
+  <text x="932" y="395" text-anchor="end" class="sans" font-size="24" fill="#8B949E">moves / restores files</text>
+
+  <rect x="112" y="440" width="856" height="78" rx="12" fill="#161C24" stroke="#262D37" stroke-width="2" class="r2"/>
+  <text x="148" y="489" class="mono" font-size="30" font-weight="600" fill="#E6EDF3">init --hook</text>
+  <text x="932" y="489" text-anchor="end" class="sans" font-size="24" fill="#8B949E">edits agent hook config</text>
+
+  <rect x="112" y="534" width="856" height="78" rx="12" fill="#161C24" stroke="#262D37" stroke-width="2" class="r3"/>
+  <text x="148" y="583" class="mono" font-size="30" font-weight="600" fill="#E6EDF3">init</text>
+  <text x="932" y="583" text-anchor="end" class="sans" font-size="24" fill="#8B949E">installs entry skill</text>
+
+  <rect x="112" y="628" width="856" height="78" rx="12" fill="#161C24" stroke="#262D37" stroke-width="2" class="r4"/>
+  <text x="148" y="677" class="mono" font-size="30" font-weight="600" fill="#E6EDF3">update</text>
+  <text x="932" y="677" text-anchor="end" class="sans" font-size="24" fill="#8B949E">upgrades package</text>
+
+  <!-- Amber honesty disclaimer chip -->
+  <g class="note">
+    <rect x="72" y="768" width="936" height="122" rx="16" fill="#261E0D" stroke="#F0B429" stroke-width="2.5"/>
+    <text x="540" y="820" text-anchor="middle" class="sans" font-size="30" font-weight="700" fill="#F0B429">Opt-in community extension.</text>
+    <text x="540" y="864" text-anchor="middle" class="sans" font-size="28" fill="#FDE68A">Not a security certification.</text>
+  </g>
+
+  <line x1="72" y1="936" x2="1008" y2="936" stroke="#262D37" stroke-width="1.5"/>
+  <text x="72" y="990" class="mono" font-size="26" fill="#8B949E">github.com/zvirox/hey-hi-hello</text>
+  <text x="1008" y="990" text-anchor="end" class="mono" font-size="24" fill="#58A6FF">MIT</text>
+</svg>

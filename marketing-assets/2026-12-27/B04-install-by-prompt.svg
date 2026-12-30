@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1080" viewBox="0 0 1080 1080" role="img" aria-labelledby="b04-title b04-desc">
+  <title id="b04-title">Install hey-hi-hello by prompt</title>
+  <desc id="b04-desc">Paste a short install prompt into your coding agent. Four checklist items tick in order: Node 20.12+, npm install -g, init --yes, and you pick the hook.</desc>
+  <style>
+    .bg { fill: #090C11; }
+    .sans { font-family: 'Noto Sans', 'Segoe UI', system-ui, sans-serif; }
+    .mono { font-family: 'Hack', 'JetBrains Mono', ui-monospace, monospace; }
+    .clip1 { animation: b04-w1 10s steps(36, end) infinite; }
+    .clip2 { animation: b04-w2 10s steps(38, end) infinite; }
+    .clip3 { animation: b04-w3 10s steps(38, end) infinite; }
+    .c1 { stroke-dasharray: 44; stroke-dashoffset: 44; animation: b04-ck1 10s ease-out infinite; }
+    .c2 { stroke-dasharray: 44; stroke-dashoffset: 44; animation: b04-ck2 10s ease-out infinite; }
+    .c3 { stroke-dasharray: 44; stroke-dashoffset: 44; animation: b04-ck3 10s ease-out infinite; }
+    .c4 { stroke-dasharray: 44; stroke-dashoffset: 44; animation: b04-ck4 10s ease-out infinite; }
+    .r1 { opacity: 0.35; animation: b04-row1 10s ease-out infinite; }
+    .r2 { opacity: 0.35; animation: b04-row2 10s ease-out infinite; }
+    .r3 { opacity: 0.35; animation: b04-row3 10s ease-out infinite; }
+    .r4 { opacity: 0.35; animation: b04-row4 10s ease-out infinite; }
+    @keyframes b04-w1 { 0% { width: 0px; } 14%, 92% { width: 880px; } 100% { width: 0px; } }
+    @keyframes b04-w2 { 0%, 14% { width: 0px; } 28%, 92% { width: 880px; } 100% { width: 0px; } }
+    @keyframes b04-w3 { 0%, 28% { width: 0px; } 42%, 92% { width: 880px; } 100% { width: 0px; } }
+    @keyframes b04-ck1 { 0%, 44% { stroke-dashoffset: 44; } 50%, 92% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: 44; } }
+    @keyframes b04-ck2 { 0%, 50% { stroke-dashoffset: 44; } 56%, 92% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: 44; } }
+    @keyframes b04-ck3 { 0%, 56% { stroke-dashoffset: 44; } 62%, 92% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: 44; } }
+    @keyframes b04-ck4 { 0%, 62% { stroke-dashoffset: 44; } 68%, 92% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: 44; } }
+    @keyframes b04-row1 { 0%, 44% { opacity: 0.35; } 50%, 92% { opacity: 1; } 100% { opacity: 0.35; } }
+    @keyframes b04-row2 { 0%, 50% { opacity: 0.35; } 56%, 92% { opacity: 1; } 100% { opacity: 0.35; } }
+    @keyframes b04-row3 { 0%, 56% { opacity: 0.35; } 62%, 92% { opacity: 1; } 100% { opacity: 0.35; } }
+    @keyframes b04-row4 { 0%, 62% { opacity: 0.35; } 68%, 92% { opacity: 1; } 100% { opacity: 0.35; } }
+    @media (prefers-reduced-motion: reduce) {
+      .clip1, .clip2, .clip3, .c1, .c2, .c3, .c4, .r1, .r2, .r3, .r4 { animation: none; }
+      .clip1, .clip2, .clip3 { width: 880px; }
+      .c1, .c2, .c3, .c4 { stroke-dashoffset: 0; }
+      .r1, .r2, .r3, .r4 { opacity: 1; }
+    }
+  </style>
+  <defs>
+    <clipPath id="b04-c1"><rect x="112" y="310" height="44" width="880" class="clip1"/></clipPath>
+    <clipPath id="b04-c2"><rect x="112" y="362" height="44" width="880" class="clip2"/></clipPath>
+    <clipPath id="b04-c3"><rect x="112" y="414" height="44" width="880" class="clip3"/></clipPath>
+  </defs>
+
+  <rect width="1080" height="1080" class="bg"/>
+  <rect x="0" y="0" width="1080" height="6" fill="#2DD4BF"/>
+
+  <text x="72" y="132" class="mono" font-size="24" letter-spacing="2" fill="#2DD4BF">ZERO-COMMAND SETUP</text>
+  <text x="72" y="216" class="sans" font-size="52" font-weight="700" fill="#E6EDF3">Paste this into your coding agent</text>
+
+  <!-- Chat prompt card -->
+  <rect x="72" y="264" width="936" height="240" rx="18" fill="#11161D" stroke="#262D37" stroke-width="2"/>
+  <rect x="112" y="282" width="128" height="26" rx="6" fill="#133330"/>
+  <text x="176" y="301" text-anchor="middle" class="mono" font-size="16" font-weight="600" fill="#2DD4BF">PROMPT</text>
+
+  <text x="112" y="346" class="mono" font-size="26" fill="#E6EDF3" clip-path="url(#b04-c1)">Install hey-hi-hello globally. Check Node is 20.12+,</text>
+  <text x="112" y="398" class="mono" font-size="26" fill="#E6EDF3" clip-path="url(#b04-c2)">run npm install -g hey-hi-hello, verify the version,</text>
+  <text x="112" y="450" class="mono" font-size="26" fill="#E6EDF3" clip-path="url(#b04-c3)">run init --yes, then ask me which hook to wire.</text>
+
+  <!-- Checklist grid (2x2) -->
+  <g class="r1">
+    <rect x="72" y="558" width="448" height="122" rx="16" fill="#161C24" stroke="#262D37" stroke-width="2"/>
+    <circle cx="132" cy="619" r="24" fill="#0F2418" stroke="#3FB950" stroke-width="2.5"/>
+    <path d="M120 619 L129 628 L146 610" fill="none" stroke="#3FB950" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" class="c1"/>
+    <text x="180" y="629" class="mono" font-size="30" font-weight="600" fill="#E6EDF3">Node 20.12+</text>
+  </g>
+
+  <g class="r2">
+    <rect x="560" y="558" width="448" height="122" rx="16" fill="#161C24" stroke="#262D37" stroke-width="2"/>
+    <circle cx="620" cy="619" r="24" fill="#0F2418" stroke="#3FB950" stroke-width="2.5"/>
+    <path d="M608 619 L617 628 L634 610" fill="none" stroke="#3FB950" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" class="c2"/>
+    <text x="668" y="629" class="mono" font-size="30" font-weight="600" fill="#E6EDF3">npm install -g</text>
+  </g>
+
+  <g class="r3">
+    <rect x="72" y="716" width="448" height="122" rx="16" fill="#161C24" stroke="#262D37" stroke-width="2"/>
+    <circle cx="132" cy="777" r="24" fill="#0F2418" stroke="#3FB950" stroke-width="2.5"/>
+    <path d="M120 777 L129 786 L146 768" fill="none" stroke="#3FB950" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" class="c3"/>
+    <text x="180" y="787" class="mono" font-size="30" font-weight="600" fill="#E6EDF3">init --yes</text>
+  </g>
+
+  <g class="r4">
+    <rect x="560" y="716" width="448" height="122" rx="16" fill="#0F2326" stroke="#2DD4BF" stroke-width="2"/>
+    <circle cx="620" cy="777" r="24" fill="#133330" stroke="#2DD4BF" stroke-width="2.5"/>
+    <path d="M608 777 L617 786 L634 768" fill="none" stroke="#2DD4BF" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" class="c4"/>
+    <text x="668" y="787" class="sans" font-size="30" font-weight="700" fill="#E6EDF3">you pick the hook</text>
+  </g>
+
+  <!-- Footer -->
+  <line x1="72" y1="936" x2="1008" y2="936" stroke="#262D37" stroke-width="1.5"/>
+  <text x="72" y="990" class="mono" font-size="26" fill="#8B949E">github.com/zvirox/hey-hi-hello</text>
+  <text x="1008" y="990" text-anchor="end" class="mono" font-size="24" fill="#2DD4BF">MIT</text>
+</svg>

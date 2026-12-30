@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1080" viewBox="0 0 1080 1080" role="img" aria-labelledby="b10-title b10-desc">
+  <title id="b10-title">Bulk vault checkpoints before and after in v1.3.1</title>
+  <desc id="b10-desc">Two pairs of bars on a linear scale from one synthetic 900-link run: manifest publications dropped from 901 to 30 and move time from 891 ms to 101 ms.</desc>
+  <style>
+    .bg { fill: #090C11; }
+    .sans { font-family: 'Noto Sans', 'Segoe UI', system-ui, sans-serif; }
+    .mono { font-family: 'Hack', 'JetBrains Mono', ui-monospace, monospace; }
+    .bar { transform-origin: 72px 0; }
+    .b1 { animation: b10-g1 8s ease-out infinite; }
+    .b2 { animation: b10-g2 8s ease-out infinite; }
+    .b3 { animation: b10-g3 8s ease-out infinite; }
+    .b4 { animation: b10-g4 8s ease-out infinite; }
+    .num { opacity: 0; animation: b10-num 8s ease-out infinite; }
+    .cap { opacity: 0; animation: b10-cap 8s ease-out infinite; }
+    @keyframes b10-g1 { 0%, 4% { transform: scaleX(0); } 22%, 90% { transform: scaleX(1); } 100% { transform: scaleX(0); } }
+    @keyframes b10-g2 { 0%, 14% { transform: scaleX(0); } 28%, 90% { transform: scaleX(1); } 100% { transform: scaleX(0); } }
+    @keyframes b10-g3 { 0%, 24% { transform: scaleX(0); } 40%, 90% { transform: scaleX(1); } 100% { transform: scaleX(0); } }
+    @keyframes b10-g4 { 0%, 34% { transform: scaleX(0); } 46%, 90% { transform: scaleX(1); } 100% { transform: scaleX(0); } }
+    @keyframes b10-num { 0%, 38% { opacity: 0; } 50%, 90% { opacity: 1; } 100% { opacity: 0; } }
+    @keyframes b10-cap { 0%, 48% { opacity: 0; } 60%, 94% { opacity: 1; } 100% { opacity: 0; } }
+    @media (prefers-reduced-motion: reduce) {
+      .b1, .b2, .b3, .b4, .num, .cap { animation: none; transform: none; opacity: 1; }
+    }
+  </style>
+
+  <rect width="1080" height="1080" class="bg"/>
+  <rect x="0" y="0" width="1080" height="6" fill="#2DD4BF"/>
+
+  <text x="72" y="132" class="mono" font-size="24" letter-spacing="2" fill="#2DD4BF">V1.3.1 · CHECKPOINTED TRANSFERS</text>
+  <text x="72" y="212" class="sans" font-size="54" font-weight="700" fill="#E6EDF3">Bulk vault moves, batched</text>
+
+  <!-- Pair 1: Manifest publications (scale 901 = 700px; 30 = 23px) -->
+  <rect x="72" y="286" width="936" height="236" rx="18" fill="#11161D" stroke="#262D37" stroke-width="2"/>
+  <text x="108" y="338" class="sans" font-size="32" font-weight="700" fill="#E6EDF3">Manifest publications</text>
+  <text x="972" y="338" text-anchor="end" class="mono num" font-size="30" font-weight="700" fill="#2DD4BF">901 → 30</text>
+
+  <text x="108" y="392" class="mono" font-size="22" fill="#8B949E">Before</text>
+  <rect x="108" y="404" width="700" height="30" rx="6" fill="#58A6FF" opacity="0.55" style="transform-origin:108px 0" class="b1"/>
+  <text x="826" y="427" class="mono num" font-size="24" fill="#8B949E">901</text>
+
+  <text x="108" y="466" class="mono" font-size="22" fill="#2DD4BF">v1.3.1 (batches of 32)</text>
+  <rect x="108" y="478" width="23" height="30" rx="6" fill="#2DD4BF" style="transform-origin:108px 0" class="b2"/>
+  <text x="148" y="501" class="mono num" font-size="24" font-weight="700" fill="#2DD4BF">30</text>
+
+  <!-- Pair 2: Move time (scale 901 = 700px; 891 = 692px; 101 = 78px) -->
+  <rect x="72" y="562" width="936" height="236" rx="18" fill="#11161D" stroke="#262D37" stroke-width="2"/>
+  <text x="108" y="614" class="sans" font-size="32" font-weight="700" fill="#E6EDF3">Move time</text>
+  <text x="972" y="614" text-anchor="end" class="mono num" font-size="30" font-weight="700" fill="#3FB950">891 ms → 101 ms</text>
+
+  <text x="108" y="668" class="mono" font-size="22" fill="#8B949E">Before</text>
+  <rect x="108" y="680" width="692" height="30" rx="6" fill="#58A6FF" opacity="0.55" style="transform-origin:108px 0" class="b3"/>
+  <text x="818" y="703" class="mono num" font-size="24" fill="#8B949E">891 ms</text>
+
+  <text x="108" y="742" class="mono" font-size="22" fill="#3FB950">v1.3.1 (v2 journal)</text>
+  <rect x="108" y="754" width="78" height="30" rx="6" fill="#3FB950" style="transform-origin:108px 0" class="b4"/>
+  <text x="204" y="777" class="mono num" font-size="24" font-weight="700" fill="#3FB950">101 ms</text>
+
+  <!-- Caveat caption -->
+  <text x="72" y="876" class="sans cap" font-size="27" fill="#F0B429">One synthetic run, 900 links. Your numbers will differ.</text>
+
+  <line x1="72" y1="936" x2="1008" y2="936" stroke="#262D37" stroke-width="1.5"/>
+  <text x="72" y="990" class="mono" font-size="26" fill="#8B949E">github.com/zvirox/hey-hi-hello</text>
+  <text x="1008" y="990" text-anchor="end" class="mono" font-size="24" fill="#2DD4BF">MIT</text>
+</svg>
