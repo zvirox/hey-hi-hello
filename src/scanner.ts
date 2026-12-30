@@ -501,6 +501,9 @@ export function scanSkills(
     useCache?: boolean;
     /** Exact lookup must not share the ordinary inventory cache or native precedence. */
     vaultOnly?: boolean;
+    /** Narrow native admission checks to one canonical vault folder before reading bodies. */
+    vaultFolderId?: string;
+    openCodeLocalOnly?: boolean;
     /** Override the cache location; defaults to `<homeDir>/.hey-hi-hello/index.json`. */
     indexPath?: string;
   } = {},
@@ -509,7 +512,7 @@ export function scanSkills(
   const cwd = options.cwd ?? process.cwd();
   const homeDir = options.homeDir ?? os.homedir();
   const config = options.config ?? DEFAULT_CONFIG;
-  const roots = options.vaultOnly
+  const discovery = options.vaultOnly
     ? config.vault.enabled
       ? [{ path: resolveVaultPath(config, homeDir), scope: "vault" as const }]
       : []
@@ -517,6 +520,11 @@ export function scanSkills(
         enabled: config.vault.enabled,
         path: resolveVaultPath(config, homeDir),
       });
+  const roots = options.openCodeLocalOnly
+    ? discovery.filter(
+        (r) => r.scope !== "vault" && (!r.agent || r.agent === "opencode" || r.agent === "claude"),
+      )
+    : discovery;
   const issues: ScanIssue[] = [];
 
   for (const root of roots) {
@@ -528,11 +536,25 @@ export function scanSkills(
     }
   }
 
-  const resolvedRoots = resolveRoots(roots, cwd, homeDir, issues);
+  const vault = options.openCodeLocalOnly
+    ? tryRealpath(resolveVaultPath(config, homeDir))
+    : undefined;
+  const resolvedRoots = resolveRoots(roots, cwd, homeDir, issues).filter((entry) => {
+    // A native alias may point into the vault or encompass it. Neither
+    // location authorizes a vault read in a local catalog preview.
+    if (
+      !vault ||
+      (!isInsideOrEqual(vault, entry.realPath) && !isInsideOrEqual(entry.realPath, vault))
+    )
+      return true;
+    issues.push({ path: entry.root.path, reason: "Local root overlaps the vault" });
+    return false;
+  });
   const allowedRoots = resolvedRoots.map((entry) => entry.realPath);
 
   const useCache =
     !options.vaultOnly &&
+    !options.openCodeLocalOnly &&
     (options.useCache ?? true) &&
     (options.indexPath === undefined || isSafeCustomIndexPath(options.indexPath, homeDir));
   const indexPath = options.indexPath ?? resolveIndexPath(homeDir);
@@ -566,6 +588,12 @@ export function scanSkills(
       : createTrustResolver(config, { homeDir });
 
   for (const hit of chosenHits) {
+    if (
+      options.vaultOnly &&
+      options.vaultFolderId &&
+      path.basename(path.dirname(hit.filePath)) !== options.vaultFolderId
+    )
+      continue;
     const record = parseSkillFile(
       hit,
       allowedRoots,
@@ -577,6 +605,9 @@ export function scanSkills(
     );
     if (!record) continue;
 
+    // OpenCode uses the folder name as its case-sensitive ID. Keep this
+    // isolated from the shared index and the normal name-based inventory.
+    if (options.openCodeLocalOnly) record.id = path.basename(record.sourcePath);
     const existing = byId.get(record.id);
     if (!existing) {
       byId.set(record.id, record);
@@ -619,6 +650,10 @@ export function scanSkills(
     const kept = byId.get(dropped.id);
     if (!kept) continue;
     collisions.push({
+      ...(options.openCodeLocalOnly && {
+        sameContentAndTrust:
+          kept.contentHash === dropped.contentHash && kept.trust === dropped.trust,
+      }),
       skillId: kept.id,
       keptPath: kept.skillFile,
       keptScope: kept.scope,

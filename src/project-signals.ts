@@ -3,11 +3,11 @@ import path from "node:path";
 
 const MAX_MANIFEST_BYTES = 64 * 1024;
 
-export function readBoundedFile(file: string): string | undefined {
+export function readBoundedFile(file: string, limit = MAX_MANIFEST_BYTES): string | undefined {
   let fd: number | undefined;
   try {
     const entry = fs.lstatSync(file);
-    if (!entry.isFile() || entry.size > MAX_MANIFEST_BYTES) return undefined;
+    if (!entry.isFile() || entry.size > limit) return undefined;
     fd = fs.openSync(
       file,
       fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0) | (fs.constants.O_NONBLOCK ?? 0),
@@ -15,19 +15,19 @@ export function readBoundedFile(file: string): string | undefined {
     const opened = fs.fstatSync(fd);
     if (
       !opened.isFile() ||
-      opened.size > MAX_MANIFEST_BYTES ||
+      opened.size !== entry.size ||
       opened.dev !== entry.dev ||
       opened.ino !== entry.ino
     )
       return undefined;
-    const buffer = Buffer.alloc(opened.size + 1);
+    const buffer = Buffer.alloc(opened.size);
     let read = 0;
     while (read < buffer.length) {
       const count = fs.readSync(fd, buffer, read, buffer.length - read, null);
       if (count === 0) break;
       read += count;
     }
-    if (read !== opened.size) return undefined;
+    if (read !== opened.size || fs.fstatSync(fd).size !== opened.size) return undefined;
     return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(
       buffer.subarray(0, read),
     );

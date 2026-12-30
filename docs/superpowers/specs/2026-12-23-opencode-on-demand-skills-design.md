@@ -1,6 +1,6 @@
 # OpenCode skills on demand
 
-**Approved 23 December 2026 · Option B · Implementation pending**
+**Approved 23 December 2026 · Option B · Temporary provider pilot verified, desktop meter pending**
 
 [Roadmap](../../PLAN.md#opencode-skills-on-demand) · [Implementation plan](../plans/2026-12-23-opencode-on-demand-skills.md) · [Baseline](../../VERIFICATION.md#opencode-catalog-baseline)
 
@@ -11,7 +11,7 @@ available locally, with no further moves into the vault.
 
 The maintainer approved this design and all six local essentials. The
 pilot starts disabled. Enabling it in a real workspace requires a separate
-explicit action. The catalog reduction remains a target until measured.
+explicit action. The [provider test](../../VERIFICATION.md#opencode-permission-and-rollback-checks) measured catalog reduction. Desktop token counts remain open.
 
 ## What a user should see
 

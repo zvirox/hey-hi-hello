@@ -2,6 +2,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { routingEvents } from "./activation.js";
+import { admissionResponse } from "./adapters/opencode-catalog.js";
+import { readPolicy } from "./adapters/opencode-policy.js";
 import type { ActivationResult } from "./adapters/types.js";
 import { type AppConfig, loadConfig } from "./config.js";
 import { HOOK_MARKER, hintLine } from "./context-budget.js";
@@ -16,6 +18,7 @@ import { profileBudgets, resolveProfile } from "./profile.js";
 import { rankSkills, tokenizeWords } from "./ranker.js";
 import { scanSkills } from "./scanner.js";
 import type { RankedSkill } from "./types.js";
+import { recordUsage } from "./usage.js";
 
 export { HOOK_MARKER };
 
@@ -285,6 +288,7 @@ function routeHook(
   const admission = session ? reserveSession(session) : undefined;
   if (admission && admission !== "accepted")
     return noHint(admission === "unavailable" ? "state_unavailable" : admission);
+  if (config.vault.usage_counters) recordUsage(selected);
   return {
     outcome: "injected",
     activation: {
@@ -345,6 +349,24 @@ export async function runHook(host?: string, retry = false, pluginJson = false):
     const event =
       raw === null ? null : antigravity ? parseAntigravityHookEvent(raw) : parseHookEvent(raw);
     if (event) {
+      if (agent === "opencode" && pluginJson && raw) {
+        const options = JSON.parse(raw).on_demand;
+        if (options !== undefined) {
+          const policy = readPolicy(event.cwd);
+          if (
+            policy &&
+            policy.generation === options.generation &&
+            Number.isSafeInteger(options.remaining) &&
+            options.remaining >= 0 &&
+            options.remaining <= 12000
+          ) {
+            process.stdout.write(
+              JSON.stringify(admissionResponse(event.prompt, event.cwd, config, options)),
+            );
+          }
+          return;
+        }
+      }
       const route = routeHook(event, config, agent, retry);
       outcome = route.outcome;
       events = route.activation.events;

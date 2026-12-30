@@ -6,6 +6,7 @@ import { agentSkillRoots } from "./init.js";
 import { parseSkillContent } from "./parser.js";
 import { privateRead, privateReplace } from "./private-state.js";
 import type { AgentType } from "./types.js";
+import { idleFilter, withIdleTransfer } from "./usage.js";
 import {
   ENTRY_SKILL_ID,
   VAULT_MANIFEST_VERSION,
@@ -70,6 +71,7 @@ export interface VaultItem {
 }
 
 export interface VaultResult {
+  archiveId?: string;
   ok: boolean;
   action: "move" | "restore";
   /** Dry runs plan and print but change nothing. */
@@ -296,6 +298,7 @@ function applyItems(
   manifest: VaultManifest,
   items: VaultItem[],
   action: Journal["action"],
+  archive?: { id: string; days: number },
 ) {
   const planned = items.filter((item) => item.status === "planned");
   const byVault = new Map(manifest.entries.map((entry) => [entry.vaultPath, entry]));
@@ -315,6 +318,7 @@ function applyItems(
                 agent: item.agent,
                 originalPath: item.from,
                 vaultPath: item.to,
+                ...(archive && { archiveId: archive.id }),
                 movedAt: new Date().toISOString(),
                 contentHash: hashPath(item.from),
                 kind: item.kind,
@@ -349,7 +353,16 @@ function applyItems(
         ) {
           throw new VaultError("Link target became unavailable before restore.");
         }
-        movePath(item.from, item.to, transfer.entry.contentHash, transfer.operationId, paths.home);
+        const move = () =>
+          movePath(
+            item.from,
+            item.to,
+            transfer.entry.contentHash,
+            transfer.operationId,
+            paths.home,
+          );
+        if (archive) withIdleTransfer(paths.home, archive.days, item.from, move);
+        else move();
       }
       updateManifest(manifest, record, batch.length);
       saveManifest(paths.manifestPath, manifest);
@@ -525,6 +538,7 @@ export interface VaultMoveOptions {
   /** Skill ids never moved, even with `all`. */
   keep?: string[];
   pinned?: string[];
+  archiveAfterDays?: number;
   /** Restrict to these agents. */
   agents?: AgentType[];
   /** Apply the plan; without it nothing is changed. */
@@ -538,6 +552,10 @@ function inAgentFilter(agent: AgentType, agents: AgentType[] | undefined): boole
 export function vaultMove(options: VaultMoveOptions = {}): VaultResult {
   return withManifest(options, (paths, manifest) => {
     const { home: homeDir, vault: vaultPath, manifestPath } = paths;
+    const days = options.archiveAfterDays;
+    if (days !== undefined && (!Number.isInteger(days) || days < 1 || days > 3650))
+      throw new VaultError("Invalid archive threshold");
+    const idle = days === undefined ? undefined : idleFilter(homeDir, days);
     const keep = new Set(options.keep);
     const pinned = new Set(options.pinned);
     const wanted = new Set(options.skillIds ?? []);
@@ -554,13 +572,30 @@ export function vaultMove(options: VaultMoveOptions = {}): VaultResult {
     const native = discoverNativeSkills(homeDir);
     const byPath = new Map(native.map((skill) => [skill.path, skill]));
     const protectedTargets = new Set<string>();
+    // An alias can cross a directory outside the inventory before reaching
+    // another native folder. Protect the final physical owner as well.
+    const physical = new Map(
+      native
+        .filter((s) => s.kind === "directory")
+        .map((s) => [fs.realpathSync.native(s.path), s.path]),
+    );
+
     for (const skill of native) {
       if (
+        !idle &&
         skill.skillId !== ENTRY_SKILL_ID &&
         !keep.has(skill.skillId) &&
         !pinned.has(skill.skillId)
       )
         continue;
+      if (skill.linkTarget) {
+        try {
+          const owner = containingFolder(physical, fs.realpathSync.native(skill.path));
+          if (owner) protectedTargets.add(owner.value);
+        } catch (error) {
+          requireMissing(error, skill.path);
+        }
+      }
       let current: NativeSkill | undefined = skill;
       while (current?.linkTarget) {
         const target = path.resolve(path.dirname(current.path), current.linkTarget);
@@ -581,6 +616,7 @@ export function vaultMove(options: VaultMoveOptions = {}): VaultResult {
       const to = path.join(vaultPath, skill.agent, skill.skillId);
       assertDirectories(path.dirname(skill.path), homeDir);
       assertDirectories(path.dirname(to), homeDir);
+      if (idle && (skill.kind !== "directory" || !idle(skill.path))) continue;
       const base = { skillId: skill.skillId, agent: skill.agent, kind: skill.kind };
       if (
         keep.has(skill.skillId) ||
@@ -620,10 +656,15 @@ export function vaultMove(options: VaultMoveOptions = {}): VaultResult {
     }
 
     const mode = options.yes ? "applied" : "dry-run";
-    if (options.yes) applyItems(paths, manifest, items, "move");
+    const archive =
+      days !== undefined && options.yes && items.some((i) => i.status === "planned")
+        ? { id: randomUUID(), days }
+        : undefined;
+    if (options.yes) applyItems(paths, manifest, items, "move", archive);
     return {
       ok: items.every((item) => item.status !== "failed"),
       action: "move",
+      ...(archive && { archiveId: archive.id }),
       mode,
       vaultPath,
       manifestPath,
@@ -638,6 +679,7 @@ export function vaultMove(options: VaultMoveOptions = {}): VaultResult {
 }
 
 export interface VaultRestoreOptions {
+  archiveId?: string;
   homeDir?: string;
   /** Vault directory; defaults to `<home>/.hey-hi-hello/vault`. */
   vaultDir?: string;
@@ -696,6 +738,7 @@ export function vaultRestore(options: VaultRestoreOptions = {}): VaultResult {
     }
 
     const selected = manifest.entries
+      .filter((entry) => options.archiveId === undefined || entry.archiveId === options.archiveId)
       .filter((entry) => options.all || wanted.has(entry.skillId))
       .filter((entry) => inAgentFilter(entry.agent, options.agents));
 

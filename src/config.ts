@@ -111,6 +111,9 @@ function buildConfigSchema() {
       "expected a single skill folder name",
     );
   const VaultSectionSchema = z.object({
+    usage_counters: z.boolean().optional(),
+    automatic_archival: z.boolean().optional(),
+    archive_after_days: z.number().int().min(1).max(3650).optional(),
     pinned: z.array(folder).max(1024).optional(),
     groups: z
       .record(z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/), z.array(folder).min(1).max(1024))

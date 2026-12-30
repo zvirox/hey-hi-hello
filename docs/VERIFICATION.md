@@ -7,6 +7,156 @@ hardware: Windows and macOS run in CI on every push, but nobody has installed
 the package on a real Mac or Windows machine yet. The maintainer deferred
 those real-device checks until after v1.0.0.
 
+## Vault visibility and OpenCode admission
+
+**2026-12-29 · Linux, Node 26.15.0, source checkout based on `d4daa6f`.**
+These probes used disposable homes, synthetic skills and fresh client
+processes. Claude Code, Antigravity and OpenCode used local loopback
+providers. Codex reported its native catalog over stdio. No changes were
+made to the maintainer’s installed plugins, skill roots or vault.
+
+| Linux client | Before move | Fresh launch after move | Fresh launch after restore |
+| --- | --- | --- | --- |
+| Codex CLI 0.180.0-alpha.5.1, app-server skills/list | visible | absent | visible |
+| Claude Code 2.1.358, provider request | visible | absent | visible |
+| Antigravity CLI 1.6.5, provider request | visible | absent | visible |
+| OpenCode client and server 2.6.7, provider request | visible | absent | visible |
+| Grok Build (formerly Cursor) | pending | pending | pending |
+
+Each restored tree matched the starting hash. A unique local directory
+was used in each fixture. Shared aliases can still advertise an ID.
+Grok Build was unavailable in this environment. Its earlier manual
+invocation did not check a vault cycle.
+
+### Reproduce with disposable profiles
+
+From the source checkout with development dependencies installed, run
+each probe with its absolute executable path. The last command also
+checks the generated plugin on OpenCode 2.6.7. Build the CLI and plugin first.
+
+```sh
+npm run build
+node --import tsx tests/hosts/vault-visibility.ts codex "$(command -v codex)"
+node --import tsx tests/hosts/vault-visibility.ts claude "$(command -v claude)"
+node --import tsx tests/hosts/vault-visibility.ts antigravity "$(command -v agy)"
+node --import tsx tests/hosts/opencode-on-demand.ts "$(command -v opencode)"
+```
+
+### OpenCode permission and rollback checks
+
+**2026-12-30 · Linux · OpenCode CLI and server 2.6.7 · Node 26.15.0 ·
+unreleased source based on `fc90fa8`.** The initial 2026-12-29 fixture
+showed that hiding a description did not prevent a direct attachment
+from delivering a denied body. The generated plugin now awaits the
+session's native skill permission decision for every proposed group.
+See [activation](ACTIVATION.md#opencode-skills-on-demand).
+
+The disposable smoke above passed all eight checks. The loopback
+provider received one copy of the permitted body, still one on a
+same-session repeat, and zero for the denied, missing and manual-only
+cases. A mixed allowed and denied request delivered neither body.
+The second location retained the full catalog. Restart, disposal,
+reload and synthetic vault move/restore preserved the expected visibility
+and source hashes. Mock host tests separately exercised rejected approval,
+missing APIs, reload failure, expired generations, stale or truncated
+history, simultaneous retries and compaction. Admission never emits
+`loaded_verified`.
+
+#### Temporary Mothership Vibe pilot
+
+With maintainer approval, the test used the real project directory and
+local skill roots, a temporary XDG profile with the refreshed entry and
+generated plugin, and a loopback model fixture. The original installation
+stayed in place. Each comparison used Build, the same local model and
+a fresh session with `hi`. Counts and lengths come from the skill XML
+in the decoded provider request. Times are single end-to-end CLI runs
+including client startup, rounded to milliseconds.
+
+| State | Advertised IDs | XML characters | Elapsed |
+| --- | ---: | ---: | ---: |
+| Disabled baseline | 475 | 280,262 | 2,258 ms |
+| Enabled | 8 | 2,484 | 1,544 ms |
+| Second location, same server | 475 | 280,262 | 1,644 ms |
+| Enabled after server restart | 8 | 2,484 | 2,469 ms |
+| Disabled after reload | 475 | 280,262 | 1,381 ms |
+
+All six local essentials appeared in each comparison. The editor saw
+498 registrations, 476 eligible before agent filtering, and projected
+nine visible entries comprising six local and three host entries.
+The provider received eight. At four characters per token the XML
+estimate went from about 70,066 to 621 tokens. This is separate from
+the desktop Skills meter and the cost of loading instructions.
+
+| Request | Bodies observed in context | Elapsed |
+| --- | --- | ---: |
+| `use ux ui pro max skill` | Exactly one `ui-ux-pro-max` | 1,516 ms |
+| Same session, repeated request | Still one copy | 1,492 ms |
+| Fresh session, `load all ui related skills for this project` | `better-ui`, `better-accessibility`, `web-design-guidelines` | 1,527 ms |
+| Same session, `load the rest` | Previous three plus only `ui-ux-pro-max` | 1,509 ms |
+
+The first named turn added 18,393 characters over the neutral enabled
+request. The repeat added 37 characters including turn text. The UI
+batch added 18,350 characters and its follow-up added 18,481 more.
+These deltas include message overhead. No external model evaluated
+the instructions. After disablement the private policy and observation
+were gone. Hashes of the original plugin, OpenCode, Claude and shared
+skill trees, and vault manifest matched their starting values.
+
+**Open acceptance check.** OpenCode Desktop did not expose an accessible
+window in the isolated Linux display. Its log reported an incompatible
+browser engine. The matched desktop target of fewer than 5,000 Skills
+tokens remains unverified. The temporary pilot was rolled back.
+
+#### Regression suite
+
+`npm run check` passed type checking, Biome, build and 570 tests across
+26 files with two platform skips. The packed tarball installed offline in a
+temporary profile using cached dependencies and disabled install scripts.
+`init --hook opencode` generated both the entry and self-contained plugin
+with the same admission protocol. Development, validation and supplemental
+negatives reported zero new prohibited pairs or newly activated negative
+prompts versus the earlier results below. The three existing validation
+prohibited selections and 4/32 false activations per mode remain.
+The blind release suite was outside this pilot.
+
+### Earlier read-only preview and regression checks · 2026-12-29
+
+The synthetic 456-row catalog projected 435 eligible descriptions down
+to ten (six local, four host) with 425 proposed hides. The read-only
+Mothership Vibe scan used a different inventory from the historical host
+baseline. It found 460 local IDs, 439 eligible. Two conflicting IDs
+(`hey-hi-hello` and `amazon-bedrock`) and two scan issues prevented
+a hide plan. Nothing was hidden. The preview did not use host permissions
+or access a vault fallback.
+
+| Request in Mothership Vibe | Offline preview |
+| --- | --- |
+| Markdown router mention followed by “use ux ui pro max skill to analyse and polish ui of this app” | Only `ui-ux-pro-max` |
+| “load all ui related skills / load reletade ui skill to this project” | `apps/web` with React, Vite, Tailwind and React DOM. Selected `better-ui`, `better-accessibility` and `web-design-guidelines`. Deferred the other three choices at the count limit. |
+
+These are local candidates. They establish neither delivery nor a reduction
+in desktop context. The [original meter target](#opencode-catalog-baseline)
+remains open.
+
+`npm run check` passed type checking, lint, build and 556 tests across
+24 files. Two platform-specific tests were skipped. Tests covered opt-in
+state, admitted hint deduplication, malformed history, protected links,
+edited content, exact archive undo, ambiguous aliases, conflicting copies,
+manual-only skills and workspace bounds. Regression tests also stopped
+transfers after a new selection or edit during a transaction, protected
+indirect link targets and excluded native roots redirected to the vault.
+An inventory fixture now explicitly
+marks its Git root so an enclosing checkout cannot change profile selection.
+
+`npm run eval:development`, `npm run eval:validation` and
+`npm run eval:negatives` reported zero new prohibited pairs or newly
+activated negative prompts. Development Hit@3 stayed at 53/108 baseline
+and 54/108 enhanced. Validation stayed at 31/80 and 33/80 with three
+existing prohibited selections and 4/32 false activations per mode.
+Supplemental negatives stayed at 10/80 false activations per mode.
+These evaluations exercise the regular router. Separate fixtures cover
+the new offline preview. The blind release set was not run.
+
 ## Post-v1.3.0 audit checks
 
 **2026-12-26 · Linux, Node 26.15.0, source build based on `2c86e81`.**
@@ -89,13 +239,13 @@ The installed router reported 44 native and 378 vaulted OpenCode entries.
 All 378 vaulted links still had shared targets. All 378 IDs appeared in
 the host catalog and 360 remained eligible for advertisement. These
 figures describe one inventory. The [approved pilot](PLAN.md#opencode-skills-on-demand)
-will preserve registrations and change visibility only.
+preserves registrations and changes visibility in memory.
 
 | Comparison | Evidence |
 | --- | --- |
 | 64k Skills tokens | Observed in an existing desktop session. A matched fresh-session baseline is still required. |
 | 66,250 → 760 tokens | Estimate for catalog entries using four characters per token on the supplied XML layout, comparing 435 eligible descriptions with six local and four host or plugin entries. Excludes the header and loaded bodies. |
-| Under 5,000 Skills tokens | Acceptance target. No enabled-session result yet. |
+| Under 5,000 Skills tokens | Desktop acceptance target. The [provider test](#opencode-permission-and-rollback-checks) measured XML separately. |
 
 For the pilot, compare fresh sessions using the same desktop build,
 workspace, agent, model and neutral first prompt. Record catalog counts,

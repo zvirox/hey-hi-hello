@@ -43,6 +43,8 @@ export interface SkillRecord {
 }
 
 export interface ScanCollision {
+  /** Offline OpenCode previews only. This is never host authorization. */
+  sameContentAndTrust?: boolean;
   skillId: string;
   keptPath: string;
   keptScope: SkillScope;

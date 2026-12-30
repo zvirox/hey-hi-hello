@@ -30,6 +30,65 @@ and 3 a failed transfer, failed verification or unresolved recovery.
   Decisions are `none`, `cancel`, `commit` or `conflict`. Recovery never
   overwrites a skill or deletes a competing copy.
 
+## Idle archival
+
+The source build has two independent switches. Both default to off.
+Start with counting alone. Add the second switch after reviewing local
+selection history and pinning anything you access outside the router.
+
+```yaml
+vault:
+  enabled: true
+  usage_counters: true
+  automatic_archival: true
+  archive_after_days: 90
+  pinned: [better-accessibility]
+```
+
+```sh
+node dist/cli.js vault usage --json
+node dist/cli.js vault archive --agent claude
+node dist/cli.js vault archive --agent claude --yes --json
+# Use the archiveId from the applied move for both commands below.
+node dist/cli.js vault undo <archiveId>
+node dist/cli.js vault undo <archiveId> --yes
+```
+
+Replace `<archiveId>` with the UUID before running the undo commands.
+The policy chooses candidates when you run `vault archive`. There is no
+background job. Omit `--agent` to consider all five roots. Preview and
+apply each evaluate the current state. Use `--yes` only after reviewing
+the scope. An applied move with candidates returns a batch UUID, stored
+as optional `archiveId` on each corresponding manifest v1 and journal
+entry. Undo uses the same configured vault even after the switches are
+turned off. It verifies hashes, skips occupied paths and leaves unrelated
+moves alone. After an interruption, recover first and check the manifest
+for the batch ID. Normal `vault restore` is still available.
+
+The counter records a selection per successful rank decision or admitted
+hook hint, including required helpers. It cannot see use through a native
+picker or a direct file read. A hint and a separate rank call may each
+count. Diagnostics probes, catalog previews and explanations do not count.
+Private state is best effort. Contention or an unsafe record can prevent
+an increment without stopping routing. Inspect the preview before moving.
+
+An idle candidate needs a matching recorded directory fingerprint and
+SKILL.md digest, with a last selection at least `archive_after_days` old
+(1–3,650 days, default 90). Unobserved folders, links, retained link
+targets, pins and the router entry stay in place. The counter does not
+track edits to every auxiliary file. The transfer hashes the full tree.
+Idle status is rechecked under the counter lock before each transfer.
+A concurrent selection or edit can interrupt an applied batch. Follow the
+[recovery instructions](#if-a-transfer-stops) before retrying. Missing
+history gives no candidates. Unsafe or malformed records stop
+archival. Keep manually used skills pinned.
+
+The owner-only `~/.hey-hi-hello/usage.json` holds at most 4,096 recent
+records with ID, hashed location and directory identity, SKILL.md hash,
+count and last selection time in milliseconds. No prompt, raw path or
+session identifier is recorded there. Turning off counting stops updates.
+To forget history, turn it off and remove that file after writers exit.
+
 ## Selection controls
 
 The user configuration accepts optional `vault.pinned` (folder names) and
@@ -75,7 +134,7 @@ an error. Missing optional roots are ignored. Project ranking pins and global va
 different purposes. Project files cannot authorize global moves.
 
 Vault pins protect folders from moves. Project pins guide ranking.
-The [planned OpenCode essentials](PLAN.md#opencode-skills-on-demand)
+The [OpenCode essentials](PLAN.md#opencode-skills-on-demand)
 govern description visibility separately. Moving an OpenCode link can
 leave a shared copy discoverable.
 

@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { PassThrough } from "node:stream";
 import { runInNewContext } from "node:vm";
@@ -48,7 +49,11 @@ async function registerPromptHook(
     return { stdin };
   };
   const source = ts.transpileModule(renderOpenCodePlugin(["hey-hi-hello"]), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+    compilerOptions: {
+      esModuleInterop: true,
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2022,
+    },
   }).outputText;
   runInNewContext(source, {
     exports,
@@ -58,9 +63,9 @@ async function registerPromptHook(
     require: (name: string) =>
       name === "@opencode/plugin"
         ? { Plugin: { define: (definition: unknown) => definition } }
-        : name === "node:path"
-          ? path
-          : { execFile },
+        : name === "node:child_process"
+          ? { execFile }
+          : createRequire(import.meta.url)(name),
   });
   const plugin = exports.default as {
     setup(ctx: {

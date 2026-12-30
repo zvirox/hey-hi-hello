@@ -388,7 +388,21 @@ Both lexical modes give an eligible named skill priority over a tied score
 or a project pin. Exclusions also apply to required dependencies. Check
 `rank --json` for the reason when a group cannot fit. The
 [OpenCode pilot](https://github.com/zvirox/hey-hi-hello/blob/main/docs/PLAN.md#opencode-skills-on-demand)
-still has separate work for aliases and catalog visibility.
+is available in the source checkout and starts disabled. In a temporary
+Mothership Vibe test, OpenCode sent 8 descriptions instead of 475,
+including all six essentials. The named request loaded only
+`ui-ux-pro-max`. Restart preserved the smaller catalog and disabling
+restored the original. See [measurements and limits](https://github.com/zvirox/hey-hi-hello/blob/main/docs/VERIFICATION.md#opencode-permission-and-rollback-checks)
+for the provider test and the outstanding desktop check.
+
+```sh
+npm run build
+node dist/cli.js catalog preview --agent opencode --cwd . --request "use ux ui pro max skill"
+node dist/cli.js catalog preview --agent opencode --cwd . --request "load all UI related skills"
+```
+
+The source build also includes optional [idle archival](https://github.com/zvirox/hey-hi-hello/blob/main/docs/VAULT.md#idle-archival).
+Both local counting and archival start off. Routing never moves a skill.
 
 ## Status
 

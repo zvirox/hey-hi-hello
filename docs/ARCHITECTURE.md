@@ -13,7 +13,7 @@
 The system is built around four core architectural pillars:
 
 1. **Single-Package, Zero-Native-Dependency Core:** One TypeScript package bundled via `tsup` into a fast ESM CLI (`dist/cli.js`), avoiding monorepo overhead and native C++ addons (such as `better-sqlite3`) that break `npx` on Windows.
-2. **The Skill Vault Pattern:** Moves selected native entries into a local vault. A shared copy may still appear in the host catalog. The [approved OpenCode pilot](PLAN.md#opencode-skills-on-demand) will control advertisement separately from storage.
+2. **The Skill Vault Pattern:** Moves selected native entries into a local vault. A shared copy may still appear in the host catalog. The [approved OpenCode pilot](PLAN.md#opencode-skills-on-demand) uses a location-scoped plugin transform and a [host permission check](VERIFICATION.md#opencode-permission-and-rollback-checks) before native attachment.
 3. **Two-Mode Activation Contract:** Explicitly distinguishes between agents that support programmatic skill loading (`direct_api`) and agents that require injected instructions or CLI directives (`prompt_injection` / `cli_directive`).
 4. **Honest, Read-Only-by-Default Execution:** Discovery and ranking never mutate skill files or execute bundled scripts. Activation reports never claim a skill is "Verified" without evidence.
 
@@ -104,12 +104,20 @@ hey-hi-hello/
 │   ├── hook.ts               # Prompt-submit hook command (Claude Code/Codex events; fail-silent context injection)
 │   ├── hook-settings.ts      # Merge/remove command hooks in ~/.claude/settings.json or ~/.codex/hooks.json, with backups
 │   ├── opencode-hook.ts      # Install/remove the local OpenCode plugin package (prompt-admission hook)
-│   ├── adapters/             # AgentAdapter contract + registry (types.ts, index.ts, antigravity.ts)
+│   ├── adapters/             # Host adapters and registry
+│   │   ├── opencode-catalog.ts    # Local resolver and budgeted batches
+│   │   ├── opencode-policy.ts     # Private opt-in and counts
+│   │   ├── opencode-projection.ts # Shared catalog visibility rules
+│   │   ├── opencode-runtime.ts    # Standalone plugin bundle and host checks
+│   │   └── opencode-session.ts    # In-memory session reservations
 │   ├── update.ts             # Lazy-loaded update command (detect/install/verify/refresh)
 │   ├── text.ts               # Control-character sanitizer shared by CLI and hook output
 │   ├── scanner.ts            # Root resolution, symlink safety, duplicate precedence
 │   ├── parser.ts             # YAML frontmatter parser, sanitizer, token estimator
 │   ├── ranker.ts             # Calibrated lexical scorer + decision bands
+│   ├── usage.ts              # Private selection counts and idle filter
+│   ├── skill-request.ts      # Explicit names and exclusions for OpenCode
+│   ├── related-skills.ts     # Bounded UI workspace selection
 │   ├── vault.ts              # Reversible vault move/restore + atomic manifest
 │   ├── status.ts             # Native vs vaulted skills and the estimated token saving
 │   ├── config.ts             # Zod schema & tri-state trust resolution
@@ -206,7 +214,7 @@ enhanced mode.
 > V2-P6 adds [planning, integrity checks and recovery](VAULT.md) in v1.3.0, with bulk checkpoints in v1.3.1.
 * `vault-transaction.ts` coordinates one writer per vault. The writer checkpoints the first transfer alone and subsequent groups of up to 32. Each group has a private v2 journal with per-item IDs. The v1 manifest is saved after verification, then the journal is removed. A failure stops the batch.
 * Recovery accepts v1 and v2 journals, checks both paths and hashes for every item and verifies the digest of unrelated entries. It reconciles only the completed transfers at the start of a group. Ambiguous copies require manual review.
-* Discovery and ranking are strictly read-only.
+* Discovery and ranking leave skill files unchanged. The source build can record private selection counters. The standalone `vault archive` command filters idle native directories and uses the same journal. `vault undo` filters restore candidates by archive UUID.
 * `vault move` and `vault restore` are explicit, opt-in commands that move skill directories between native agent paths and `~/.hey-hi-hello/vault/` without modifying file contents. The `hey-hi-hello` entry skill is never moved.
 * Every move is recorded atomically in `~/.hey-hi-hello/vault/manifest.json`:
 

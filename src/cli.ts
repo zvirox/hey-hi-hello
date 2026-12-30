@@ -6,6 +6,8 @@ import { Command, CommanderError } from "commander";
 import { routingEvents } from "./activation.js";
 import { agentReport } from "./adapters/capabilities.js";
 import { HOOK_ADAPTER_LIST } from "./adapters/index.js";
+import { previewCatalog, routeRequest } from "./adapters/opencode-catalog.js";
+import { ESSENTIALS, changePolicy, readPolicy } from "./adapters/opencode-policy.js";
 import {
   type ConfigReport,
   inventoryEntries,
@@ -27,6 +29,8 @@ import {
   writeJson,
   writeText,
 } from "./cli-format.js";
+import { zod } from "./config.js";
+
 import {
   type AppConfig,
   ConfigError,
@@ -46,6 +50,8 @@ import { scanSkills } from "./scanner.js";
 import { collectStatus } from "./status.js";
 import { sanitizeDisplay } from "./text.js";
 import type { ErrorOutput, RankOutput, RetrievalReport, SkillRecord } from "./types.js";
+import { recordUsage, usageReport } from "./usage.js";
+import { isArchiveId } from "./vault-manifest.js";
 import {
   VaultError,
   type VaultResult,
@@ -432,31 +438,40 @@ program
       const strictTrust = opts.strictTrust || loaded.config.safety.strict_trust;
       profile.effective.strict_trust = strictTrust;
 
+      const pilot = readPolicy(cwd);
       const scan = scanSkills({
         cwd,
+        openCodeLocalOnly: !!pilot,
         ...(opts.custom ? { customPaths: opts.custom } : {}),
         config: loaded.config,
         useCache: opts.cache,
       });
 
-      const ranked = await manualRank(
-        opts.strategy ?? loaded.config.ranking.strategy,
-        task,
-        scan.skills,
-        {
-          mode: loaded.config.ranking.lexical_mode,
-          topK,
-          minScore,
-          strictTrust,
-          cwd,
-          profile,
-          context: referenceOptions(opts.withReferences, loaded.config, strictTrust),
-          budgets: profileBudgets(loaded.config, profile, topOverride),
-          dependencies: loaded.config.dependencies,
-        },
-        !opts.cache,
-      );
+      const ranked: Awaited<ReturnType<typeof manualRank>> = pilot
+        ? routeRequest(task, cwd, loaded.config, scan, {
+            remaining: 12000,
+            strict: strictTrust,
+            top: topK,
+          }).result
+        : await manualRank(
+            opts.strategy ?? loaded.config.ranking.strategy,
+            task,
+            scan.skills,
+            {
+              mode: loaded.config.ranking.lexical_mode,
+              topK,
+              minScore,
+              strictTrust,
+              cwd,
+              profile,
+              context: referenceOptions(opts.withReferences, loaded.config, strictTrust),
+              budgets: profileBudgets(loaded.config, profile, topOverride),
+              dependencies: loaded.config.dependencies,
+            },
+            !opts.cache,
+          );
 
+      if (!pilot && loaded.config.vault.usage_counters) recordUsage(ranked.selected);
       const output: RankOutput = {
         ok: true,
         query: task,
@@ -498,10 +513,85 @@ program
   );
 
 program
+  .command("catalog")
+  .description("Inspect or control the location-scoped OpenCode skills pilot")
+  .argument("<action>", "preview, status, enable or disable")
+  .option("--yes", "Apply enable or disable", false)
+  .requiredOption("--agent <agent>", "opencode")
+  .requiredOption("--cwd <dir>", "Project directory")
+  .option("--request <text>", "Preview an explicit skill request")
+  .option("--json", "Output machine-readable JSON", false)
+  .option("--pretty", "Pretty-print JSON output", false)
+  .action(
+    (
+      action: string,
+      opts: {
+        agent: string;
+        cwd: string;
+        request?: string;
+        json: boolean;
+        pretty: boolean;
+        yes: boolean;
+      },
+    ) => {
+      if (opts.agent !== "opencode" || !["preview", "status", "enable", "disable"].includes(action))
+        throw usageError("Expected catalog preview, status, enable or disable for opencode.");
+      const mutate = action === "enable" || action === "disable";
+      if (mutate !== opts.yes) throw usageError("Only enable and disable require --yes.");
+      if (opts.request !== undefined && (action !== "preview" || !opts.request.trim()))
+        throw usageError("Use --request with nonempty text on catalog preview.");
+      const cwd = fs.realpathSync.native(resolveCwd(opts.cwd));
+      const config = loadAppConfig(undefined).config;
+      let report: ReturnType<typeof previewCatalog>;
+      try {
+        if (mutate) changePolicy(cwd, action === "enable");
+        const policy = readPolicy(cwd);
+        if (policy) {
+          const { z } = zod();
+          z.array(z.enum(ESSENTIALS)).length(6).parse(policy.essentials);
+        }
+        report = previewCatalog(cwd, config, opts.request);
+      } catch (error) {
+        if (error instanceof Error && !("code" in error)) throw usageError(error.message);
+        throw error;
+      }
+      if (opts.json) {
+        writeJson(report, opts.pretty);
+        return;
+      }
+      const { plan, request } = report;
+      writeText(
+        `OpenCode on-demand pilot ${report.enabled ? "enabled" : "disabled"} · ${sanitizeDisplay(report.location)} · Build, Plan and other agents at this location`,
+      );
+      writeText(report.reason);
+      writeText(
+        `${plan.registered} local entries, ${plan.eligible} eligible, ${plan.projectedVisible} projected visible (~${plan.estimatedTokens} tokens).`,
+      );
+      if (report.observed)
+        writeText(
+          `Last host snapshot · ${report.observed.registered} registered, ${report.observed.projectedVisible} projected visible before agent permissions (~${report.observed.estimatedTokens} tokens).`,
+        );
+      for (const issue of plan.issues) writeText(sanitizeDisplay(issue));
+      if (request) {
+        if (request.workspace)
+          writeText(
+            `Workspace · ${sanitizeDisplay(request.workspace.directory)} (${request.workspace.technologies.join(", ")})`,
+          );
+        writeText(`Preview picks · ${sanitizeDisplay(request.selectedIds.join(", ")) || "none"}`);
+        if (request.clarification) writeText(request.clarification);
+        for (const item of request.blocked)
+          writeText(sanitizeDisplay(`${item.name} — ${item.reason}`));
+        for (const item of request.deferred)
+          writeText(sanitizeDisplay(`${item.id} — ${item.reason}`));
+      }
+    },
+  );
+
+program
   .command("vault")
   .description("Move unused skills into the local vault, or restore them (dry run by default)")
-  .argument("<action>", "plan, move, restore, verify or recover")
-  .argument("[skill]", "Skill id (omit with --all)")
+  .argument("<action>", "plan, move, restore, verify, recover, usage, archive or undo")
+  .argument("[skill]", "Skill id or archive batch UUID for undo (omit with --all)")
   .option("--all", "Every skill (move skips the entry skill and --keep)", false)
   .option("--group <name>", "A named vault group instead of a skill or --all")
   .option("--keep <ids...>", "Skill ids never moved (only with move --all)")
@@ -527,6 +617,60 @@ program
     ) => {
       const loaded = loadAppConfig(opts.config);
       const vaultDir = resolveVaultPath(loaded.config);
+      if (action === "usage" || action === "archive" || action === "undo") {
+        if (
+          opts.all ||
+          opts.group !== undefined ||
+          opts.keep ||
+          (opts.agent !== undefined && action !== "archive") ||
+          (action !== "undo" && skill !== undefined) ||
+          (action === "usage" && opts.yes)
+        )
+          throw usageError(`Unexpected vault option for ${action}`);
+        const policy = loaded.config.vault;
+        if (action === "usage") {
+          const records = usageReport();
+          if (opts.json)
+            writeJson({ ok: true, enabled: !!policy.usage_counters, records }, opts.pretty);
+          else {
+            writeText(`Local selection counters ${policy.usage_counters ? "enabled" : "disabled"}`);
+            for (const row of records)
+              writeText(
+                `${row.id}  ${row.count}  ${new Date(row.lastSelected).toISOString()}  ${row.key.slice(0, 12)}`,
+              );
+          }
+          return;
+        }
+        if (action === "undo" && (!skill || !isArchiveId(skill)))
+          throw usageError("Pass the archive batch UUID to vault undo.");
+        if (
+          action === "archive" &&
+          (!policy.enabled || !policy.usage_counters || !policy.automatic_archival)
+        )
+          throw usageError(
+            "Archive requires vault.enabled, vault.usage_counters and vault.automatic_archival.",
+          );
+        const agents = resolveAgentOption(opts.agent);
+        const common = { vaultDir, yes: opts.yes, all: true };
+        let result: VaultResult;
+        try {
+          result =
+            action === "undo" && skill
+              ? vaultRestore({ ...common, archiveId: skill })
+              : vaultMove({
+                  ...common,
+                  ...(agents && { agents }),
+                  pinned: policy.pinned ?? [],
+                  archiveAfterDays: policy.archive_after_days ?? 90,
+                });
+        } catch (err) {
+          vaultError(err);
+        }
+        if (opts.json) writeJson(result, opts.pretty);
+        else printVault(result);
+        if (!result.ok) throw new VaultReportFailure();
+        return;
+      }
       if (action === "verify" || action === "recover") {
         if (
           skill !== undefined ||
@@ -763,28 +907,27 @@ program
       const cwd = resolveCwd(opts.cwd);
       const loaded = loadAppConfig(opts.config);
       const profile = resolveProfile(cwd, loaded.config);
-      const scan = scanSkills({ cwd, config: loaded.config });
-      const ranked = await manualRank(
-        opts.strategy ?? loaded.config.ranking.strategy,
-        prompt,
-        scan.skills,
-        {
-          mode: loaded.config.ranking.lexical_mode,
-          strictTrust: loaded.config.safety.strict_trust,
-          topK: loaded.config.ranking.primary_limit,
-          minScore: loaded.config.ranking.minimum_score,
-          cwd,
-          explainId: skill,
-          profile,
-          context: referenceOptions(
-            opts.withReferences,
-            loaded.config,
-            profile.effective.strict_trust,
-          ),
-          budgets: profileBudgets(loaded.config, profile),
-          dependencies: loaded.config.dependencies,
-        },
-      );
+      const pilot = readPolicy(cwd);
+      const scan = scanSkills({ cwd, config: loaded.config, openCodeLocalOnly: !!pilot });
+      const ranked: Awaited<ReturnType<typeof manualRank>> = pilot
+        ? routeRequest(prompt, cwd, loaded.config, scan, { remaining: 12000, explainId: skill })
+            .result
+        : await manualRank(opts.strategy ?? loaded.config.ranking.strategy, prompt, scan.skills, {
+            mode: loaded.config.ranking.lexical_mode,
+            strictTrust: loaded.config.safety.strict_trust,
+            topK: loaded.config.ranking.primary_limit,
+            minScore: loaded.config.ranking.minimum_score,
+            cwd,
+            explainId: skill,
+            profile,
+            context: referenceOptions(
+              opts.withReferences,
+              loaded.config,
+              profile.effective.strict_trust,
+            ),
+            budgets: profileBudgets(loaded.config, profile),
+            dependencies: loaded.config.dependencies,
+          });
 
       if (ranked.explained === undefined) {
         throw usageError(`No installed skill with id "${skill}". Try \`hey-hi-hello inventory\`.`);
@@ -1145,6 +1288,7 @@ const VALUE_FLAGS = new Set([
   "--hook",
   "--tag",
   "--vault-id",
+  "--request",
 ]);
 
 function hasJsonFlag(argv: readonly string[]): boolean {

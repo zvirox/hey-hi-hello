@@ -1,9 +1,10 @@
 # CLI reference
 
 This reference covers v1.3.1, including [activation commands](ACTIVATION.md)
-and [project profiles](PROFILES.md).
+and [project profiles](PROFILES.md). The idle archive, usage, undo and
+catalog commands require the unreleased source build.
 
-Discovery and ranking leave skill files unchanged. They may write local caches.
+Discovery and ranking leave skill files unchanged. They may write local caches and opt-in selection counters.
 `update` can upgrade the CLI. `model` manages the optional local encoder. `vault` moves skills only
 with `--yes` and records every move in a manifest; `init` writes the entry skill
 into your agent skill directories, can merge a hook into
@@ -21,6 +22,11 @@ into your agent skill directories, can merge a hook into
 | `vault recover` | Preview interrupted transfer recovery. Use `--yes` after reviewing both paths. |
 | `inventory --profile` | Apply the approved project scope filters to the inventory. |
 | `inventory --duplicates` | Include advisory scanner collisions with retained and shadowed paths. |
+| `vault usage` | Inspect opt-in local selection history. |
+| `vault archive [--agent <list>]` | Preview idle folders. Requires both [opt-ins](VAULT.md#idle-archival). Add `--yes` to apply and return the batch ID. |
+| `vault undo <archiveId>` | Preview the exact archive batch. Add `--yes` to restore eligible entries. |
+| `catalog preview`, `catalog status` | OpenCode estimate and last plugin observation. Both require `--agent opencode --cwd <dir>`. |
+| `catalog enable`, `catalog disable` | Change the Mothership Vibe pilot with the same flags and `--yes`. |
 | `vault move <skill> \| --all` | Moves skill folders from the native agent directories into the configured vault (default `~/.hey-hi-hello/vault/`), recording each move in `vault/manifest.json`. Dry run unless `--yes`. |
 | `vault restore <skill> \| --all` | Puts vaulted skills back exactly where they were after verifying their content hashes. Dry run unless `--yes`. |
 | `profile list`, `profile preview`, `profile validate`, `profile explain` | Inspect the current checkout, approval, effective limits and bounded technology signals. |
@@ -39,31 +45,99 @@ into your agent skill directories, can merge a hook into
 | `model remove` | Preview removal. Apply with `--yes` to delete the model and vector cache. |
 | `index rebuild` | Re-embed eligible metadata and save a fresh vector index. Requires a verified model. |
 
+## OpenCode preview
+
+In the source checkout, build once with `npm run build`. Replace `.`
+with the project directory to inspect.
+
+```sh
+node dist/cli.js catalog status --agent opencode --cwd . --json
+node dist/cli.js catalog preview --agent opencode --cwd . --request "use ux ui pro max skill to polish UI" --json
+node dist/cli.js catalog preview --agent opencode --cwd . --request "load all UI related skills for apps/web" --json
+```
+
+Both commands read local OpenCode, Claude and shared skill directories
+under the home and specified directory. The JSON contains the canonical
+location, affected agents, `enabled`, `observed` and a local projection.
+Source counts in `plan` exclude host-only registrations. Missing essentials,
+conflicts or scan issues leave `plan.hide` empty. `observed` starts null.
+After a successful transform it describes the host editor's last catalog
+before agent permissions. The provider may receive fewer entries.
+Neither command changes visibility.
+
+Only preview accepts `--request`. It reports local candidates,
+blocked names, deferrals and estimated cost. It never attaches a body,
+uses a vaulted copy or claims that OpenCode authorized a request.
+Case-sensitive folder IDs take precedence over unique display names
+and the reviewed UI/UX Pro Max aliases. Use semicolons between requests.
+Where copies differ in content or trust, resolve the conflict first.
+
+UI requests inspect dependency names in package.json and simple npm or
+pnpm workspace declarations. Real directories only, at most 12 files,
+64 KiB per file and 256 KiB total. Use a path such as `apps/web` for a
+mixed repository. A reviewed list prioritizes the relevant platform.
+A related preview fits at most three entries and 8,000 estimated tokens,
+including dependencies, overhead and the 10% margin. Named previews
+use at most three entries and 12,000 tokens. Lower configured limits
+apply. Unclear scope and “load the rest” require clarification. The
+preview has no live session state.
+
+### Temporary OpenCode pilot
+
+Only the canonical `~/Projects/Mother Ship/Mothership Vibe` location
+can opt in. All OpenCode agents there, including Build and Plan, share
+visibility. The feature is unreleased and the desktop meter check is open.
+Use the same built CLI for both the plugin and entry. With a reviewed
+local installation, `node dist/cli.js init --hook opencode` installs both
+and backs up replaced files. Restart OpenCode after installing.
+
+```sh
+pilot="$HOME/Projects/Mother Ship/Mothership Vibe"
+node dist/cli.js catalog preview --agent opencode --cwd "$pilot"
+node dist/cli.js catalog enable --agent opencode --cwd "$pilot" --yes
+# Start a new session there, send a short first prompt, then inspect the observation.
+node dist/cli.js catalog status --agent opencode --cwd "$pilot" --json
+node dist/cli.js catalog disable --agent opencode --cwd "$pilot" --yes
+```
+
+The plugin applies changes at the next prompt. After disabling, open a
+fresh session and check that specialist descriptions returned. Restart
+OpenCode if needed. Disable leaves the regular hook installed. Restore
+any pre-pilot plugin and entry backups separately if replacing an older
+installation.
+
+While enabled, `rank` and `explain` in this directory use the local pilot
+resolver. Only the OpenCode host can authorize and deliver attachments.
+Use `load the rest` in the same live session for a deferred UI batch.
+A changed workspace or stale inventory requires a fresh request.
+`continue` alone never loads another batch. See [delivery rules](ACTIVATION.md#opencode-skills-on-demand).
+
 ## Flags
 
 | Flag | Applies to | Default | Notes |
 | :--- | :--- | :--- | :--- |
-| `--json` | `scan`, `config`, `rank`, `vault`, `status`, `agents`, `inventory`, `explain`, `doctor`, `init`, `model`, `index rebuild` | off | One compact JSON document on stdout, `ok: true` on success |
-| `--pretty` | `scan`, `config`, `rank`, `vault`, `status`, `agents`, `inventory`, `explain`, `doctor`, `init`, `model` | off | Indented JSON for humans |
-| `--cwd <dir>` | `scan`, `rank`, `explain`, `index rebuild` | working directory | Also the base for relative `--custom` paths |
+| `--json` | `scan`, `config`, `rank`, `vault`, `catalog`, `status`, `agents`, `inventory`, `explain`, `doctor`, `init`, `model`, `index rebuild` | off | One compact JSON document on stdout, `ok: true` on success |
+| `--pretty` | `scan`, `config`, `rank`, `vault`, `catalog`, `status`, `agents`, `inventory`, `explain`, `doctor`, `init`, `model` | off | Indented JSON for humans |
+| `--request <text>` | `catalog preview` | omitted | Preview a named or UI request |
+| `--cwd <dir>` | `catalog` (required), `scan`, `rank`, `explain`, `index rebuild` | working directory | Also the base for relative `--custom` paths |
 | `--custom <paths...>` | `scan`, `rank` | none | Extra global skill directories, resolved against `--cwd` |
 | `--config <file>` | `scan`, `config`, `rank`, `explain`, `inventory`, `status`, `doctor`, `vault`, `index rebuild` | platform config path | Overrides the config location for this run |
 | `--strategy <name>` | `rank`, `explain` | `ranking.strategy` | `lexical` or experimental `hybrid` |
 | `--offline` | `model install` | off | Forbid downloads. Combining with `--yes` returns a usage error |
-| `--yes` | `model install`, `model remove` | off | Apply the operation |
+| `--yes` | `model install`, `model remove`, vault transfers and recovery | off | Apply the operation |
 | `--no-cache` | `scan`, `rank` | cache on | Ignore and rebuild the local index cache for this run |
 | `--with-references <id>` | `rank`, `explain` | off | Estimate declared optional references for one selected skill after reserving mandatory groups. |
 | `--top <n>` | `rank` | `ranking.primary_limit` (5) | Overrides the count budgets (`primary_limit`, `supporting_limit`, `max_activated`) for this run; the token budget still applies |
 | `--stdin` | `rank` | off | Read the task prompt from stdin instead of a positional argument (max 1 MiB; exactly one trailing newline stripped). Feed it with a quoted heredoc so shell metacharacters in the task are never executed: `hey-hi-hello rank --stdin --json --top 3 <<'HEYHIHELLO_TASK'` … `HEYHIHELLO_TASK`. Cannot be combined with a positional prompt. The heredoc form needs a POSIX shell (Git Bash on Windows); PowerShell users can pipe a here-string instead |
 | `--min-score <0-100>` | `rank` | `ranking.minimum_score` (55) | Explicit flag beats config |
 | `--strict-trust` | `rank` | `safety.strict_trust` | Keep only explicitly trusted skills |
-| `--yes` | `init`, `vault` | off | Install to all detected agents / apply the vault plan |
+| `--yes` | `init`, `vault`, `catalog` | off | Install to detected agents, apply a vault plan or confirm a pilot change |
 | `--agents <list>` | `init` | none | Comma-separated explicit targets |
 | `--vault` | `init` | off | Create `~/.hey-hi-hello/vault/` |
 | `--all` | `vault` | off | Every skill (move skips the entry skill and `--keep`) |
 | `--group <name>` | `vault plan`, `move`, `restore` | none | Select a configured vault group in place of a skill ID or `--all` |
 | `--keep <ids...>` | `vault move --all`, `vault plan --all` | none | Skill ids that are never moved |
-| `--agent <list>` | `vault` | all | Restrict to agents: claude,codex,opencode,cursor,antigravity |
+| `--agent <list>` | `vault`, `catalog` (requires opencode) | all | Restrict to agents: claude,codex,opencode,cursor,antigravity |
 | `--hook <agent>` | `init` | none | Wire the automatic prompt hook (`claude`, `codex`, `opencode`, or `antigravity`). Implies `--agents <agent>` when neither `--yes` nor `--agents` is given. Codex additionally requires trusting the hook via `/hooks` in Codex |
 | `--remove` | `init` | off | Remove the hook instead of installing it; requires `--hook` and skips skill installation |
 | `--no-hooks` | `init` | hooks on | Refuse hook wiring; cannot be combined with `--hook` |

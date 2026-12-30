@@ -431,6 +431,7 @@ export function printVault(result: VaultResult): void {
   } else {
     writeText(`\n${result.changed} skill(s) ${result.action === "move" ? "moved" : "restored"}.`);
   }
+  if (result.archiveId) writeText(`Preview undo with hey-hi-hello vault undo ${result.archiveId}`);
   for (const warning of result.warnings) {
     writeText(`  note: ${sanitizeDisplay(warning)}`);
   }

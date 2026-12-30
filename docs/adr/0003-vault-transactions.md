@@ -33,5 +33,7 @@ See [commands and operating limits](../VAULT.md).
 Manifest v1 stays compatible. The existing v0 migration keeps an exact
 backup. Older writers cannot participate in locking. Additional checks
 increase transfer time. The [Linux fixture](../VERIFICATION.md#v2-p6-vault-transactions)
-covers interrupted writes and 445 round trips. Live host catalog checks,
-opt-in counting and archival remain separate roadmap items.
+covers interrupted writes and 445 round trips. The [idle policy](../VAULT.md#idle-archival) reuses these operations.
+A batch UUID in the journal and manifest limits undo to that archive.
+[Four host checks](../VERIFICATION.md#vault-visibility-and-opencode-admission)
+passed on Linux. Grok Build remains open.

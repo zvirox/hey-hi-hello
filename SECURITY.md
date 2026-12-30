@@ -65,10 +65,12 @@ to somewhere off-machine. There is no server, no account, and no telemetry.
   `privacy.external_embedding_api` and `privacy.store_prompt_content` exist for
   forward compatibility and are **not implemented**: `doctor` reports them as
   requests, and both are refused rather than silently ignored.
-- **Opt-in, reversible mutations.** Only `vault move` / `vault restore` modify
-  the filesystem, they are dry-run without `--yes`, they record an atomic
-  manifest, restore verifies content hashes, and they refuse when the
-  destination or original path would be clobbered. Hook installs back up
+- **Local selection history.** Optional vault counters store skill IDs,
+  fingerprints, counts and timestamps in a bounded private file. Keep it
+  private. See [retention and reset](docs/VAULT.md#idle-archival).
+- **Opt-in, reversible mutations.** Vault move, restore, archive and undo
+  preview by default and require `--yes` for transfers. They journal moves,
+  verify hashes and refuse occupied destinations. Routing never moves files. Hook installs back up
   first (Claude Code `settings.json`, Codex `hooks.json`, and Antigravity
   `hooks.json` are copied before merging; a replaced OpenCode plugin
   directory is renamed aside, never deleted). Hook routing is

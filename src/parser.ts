@@ -1,3 +1,5 @@
+import { estimateTokens } from "./token-estimate.js";
+export { estimateTokens };
 import { hash } from "node:crypto";
 import { createRequire } from "node:module";
 
@@ -182,14 +184,6 @@ export function slugifySkillId(name: string): string | null {
 
 export function hashContent(content: string): string {
   return `sha256:${hash("sha256", content, "hex")}`;
-}
-
-const CJK_PATTERN = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\uf900-\ufaff]/gu;
-
-/** Rough token estimate: CJK characters count as one token, other text as four bytes per token. */
-export function estimateTokens(content: string): number {
-  const cjk = (content.match(CJK_PATTERN) ?? []).length;
-  return Math.ceil(cjk + (content.length - cjk) / 4);
 }
 
 export function parseSkillContent(content: string): ParseResult {

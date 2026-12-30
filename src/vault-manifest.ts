@@ -10,12 +10,17 @@ export const ENTRY_SKILL_ID = "hey-hi-hello";
 
 export const VAULT_MANIFEST_VERSION = 1;
 
+export function isArchiveId(id: string) {
+  return /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(id);
+}
+
 export interface VaultManifestEntry {
   skillId: string;
   agent: AgentType;
   originalPath: string;
   vaultPath: string;
   movedAt: string;
+  archiveId?: string;
   contentHash: string;
   kind: "directory" | "symlink";
   /** Present only for symlinked skills: the link target that was recorded. */
@@ -100,6 +105,8 @@ export function migrateManifest(raw: unknown, manifestPath: string): VaultManife
       typeof value.originalPath !== "string" ||
       typeof value.vaultPath !== "string" ||
       typeof value.contentHash !== "string" ||
+      (value.archiveId !== undefined &&
+        (typeof value.archiveId !== "string" || !isArchiveId(value.archiveId))) ||
       (value.kind !== "directory" && value.kind !== "symlink")
     ) {
       throw new VaultError(`${manifestPath} contains a malformed entry.`);

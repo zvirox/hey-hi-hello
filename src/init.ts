@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { type AgentAdapter, getAgentAdapter } from "./adapters/index.js";
+import { ENTRY_PROTOCOL } from "./adapters/opencode-policy.js";
 import { bundledCliPath, currentNodePath, formatLocalInvocation, realFile } from "./executable.js";
 import { type HookChange, HookSettingsError } from "./hook-settings.js";
 import { MAX_SKILL_BYTES } from "./parser.js";
@@ -167,6 +168,19 @@ export function resolveInvocationCommand(): string {
   return formatLocalInvocation(resolveInvocationArgv());
 }
 
+function agentEntry(agent: AgentType, content: string, command: string) {
+  if (agent !== "opencode" || !content.includes("rank --stdin")) return content;
+  return content.replace(
+    "1. Run:",
+    `${ENTRY_PROTOCOL}
+For OpenCode, first check \`${command} catalog status --agent opencode --cwd . --json\`.
+If enabled, the host plugin owns this turn. Use only permitted native attachments.
+Never rerank, retry a denial or read a file as fallback in this mode.
+If status is unavailable, ask for a native selection. Only when disabled follow these steps.
+1. Run:`,
+  );
+}
+
 export function renderEntrySkill(
   template: string,
   command: string,
@@ -247,7 +261,13 @@ export function runInit(options: InitOptions = {}): InitResult {
   const installed: InitResult["installed"] = [];
   for (const target of targets) {
     const file = path.join(target.skillsDir, "hey-hi-hello", "SKILL.md");
-    const outcome = applyEntrySkill(homeDir, file, entryContent, true, warnings);
+    const outcome = applyEntrySkill(
+      homeDir,
+      file,
+      agentEntry(target.agent, entryContent, invocation),
+      true,
+      warnings,
+    );
     if (outcome.status !== "skipped") {
       installed.push({ agent: target.agent, path: file, ...outcome });
     }
@@ -553,7 +573,13 @@ export function runInitRefresh(options: InitRefreshOptions = {}): InitRefreshRes
     agents.push({
       agent: root.agent,
       path: file,
-      ...applyEntrySkill(homeDir, file, entryContent, false, warnings),
+      ...applyEntrySkill(
+        homeDir,
+        file,
+        agentEntry(root.agent, entryContent, invocation),
+        false,
+        warnings,
+      ),
     });
   }
 

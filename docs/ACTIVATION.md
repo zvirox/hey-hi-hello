@@ -36,9 +36,12 @@
   `timestamp` (UTC ISO 8601). An empty selection ends in `skipped`.
   Hook failures use `failed`. Neither path verifies loading.
 - The generated OpenCode plugin uses `hook --agent opencode --plugin-json`
-  with the existing prompt JSON on stdin. Success with a match returns
+  with the existing prompt JSON on stdin. Outside the pilot, a match returns
   `{text, candidates:[{id,path}]}` with non-vault candidates only.
-  No match or error stays silent. Ordinary hook stdout is unchanged.
+  The enabled plugin adds an `on_demand` request with the policy generation,
+  registered IDs, existing choices, workspace hints and remaining allowance.
+  The version 2 response separates selections, reasons and deferrals.
+  Ordinary hook stdout is unchanged.
   Native load evidence belongs to the host tool result and never comes
   from CLI input.
 
@@ -95,20 +98,37 @@ whether the generated rank command ran.
 Check the selected ID against the same task passed to `rank --stdin --json`.
 A startup file read alone cannot establish that the entry ran.
 
-## Planned OpenCode routing
+## OpenCode skills on demand
 
-**Approved, pending implementation.** The [OpenCode pilot](PLAN.md#opencode-skills-on-demand)
-keeps the existing observer and adds two independent checks. First prove
-that an in-memory catalog change can hide descriptions while preserving
-native invocation and existing manual-only restrictions. Then prove the
-prompt hook can attach the requested ID through host permission checks.
-If a capability is missing, leave that feature off and report the limitation.
+The [pilot](PLAN.md#opencode-skills-on-demand) is off by default. Its
+[controls](CLI.md#temporary-opencode-pilot) are in the source build.
+The generated plugin registers the [server transform](https://opencode.ai/docs/build/plugins/server/)
+at prompt admission, when local entries are available. It changes only
+the in-memory `autoinvoke` flag of eligible local specialists. The plugin
+preserves manual-only flags, host registrations, original selections and
+their offsets. Disposing the transform and calling `ctx.skill.reload()`
+restores visibility. Other locations keep the existing hint path.
+
+The versioned CLI response supplies candidates. Before appending
+`{id}` entries to `prompt.skills`, the plugin awaits
+`ctx.permission.assert({sessionID, action: "skill", resources: ids, save: []})`.
+An error or refusal ends delivery. There is no alternate file read
+after a denial. A vault-only match has no native delivery channel in
+this pilot. The refreshed entry checks pilot status and leaves ranking
+to the plugin while enabled. Missing APIs or an old entry prevent
+automatic admission. Keep original native selections in place.
+
+Native admission alone cannot prove a load. A repeat requires a matching
+complete body and directory in the host session history to establish
+prior delivery. The separate tool observer still requires paired host events
+for `loaded_verified`. The [loopback test](VERIFICATION.md#opencode-permission-and-rollback-checks)
+checks provider input directly.
 
 | Input in the pilot | Expected behavior |
 | --- | --- |
 | Explicit skill name | Resolve before ranking. Request only that skill and its mandatory dependencies. |
 | Related skills or “all” | Search eligible candidates, then offer batches of up to three within 8,000 estimated tokens each. |
-| Ordinary prompt | At most one short hint when the hook is enabled. Automatic attachment needs separate opt-in and testing, with one primary plus dependencies within 4,000 estimated tokens. |
+| Ordinary prompt | At most one short hint when the hook is enabled. Unattended attachment is off. |
 
 Enforce the lower applicable limits and a cumulative 12,000 estimated
 tokens for router additions between confirmed context resets. Preserve
@@ -128,7 +148,7 @@ bypass a host denial.
 ends in `not_verifiable`. The ranker and hook CLI cannot see the host's
 subsequent actions. They never accept a load acknowledgement from stdin.
 
-The OpenCode plugin compares each non-vault candidate with a unique ID and
+Outside the pilot the OpenCode plugin compares each non-vault candidate with a unique ID and
 exact file path in `ctx.skill.list().data`. If the catalog is absent, fails
 or takes more than 500 ms, the file hint remains. The host decides whether
 to invoke its native tool and applies its own permissions. The plugin

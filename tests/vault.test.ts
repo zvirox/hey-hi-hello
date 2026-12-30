@@ -884,3 +884,73 @@ describe("bulk journal checkpoints", () => {
     expect(publications()).toBe(6);
   });
 });
+
+describe("idle archive", () => {
+  it("protects unobserved directories, links and their retained targets across agents", async () => {
+    const { recordUsage } = await import("../src/usage.js");
+    const { rankSkills } = await import("../src/ranker.js");
+    setup();
+    const scan = scanSkills({ homeDir: home, cwd: home, useCache: false });
+    const selected = rankSkills("use skill alpha", scan.skills).selected;
+    expect(selected.map((r) => r.skill.id)).toEqual(["alpha"]);
+    const target = path.join(home, ".claude/skills/alpha");
+    const link = path.join(home, ".agents/skills/alias");
+    fs.symlinkSync(target, link, process.platform === "win32" ? "junction" : "dir");
+    recordUsage(selected, home);
+    vi.spyOn(Date, "now").mockReturnValue(Date.now() + 92 * 86400000);
+    const opts = { homeDir: home, archiveAfterDays: 90, all: true };
+    const plan = vaultMove(opts);
+    expect(plan.items).toMatchObject([
+      { skillId: "alpha", status: "skipped", reason: "target of a protected link" },
+    ]);
+    expect(vaultMove({ ...opts, yes: true }).changed).toBe(0);
+    expect(fs.existsSync(link)).toBe(true);
+    fs.unlinkSync(link);
+    const moved = vaultMove({ ...opts, yes: true });
+    expect(moved.changed).toBe(1);
+    expect(vaultVerify({ homeDir: home }).ok).toBe(true);
+    const item = moved.items[0];
+    if (!item || !moved.archiveId) throw new Error("Expected archived fixture");
+    fs.appendFileSync(path.join(item.to, "SKILL.md"), "edited");
+    expect(
+      vaultRestore({ homeDir: home, all: true, yes: true, archiveId: moved.archiveId }).changed,
+    ).toBe(0);
+    expect(fs.existsSync(target)).toBe(false);
+  });
+});
+
+it.each(["indirect link", "new selection", "edited skill"])(
+  "refuses idle transfer after %s",
+  async (reason) => {
+    const { recordUsage } = await import("../src/usage.js");
+    const { rankSkills } = await import("../src/ranker.js");
+    setup();
+    const selected = rankSkills(
+      "use skill alpha",
+      scanSkills({ homeDir: home, cwd: home, useCache: false }).skills,
+    ).selected;
+    const target = path.join(home, ".claude/skills/alpha");
+    const file = path.join(target, "SKILL.md");
+    recordUsage(selected, home);
+    vi.spyOn(Date, "now").mockReturnValue(Date.now() + 91 * 86400000);
+    if (reason === "indirect link") {
+      const type = process.platform === "win32" ? "junction" : "dir";
+      const alias = path.join(home, "alias");
+      fs.symlinkSync(target, alias, type);
+      fs.symlinkSync(alias, path.join(home, ".agents/skills/alias"), type);
+    } else {
+      // Simulate a change between initial discovery and the transfer.
+      const rename = fs.renameSync;
+      vi.spyOn(fs, "renameSync").mockImplementation((src, dest) => {
+        rename(src, dest);
+        if (String(dest).endsWith(".transaction.json")) {
+          if (reason === "new selection") recordUsage(selected, home);
+          else fs.appendFileSync(file, "updated");
+        }
+      });
+    }
+    const result = vaultMove({ homeDir: home, all: true, archiveAfterDays: 90, yes: true });
+    expect(result.changed).toBe(0);
+    expect(fs.existsSync(file)).toBe(true);
+  },
+);

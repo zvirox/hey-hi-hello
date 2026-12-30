@@ -739,6 +739,8 @@ describe("vault command", () => {
     expect(run(["vault", "move", "--all", "--config", config, "--yes"]).status).toBe(2);
   });
   it("reports duplicate IDs without removing either copy and filters inventory by profile", () => {
+    // An ancestor of the temporary directory may itself be a checkout.
+    fs.mkdirSync(path.join(project, ".git"));
     const first = writeSkill(home, ".claude/skills/one", "name: alpha\ndescription: one");
     const second = writeSkill(home, ".agents/skills/two", "name: alpha\ndescription: two");
     fs.writeFileSync(
@@ -2772,4 +2774,173 @@ it("uses the package version and portable README links in the distributed CLI", 
     )?.[1];
     if (local) expect(fs.existsSync(local), local).toBe(true);
   }
+});
+
+describe("usage and idle archival", () => {
+  it("requires separate opt-ins, previews exact copies, protects pins and undoes only its batch", () => {
+    const file = path.join(root, "policy.yaml");
+    const usage = path.join(home, ".hey-hi-hello", "usage.json");
+    const source = writeSkill(
+      home,
+      ".claude/skills/quasar",
+      "name: quasar\ndescription: calibrate quasars",
+    );
+    const other = writeSkill(
+      home,
+      ".agents/skills/quasar",
+      "name: quasar\ndescription: calibrate quasars",
+    );
+    const prompt = "use skill quasar";
+    const rank = () => run(["rank", prompt, "--json", "--config", file]);
+    const action = (...args: string[]) => run(["vault", ...args, "--config", file, "--json"]);
+    fs.writeFileSync(file, "vault: {}");
+    expectOk(rank());
+    expect(fs.existsSync(usage)).toBe(false);
+    expect(action("archive", "--yes").status).toBe(2);
+    fs.writeFileSync(file, "vault: { usage_counters: true }");
+    expectOk(rank());
+    expectOk(rank());
+    const raw = fs.readFileSync(usage, "utf8");
+    expect(raw).not.toContain(prompt);
+    expect(raw).not.toContain(home);
+    const state = JSON.parse(raw);
+    expect(state.records).toHaveLength(1);
+    expect(state.records[0].count).toBe(2);
+    const selected = rank();
+    expectOk(selected);
+    const first = JSON.parse(selected.stdout).selected[0].skill.skillFile;
+    const second = first === source ? other : source;
+    expect(action("archive", "--yes").status).toBe(2);
+    const policy =
+      "vault: { usage_counters: true, automatic_archival: true, archive_after_days: 30";
+    fs.writeFileSync(file, `${policy} }`);
+    expect(parseJson(action("archive")).items).toEqual([]);
+    state.records[0].lastSelected = Date.now() - 31 * 86400000;
+    fs.writeFileSync(usage, JSON.stringify(state));
+    fs.writeFileSync(file, `${policy}, pinned: [quasar] }`);
+    expect(parseJson(action("archive", "--yes")).changed).toBe(0);
+    fs.writeFileSync(file, `${policy} }`);
+    expect(parseJson(action("archive")).items).toMatchObject([
+      { from: path.dirname(first), status: "planned" },
+    ]);
+    expect(fs.existsSync(first)).toBe(true);
+    const applied = parseJson(action("archive", "--yes"));
+    expect(applied.changed).toBe(1);
+    expect(fs.existsSync(first)).toBe(false);
+    expect(fs.existsSync(second)).toBe(true);
+    expectOk(action("move", "quasar", "--yes"));
+    fs.writeFileSync(file, "vault: {}");
+    const batch = String(applied.archiveId);
+    expect(parseJson(action("undo", batch)).items).toHaveLength(1);
+    expect(parseJson(action("undo", batch, "--yes")).changed).toBe(1);
+    expect(fs.existsSync(first)).toBe(true);
+    expect(fs.existsSync(second)).toBe(false);
+    expect(action("undo", "--yes").status).toBe(2);
+  });
+});
+
+it("catalog preview and status leave no state and expose no live enable action", () => {
+  const args = ["--agent", "opencode", "--cwd", project, "--json"];
+  for (const id of [
+    "hey-hi-hello",
+    "brainstorming",
+    "systematic-debugging",
+    "code-review-sensei",
+    "frontend-design",
+    "better-accessibility",
+    "ui-ux-pro-max",
+  ]) {
+    writeSkill(project, `.opencode/skills/${id}`, `name: ${id}\ndescription: UI skills`);
+  }
+  const preview = run([
+    "catalog",
+    "preview",
+    ...args,
+    "--request",
+    "@hey-hi-hello use ux ui pro max skill to polish UI",
+  ]);
+  expectOk(preview);
+  expect(parseJson(preview)).toMatchObject({
+    enabled: false,
+    observed: null,
+    plan: { projectedVisible: 6, hide: ["ui-ux-pro-max"] },
+    request: { selectedIds: ["ui-ux-pro-max"] },
+  });
+  expectOk(run(["catalog", "status", ...args]));
+  expect(run(["catalog", "enable", ...args]).status).toBe(2);
+  expect(fs.existsSync(path.join(home, ".hey-hi-hello"))).toBe(false);
+});
+
+it("counts admitted hints once, rejects unsafe history and never archives while routing", () => {
+  const config = path.join(root, "policy.yaml");
+  const file = writeSkill(
+    home,
+    ".claude/skills/quasar",
+    "name: quasar\ndescription: calibrate quasars",
+  );
+  const usage = path.join(home, ".hey-hi-hello", "usage.json");
+  fs.writeFileSync(
+    config,
+    "vault: {usage_counters: true, automatic_archival: true, archive_after_days: 1}",
+  );
+  const env = { HEY_HI_HELLO_CONFIG: config };
+  const input = JSON.stringify({
+    hook_event_name: "UserPromptSubmit",
+    prompt: "use skill quasar",
+    cwd: project,
+    session_id: "private-canary",
+  });
+  const hint = () => run(["hook", "--agent", "claude"], { env, input });
+  expect(hint().stdout).toContain("quasar");
+  expect(hint().stdout).toBe("");
+  const report = run(["vault", "usage", "--json"], { env });
+  expectOk(report);
+  expect(parseJson(report)).toMatchObject({ enabled: true, records: [{ id: "quasar", count: 1 }] });
+  expect(fs.readFileSync(usage, "utf8")).not.toContain("private-canary");
+  const state = JSON.parse(fs.readFileSync(usage, "utf8"));
+  state.records[0].lastSelected = 1;
+  fs.writeFileSync(usage, JSON.stringify(state));
+  fs.appendFileSync(file, "edited");
+  const archive = () => run(["vault", "archive", "--yes", "--json"], { env });
+  expect(parseJson(archive()).changed).toBe(0);
+  fs.writeFileSync(usage, "invalid");
+  expect(archive().status).toBe(2);
+  expectOk(run(["rank", "use skill quasar", "--json"], { env }));
+  expect(fs.readFileSync(usage, "utf8")).toBe("invalid");
+  expect(fs.existsSync(file)).toBe(true);
+});
+
+it("persists only an explicit location-scoped OpenCode policy outside the project", () => {
+  const pilot = path.join(home, "Projects", "Mother Ship", "Mothership Vibe");
+  fs.mkdirSync(pilot, { recursive: true });
+  const call = (cwd: string, action: string, ...extra: string[]) =>
+    run(["catalog", action, "--agent", "opencode", "--cwd", cwd, "--json", ...extra]);
+  expect(call(project, "enable", "--yes").status).toBe(2);
+  expect(call(pilot, "enable").status).toBe(2);
+  expectOk(call(pilot, "enable", "--yes"));
+  expect(parseJson(call(pilot, "status"))).toMatchObject({ enabled: true, observed: null });
+  expect(parseJson(call(project, "status"))).toMatchObject({ enabled: false });
+  expect(fs.readdirSync(pilot)).toEqual([]);
+  writeSkill(
+    pilot,
+    ".opencode/skills/ui-ux-pro-max",
+    "name: ui-ux-pro-max\ndescription: user experience",
+  );
+  writeSkill(
+    pilot,
+    ".opencode/skills/other",
+    "name: other\ndescription: use ux ui pro max skill to improve this app",
+  );
+  const text = "[$hey-hi-hello](/ignored/SKILL.md) use ux ui pro max skill to improve this app";
+  expect(parseJson(run(["rank", text, "--cwd", pilot, "--json"]))).toMatchObject({
+    selected: [{ skill: { id: "ui-ux-pro-max" } }],
+  });
+  expect(
+    parseJson(run(["explain", "ui-ux-pro-max", text, "--cwd", pilot, "--json"])),
+  ).toMatchObject({ selected: true, reason: "named request" });
+  expect(call(pilot, "disable").status).toBe(2);
+  expect(parseJson(call(pilot, "disable", "--yes"))).toMatchObject({
+    enabled: false,
+    observed: null,
+  });
 });

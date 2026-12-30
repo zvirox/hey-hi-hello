@@ -22,6 +22,9 @@ mode: manual                  # manual | automatic | both (Phase 2)
 vault:
   enabled: true
   path: ~/.hey-hi-hello/vault
+  usage_counters: false       # record local router selections
+  automatic_archival: false   # allow explicit idle maintenance
+  archive_after_days: 90      # 1–3650
   pinned: []                  # V2-P6 source build, exact native folder names
   groups: {}                  # V2-P6 source build, group name to folder list
 visibility:
@@ -70,6 +73,9 @@ ranking:
 | `dependencies` | `{}` | Yes | Skill id → required skill ids; activated together and counted against both budgets |
 | `ranking.strategy` | `lexical` | Yes | `bm25` aliases `lexical`. The previously reserved `hybrid` now opts manual rank and explain into [experimental hybrid ranking](CLI.md#experimental-hybrid-ranking). Set `lexical` to retain the existing behavior |
 | `ranking.lexical_mode` | `baseline` | Yes | `enhanced` enables experimental lexical signals for `rank`, `explain`, and supported automatic hooks |
+| `vault.usage_counters` | `false` | Source build | Count rank selections and admitted hook hints privately |
+| `vault.automatic_archival` | `false` | Source build | Allow [idle archival](VAULT.md#idle-archival) only on an explicit vault command with counting and vault discovery enabled |
+| `vault.archive_after_days` | 90 | Source build | Integer idle threshold of 1–3,650 days |
 | `vault.pinned` | empty | Source build | Protect up to 1,024 native folder names from vault moves, including explicit moves |
 | `vault.groups` | empty | Source build | Up to 128 [named groups](VAULT.md#selection-controls), each with 1–1,024 native folder names |
 | `vault.enabled` | `true` | Yes | Include the vault directory in discovery; `false` hides vaulted skills |
@@ -124,6 +130,17 @@ is written to disk or sent anywhere, and enabling either switch only makes
 (Hugging Face and jsDelivr) use the network. Config cannot authorize downloads.
 Hybrid always uses enhanced lexical analysis, including during fallback.
 Hooks use the configured lexical mode regardless of strategy.
+
+### OpenCode pilot settings
+
+The [catalog controls](CLI.md#opencode-preview) read the user config.
+Only `catalog enable --yes` creates the private, location-specific record
+in `~/.hey-hi-hello/opencode-policy/`. The key is derived from the canonical
+project directory. The record contains a generation ID and the fixed six
+essentials. A project cannot enable the pilot or change that list.
+The plugin stores counts and an estimate beside the record. Disable
+removes both files. Routing keeps pending IDs, hashes and reservations in
+memory. It writes no prompt history, usage counters or shared skill index.
 
 ## How trust is decided
 

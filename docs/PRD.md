@@ -50,7 +50,7 @@ Hey-Hi-Hello solves both by acting as a single, memorable entry point. The user 
 
 ### Non-Goals
 - Replacing the coding agent or its native skill format (`SKILL.md`).
-- Rewriting or duplicating the user's installed skill files, or mutating them outside explicit, user-invoked `vault move` / `vault restore` commands (see §5.5). Discovery, indexing, and ranking are strictly read-only.
+- Rewriting or duplicating the user's installed skill files, or mutating them outside explicit, user-invoked vault move, restore, archive or undo commands (see §5.5). Discovery, indexing and ranking leave skill files untouched. Optional local selection counters are separate private metadata.
 - Executing arbitrary scripts bundled inside skill directories during discovery.
 - Bypassing agent permissions, user approvals, or sandbox boundaries.
 - Claiming a skill is "Loaded" or "Verified" without evidence from the agent.
@@ -137,7 +137,7 @@ The optional [vault](VAULT.md) changes where skills are stored. A host
 may still discover the same ID from another root. Vault counts alone
 cannot establish how many descriptions a host advertises.
 
-The [approved OpenCode pilot](PLAN.md#opencode-skills-on-demand) will
+The [approved OpenCode pilot](PLAN.md#opencode-skills-on-demand) can
 limit local advertisements to six permitted essentials in Mothership
 Vibe. Keep the remaining registered skills callable by exact ID under
 normal host policy. The pilot starts off and requires no vault moves.
@@ -155,7 +155,7 @@ normal host policy. The pilot starts off and requires no vault moves.
 The pilot must support named requests without extra recommendations,
 project-specific categories and bounded follow-up batches. Preserve user
 attachments, ask about ambiguous matches and respect denials. The
-[activation contract](ACTIVATION.md#planned-opencode-routing) defines
+[activation contract](ACTIVATION.md#opencode-skills-on-demand) defines
 the fallback and evidence rules.
 
 ### 5.3 Source of Truth
@@ -339,7 +339,7 @@ Extract structured signals locally without requiring an external LLM call:
   - Maximum activated skills: 8 (primary max 5, supporting max 3)
   - Hard token budget cap (e.g., 12,000 tokens default) with `token_budget` deferrals and required and remaining estimates.
 
-The [planned OpenCode controls](ACTIVATION.md#planned-opencode-routing)
+The [OpenCode controls](ACTIVATION.md#opencode-skills-on-demand)
 add per-mode limits and a cumulative session allowance. Explicit names
 bypass score thresholds only. Trust, exclusions and budgets still apply.
 
