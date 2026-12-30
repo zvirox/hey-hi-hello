@@ -30,7 +30,7 @@ Too many AI skills to remember? Just describe your task. hey-hi-hello looks at
 the skills already on your computer, picks the few that fit, and hands them to
 your coding agent.
 
-Everything runs on your computer. No account, no internet, and no changes to
+Routing runs on your computer. No account, no internet, and no changes to
 your files unless you ask.
 
 ## The problem
@@ -41,13 +41,12 @@ your files unless you ask.
 
 ## The fix
 
-hey-hi-hello reads the skills you already have, picks the best matches for
-your task, and tells you why. It marks skills from folders you trust as
-trusted, and it never changes your files unless you tell it to.
+hey-hi-hello scores the skills you already have against your task and tells you
+why each one matched. Skills from folders you trust are marked as trusted.
 
-The optional vault moves unused skills out of your agent's skill folders, so
-your agent stops paying for them on every turn. Nothing is deleted, and one
-command puts everything back.
+The optional vault moves unused skills out of your agent's skill folders so they
+stop taking up context on every turn. Nothing is deleted, and one command puts
+everything back.
 
 ## Try it
 
@@ -95,7 +94,8 @@ If routing finds no match, a vaulted skill can be missed. A shared copy can also
 
 Keep skills you need in place with `vault move --all --keep <ids...>`. Bring one back with `vault restore <id>`. Results depend on how clearly your skills are described.
 
-Run `status` to see your own before-and-after estimate. This README quotes no guaranteed saving figure.
+Run `status` to check your own before-and-after estimate. Results depend on
+your skill set, so this README quotes no guaranteed saving figure.
 
 ## How it works
 
@@ -107,7 +107,9 @@ Every prompt goes through the local scanner (backed by a stat-checked `index.jso
 
 ## Installation
 
-Requires **Node.js 20.12 or newer**. Pick the prompt route if you want your coding agent to run the steps for you, or run the commands yourself.
+Requires **Node.js 20.12 or newer**. Have your coding agent run the setup with
+a prompt, run the commands yourself, or install the entry skill through
+`skills.sh`.
 
 ### Automatic installation
 
@@ -158,7 +160,7 @@ Set up the entry skill for every detected agent (Claude Code, Codex, OpenCode, G
 hey-hi-hello init --yes
 ```
 
-Optional. Wire an automatic prompt hook for the agent you use:
+Optionally, wire an automatic prompt hook for the agent you use:
 
 ```sh
 hey-hi-hello init --hook claude
@@ -268,6 +270,35 @@ Uninstall the global package last:
 npm uninstall -g hey-hi-hello
 ```
 
+### Install via skills.sh
+
+You can also add the entry skill from the [skills.sh](https://skills.sh)
+directory (`vercel-labs/skills`).
+
+> **Note about the router:** `npx skills add zvirox/hey-hi-hello` installs only
+> the root `SKILL.md` entry skill. It does not install the global `hey-hi-hello`
+> CLI, wire automatic prompt hooks, or set up the vault. On each task, the
+> entry skill runs `npx -y hey-hi-hello@1.3.1` as a fallback, which downloads
+> that pinned package from npm on first use. If you want offline routing, faster
+> repeat runs, the vault, or automatic hooks, install the router CLI with
+> `npm install -g hey-hi-hello` and run `hey-hi-hello init --yes` (then
+> `hey-hi-hello init --hook <agent>` for automatic mode).
+
+Check what is available in the repo:
+
+```sh
+npx skills add zvirox/hey-hi-hello --list
+```
+
+Install the entry skill:
+
+```sh
+npx skills add zvirox/hey-hi-hello --skill hey-hi-hello
+```
+
+To remove it later, delete the installed `hey-hi-hello` skill folder from your
+agent's skills directory.
+
 ## Turn on automatic mode
 
 After installing, in Codex mention `$hey-hi-hello` or use `/skills`. In OpenCode, attach `@hey-hi-hello` through the skill picker. In Claude Code and Antigravity CLI, use `/hey-hi-hello`.
@@ -287,15 +318,15 @@ After `hey-hi-hello init --hook claude`, just type your task normally:
 the pod keeps crash looping with OOMKilled
 ```
 
-hey-hi-hello adds a short hint for Claude before it answers (captured from `hey-hi-hello hook` on a test skill set, with the home path shortened):
+hey-hi-hello adds a short hint for Claude before it answers (captured from
+`hey-hi-hello hook` on a test skill set, with the home path shortened):
 
 ```
 Relevant skills for this task (read before starting):
 - kubernetes-ops — /home/you/.agents/skills/kubernetes-ops/SKILL.md
 ```
 
-You never typed a skill name. Results depend on which skills you have
-installed.
+Results depend on which skills you have installed.
 
 | Agent | Install | Automatic routing |
 | :--- | :--- | :--- |
@@ -446,7 +477,7 @@ I build local-first open-source Linux and Android tools under **Zvirox**. It let
 
 ### Zvirox App Suite (Open-Source Project List)
 
-All six applications in the Zvirox desktop suite work standalone and connect together through Starship Control:
+All six desktop applications in the Zvirox suite work standalone and connect together through Starship Control:
 
 | Logo | Application | Purpose | Repository | Download & Project |
 | :---: | :--- | :--- | :--- | :--- |
