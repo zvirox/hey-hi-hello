@@ -3,7 +3,9 @@ import os from "node:os";
 import path from "node:path";
 
 export function makeTempDir(prefix = "hhh-test-"): string {
-  return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  // Match the physical paths supplied by the hosts. TMPDIR can start with
+  // /var on macOS or a Windows short name such as RUNNER~1.
+  return fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), prefix)));
 }
 
 export function writeSkill(

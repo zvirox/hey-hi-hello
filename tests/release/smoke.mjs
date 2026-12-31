@@ -17,7 +17,7 @@ if (process.env.HHH_EXPECTED_INTEGRITY !== undefined)
   assert.equal(report.integrity, process.env.HHH_EXPECTED_INTEGRITY);
 const runtime = process.env.HHH_TEST_NODE || process.execPath;
 const version = execFileSync(runtime, ["--version"], { encoding: "utf8", timeout: 10000 }).trim();
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "hhh smoke ü-"));
+const root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "hhh smoke ü-")));
 const prefix = path.join(root, "consumer");
 const home = path.join(root, "user home");
 const cwd = path.join(root, "project");
@@ -77,7 +77,14 @@ function install(file, expected) {
 }
 function rank() {
   const result = json("rank", prompt);
-  assert(result.ok && result.selected.some((item) => item.skill.id === "frontend-ui"));
+  assert(
+    result.ok && result.selected.some((item) => item.skill.id === "frontend-ui"),
+    JSON.stringify({
+      selected: result.selected.map((item) => item.skill.id),
+      scan: result.scan,
+      retrieval: result.retrieval,
+    }),
+  );
 }
 function refresh(expected) {
   assert.equal(json("init", "--refresh").ok, true);
