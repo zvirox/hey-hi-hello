@@ -309,15 +309,22 @@ async function readStdin(limit: number = MAX_HOOK_INPUT_BYTES): Promise<string |
   // A terminal means no event is being piped in; reading would just block.
   if (process.stdin.isTTY) return null;
 
-  const chunks: Buffer[] = [];
-  let size = 0;
-  for await (const chunk of process.stdin) {
-    const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk));
-    size += buffer.length;
-    if (size > limit) return null;
-    chunks.push(buffer);
+  // Hosts can leave the pipe open even after writing syntactically valid JSON.
+  // Only a complete stream is an event. Discard everything on timeout.
+  const deadline = setTimeout(() => process.stdin.destroy(new Error("Hook input timed out")), 3000);
+  try {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    for await (const chunk of process.stdin) {
+      const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk));
+      size += buffer.length;
+      if (size > limit) return null;
+      chunks.push(buffer);
+    }
+    return Buffer.concat(chunks).toString("utf8");
+  } finally {
+    clearTimeout(deadline);
   }
-  return Buffer.concat(chunks).toString("utf8");
 }
 
 /**

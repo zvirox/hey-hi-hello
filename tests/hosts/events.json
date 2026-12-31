@@ -1,0 +1,51 @@
+[
+  {
+    "agent": "claude",
+    "version": "2.1.353",
+    "input": {
+      "hook_event_name": "UserPromptSubmit",
+      "session_id": "fixture-claude",
+      "prompt": "Build responsive React frontend UI components with CSS"
+    },
+    "channel": "stdout"
+  },
+  {
+    "agent": "codex",
+    "version": "0.179.0-alpha.5.1",
+    "input": {
+      "hook_event_name": "UserPromptSubmit",
+      "session_id": "fixture-codex",
+      "prompt": "Build responsive React frontend UI components with CSS"
+    },
+    "channel": "stdout"
+  },
+  {
+    "agent": "antigravity",
+    "version": "1.6.1",
+    "input": {
+      "hookEventName": "PreInvocation",
+      "conversationId": "fixture-agy",
+      "lastUserInput": "Build responsive React frontend UI components with CSS"
+    },
+    "channel": "injectSteps"
+  },
+  {
+    "agent": "opencode",
+    "version": "2.6.7",
+    "input": {
+      "hook_event_name": "UserPromptSubmit",
+      "session_id": "fixture-opencode",
+      "prompt": "Build responsive React frontend UI components with CSS"
+    },
+    "channel": "plugin-json"
+  },
+  {
+    "agent": "cursor",
+    "version": "3.35.11",
+    "input": {
+      "hook_event_name": "beforeSubmitPrompt",
+      "prompt": "Build responsive React frontend UI components with CSS"
+    },
+    "channel": "manual"
+  }
+]

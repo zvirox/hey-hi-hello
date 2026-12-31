@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="https://github.com/zvirox/hey-hi-hello/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-22C55E?style=flat-square&labelColor=0F172A" alt="License: MIT" /></a>
-  <a href="#installation"><img src="https://img.shields.io/badge/node-%3E%3D20-22C55E?style=flat-square&logo=node.js&logoColor=white&labelColor=0F172A" alt="Requires Node.js 20 or newer" /></a>
+  <a href="#installation"><img src="https://img.shields.io/badge/node-%3E%3D20.12-22C55E?style=flat-square&logo=node.js&logoColor=white&labelColor=0F172A" alt="Requires Node.js 20.12 or newer" /></a>
   <a href="https://github.com/zvirox/hey-hi-hello/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/zvirox/hey-hi-hello/ci.yml?branch=main&style=flat-square&label=CI&labelColor=0F172A" alt="CI status" /></a>
   <a href="https://www.npmjs.com/package/hey-hi-hello"><img src="https://img.shields.io/npm/v/hey-hi-hello?style=flat-square&logo=npm&logoColor=white&labelColor=0F172A&color=22C55E" alt="npm version" /></a>
   <a href="https://hol.org/guard/extensions/command.hey-hi-hello"><img src="https://img.shields.io/badge/HOL_Guard-hey_hi_hello-2E5AAC?style=flat-square&labelColor=0F172A&logo=shield&logoColor=white" alt="Reviewed by HOL Guard" /></a>
@@ -19,11 +19,13 @@
 <a id="top"></a>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/zvirox/hey-hi-hello/main/.github/assets/hero.svg" alt="hey-hi-hello overview: 163 installed skills narrowed to 2 matching skills offline in 1.39 ms p95 across 5 coding agents" width="880" />
+  <img src="https://raw.githubusercontent.com/zvirox/hey-hi-hello/main/.github/assets/hero.svg" alt="Example routing 163 installed skills to 2 matches. Separate benchmark on 28 skills measured 1.61 ms lexical p95." width="880" />
 </p>
 
 <p align="center">
-  <strong>1.39 ms</strong> lexical p95 · <strong>83.3 ms</strong> cold CLI median · <strong>5 agents</strong> (4 auto hooks + manual) · <strong>0 network calls</strong> during routing
+<!-- timing:start -->
+  <strong>1.61 ms</strong> lexical p95 · <strong>88.0 ms</strong> cold CLI median · <strong>5 agents</strong> (4 auto hooks + manual) · <strong>0 network calls</strong> during routing
+<!-- timing:end -->
 </p>
 
 Too many AI skills to remember? Just describe your task. hey-hi-hello looks at
@@ -71,10 +73,14 @@ Your agent now reads just those two skills instead of all 163.
 ## Numbers
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/zvirox/hey-hi-hello/main/.github/assets/evaluation.svg" alt="Horizontal bar chart showing verified Hit@3 rates across curated benchmark (50/50), synthetic tuning (48/50), historical validation (15/30), V2-P2 baseline (31/80), V2-P2 enhanced (33/80), and V2-P3 experimental hybrid (38/80)" width="880" />
+  <img src="https://raw.githubusercontent.com/zvirox/hey-hi-hello/main/.github/assets/evaluation.svg" alt="Hit@3 across curated (50/50), tuning (48/50), historical validation (15/30), baseline (31/80), enhanced (33/80) and experimental hybrid (38/80)" width="880" />
 </p>
 
-All figures come from frozen prompt sets on Linux in [docs/VERIFICATION.md](https://github.com/zvirox/hey-hi-hello/blob/main/docs/VERIFICATION.md). The curated benchmark (50/50 Hit@3) and synthetic tuning set (48/50 Hit@3) are in-sample. On out-of-sample V2-P2 validation, `baseline` lexical stays the default while opt-in `enhanced` moved Hit@3 from 31/80 to 33/80. Experimental `hybrid` reached 38/80 Hit@3 and 80/80 empty supplemental negatives after the writing-context fix, though it missed selection and false activation targets.
+<!-- evaluation:start -->
+The [recorded run](https://github.com/zvirox/hey-hi-hello/blob/main/tests/benchmarks/results/curated-v1.json) measured lexical ranking on 28 synthetic skills. The in-sample curated benchmark reached 50/50 Hit@3 at a zero score floor. At the production floor, 14 prompts returned no matches. In-sample tuning reached 48/50 Hit@3 (1 empty) and historical validation reached 15/30 (15 empty).
+
+On V2-P2 validation, default `baseline` reached 31/80 Hit@3 and opt-in `enhanced` reached 33/80. Experimental `hybrid` reached 38/80 and left 80/80 supplemental negatives empty. It missed the selection and false activation targets. See [methodology and historical results](https://github.com/zvirox/hey-hi-hello/blob/main/docs/VERIFICATION.md).
+<!-- evaluation:end -->
 
 ## How it saves tokens
 
@@ -414,9 +420,9 @@ Tested and working on Linux:
 - `vault move` and `vault restore` are dry runs by default and hash-check every skill. `status` estimates per-turn token savings. On 2026-12-07 (Linux, 442 skills), only the entry skills stayed after `move --all`, routing still found vaulted skills, and `restore --all` left the tree byte-identical. Details live in [docs/VERIFICATION.md](https://github.com/zvirox/hey-hi-hello/blob/main/docs/VERIFICATION.md).
 - `inventory` lists skills with locations and trust. `explain` shows why a skill matched or missed. `doctor` checks the install, and `status` shows routing capabilities and hooks per agent.
 - `scan` and `rank` leave skill files and agent settings untouched.
-- Baseline quality: **48/50 Hit@3** (1 empty) on the in-sample synthetic tuning set, **15/30 Hit@3** (15 empty) on historical validation, **50/50 Hit@3** (14 empty) on the in-sample curated benchmark, and **4/10 exact top-1 hits** (5 empty) in the OpenCode field test. See [verification and methodology](https://github.com/zvirox/hey-hi-hello/blob/main/docs/VERIFICATION.md).
+- See [benchmark results](#numbers) for the in-sample and validation scores. The separate OpenCode field test had **4/10 exact top-1 hits** with five empty results. See [verification and methodology](https://github.com/zvirox/hey-hi-hello/blob/main/docs/VERIFICATION.md).
 - v1.3.0 ships native activation reporting (`agents`, OpenCode verification, `inventory --vault-id`), local project profiles, group context budgeting, journaled vault transfers and recovery (`vault plan`, `vault verify`, `vault recover`), and CLI/hook/Windows hardening. Default ranking stays `baseline` lexical, with opt-in `enhanced` and experimental `hybrid` available.
-- On V2-P2 validation, `enhanced` mode raised Hit@3 from 31/80 to 33/80 positive prompts. Baseline returned 71/112 empty results and `enhanced` returned 69/112, with the same three prohibited selections. See [the release evaluation](https://github.com/zvirox/hey-hi-hello/blob/main/docs/VERIFICATION.md#v2-p2-lexical-evaluation-on-linux).
+- On V2-P2 validation, baseline returned 71/112 empty results and `enhanced` returned 69/112, with the same three prohibited selections. See [the release evaluation](https://github.com/zvirox/hey-hi-hello/blob/main/docs/VERIFICATION.md#v2-p2-lexical-evaluation-on-linux).
 
 ### Project profiles (v1.3.0)
 
@@ -444,13 +450,14 @@ CI runs on Windows and macOS. Clean installs on physical Windows and macOS machi
 - [Configuration](https://github.com/zvirox/hey-hi-hello/blob/main/docs/CONFIGURATION.md): optional config file and trust rules
 - [Architecture](https://github.com/zvirox/hey-hi-hello/blob/main/docs/ARCHITECTURE.md): discovery, trust, and scoring
 - [Verification](https://github.com/zvirox/hey-hi-hello/blob/main/docs/VERIFICATION.md): real-machine checks, dates, and steps to repeat
+- [Release checks, migration and rollback](https://github.com/zvirox/hey-hi-hello/blob/main/docs/RELEASE.md)
 - [Distribution](https://github.com/zvirox/hey-hi-hello/blob/main/docs/DISTRIBUTION.md) · [Plan](https://github.com/zvirox/hey-hi-hello/blob/main/docs/PLAN.md) · [PRD](https://github.com/zvirox/hey-hi-hello/blob/main/docs/PRD.md): install paths, roadmap, and product spec
 - [Changelog](https://github.com/zvirox/hey-hi-hello/blob/main/CHANGELOG.md) · [Contributing](https://github.com/zvirox/hey-hi-hello/blob/main/CONTRIBUTING.md) · [Security](https://github.com/zvirox/hey-hi-hello/blob/main/SECURITY.md): history, workflow, and reporting bugs
 
 ## Development
 
 ```sh
-npm ci             # install from the committed lockfile
+npm ci             # use Node 24 for development, CLI requires >=20.12.0
 npm run build      # bundle src/cli.ts -> dist/cli.js
 npm run check      # typecheck, lint, and the test suite
 ```

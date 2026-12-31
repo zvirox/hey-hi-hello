@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "source": "docs/VERIFICATION.md",
+  "tuning": { "hits": 48, "total": 50, "empty": 1 },
+  "historical": { "hits": 15, "total": 30, "empty": 15 },
+  "baseline": { "hits": 31, "total": 80, "phase": "V2-P2" },
+  "enhanced": { "hits": 33, "total": 80, "phase": "V2-P2" },
+  "hybrid": { "hits": 38, "total": 80, "phase": "V2-P3", "negativeEmpty": 80, "negativeTotal": 80 }
+}

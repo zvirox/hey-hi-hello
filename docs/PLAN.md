@@ -1,7 +1,7 @@
 # Hey-Hi-Hello — Project Planning & Phased Roadmap
 
 **Repository:** `https://github.com/zvirox/hey-hi-hello`  
-**Package:** `hey-hi-hello` (TypeScript / Node.js 20+ LTS)  
+**Package:** `hey-hi-hello` (TypeScript / Node.js >=20.12.0)<br>
 **Aligned With:** `docs/PRD.md`, `docs/DISTRIBUTION.md`, `docs/ARCHITECTURE.md`  
 **Status:** V2-P0 shipped in v1.0.1 (2026-12-09). V2-P1 hardening is included in v1.0.9 (2026-12-10). V2-P2 passed the v1.1.0 prerelease gate on 2026-12-12 (npm `next`). v1.2.0 (2026-12-19) promoted V2-P2 to `latest` and shipped experimental opt-in V2-P3 hybrid ranking. v1.3.0 (2026-12-25) ships V2-P4 activation reporting, [V2-P5](PROFILES.md) project profiles and context budgeting, [V2-P6](VAULT.md) journaled vault transfers/recovery, and audit fixes. v1.3.1 (2026-12-26) resolves the [14 audit findings](#post-v130-audit-follow-up). Lexical `baseline` remains the default; hybrid missed its blind recall and Hit@3 targets. See [host verification](VERIFICATION.md#v2-p4-host-verification).
 
@@ -10,6 +10,10 @@ reversible idle archival. Four Linux clients passed the visibility check.
 Grok Build remains open. [OpenCode skills on demand](#opencode-skills-on-demand)
 passed the 2.6.7 permission and rollback checks. The temporary pilot is off.
 Matched desktop measurements remain open. These changes are unreleased.
+
+V2-P7 is in progress. [Linux validation](VERIFICATION.md#v2-p7-release-validation-on-linux)
+covers the packaged CLI on four Node versions. Hosted results and publication
+evidence are pending. See the [release guide](RELEASE.md).
 
 ---
 
@@ -147,7 +151,7 @@ Every phase must preserve these reconciled rules from the core specifications:
 
 ### Tasks
 - [x] **Tarball Hygiene:** `package.json` `"files": ["dist", "SKILL.md", "README.md", "LICENSE"]` keeps `docs/` and `tests/` out of npm downloads; `CONTRIBUTING.md`, `SECURITY.md`, and `CHANGELOG.md` stay GitHub-only, and the CI pack job fails if that changes.
-- [x] **Cross-Platform CI (GitHub Actions):** `.github/workflows/ci.yml` runs `biome check`, `tsc --noEmit`, and `vitest run` on Ubuntu and Windows against Node 20.x and 22.x, and on macOS (Intel image `macos-15-intel`) against 22.x; every job green since the matrix first ran.
+- [x] **Cross-platform CI:** Phase 4 introduced GitHub Actions for Linux, Windows and macOS. See [release validation](RELEASE.md#platform-and-host-evidence) for the V2-P7 matrix and separate device checks.
 - [x] **Dual Install Verification:** On Linux, both the published npm CLI and `npx skills add zvirox/hey-hi-hello -g` were exercised in clean profiles. CI includes an npm tarball install and CLI smoke check. Real macOS and Windows device installs are deferred. See [Verification](VERIFICATION.md#clean-linux-installs-from-github-and-npm).
 - [x] **Public Documentation:** `README.md` (quick start, vault guide, agent matrix), `CONTRIBUTING.md`, `SECURITY.md`, and `CHANGELOG.md` all present and linked from the README.
 - [x] **Automated Release:** `.github/workflows/release.yml` publishes from a trusted publisher on a GitHub Release with `npm publish --provenance`; no npm token is stored in the repo. The trusted publisher is attached at npmjs.com (GitHub Actions, `zvirox/hey-hi-hello`, `release.yml`, environment `release`) and was validated by the `v0.1.1` publish on 2026-12-07; `v0.2.0` shipped the same way the same day, so `latest` is served through OIDC.
@@ -330,10 +334,13 @@ Record the desktop measurements separately from the catalog estimate.
 
 #### V2-P7 — Cross-platform validation & release engineering (1.6.0)
 
-- [ ] CI on Linux/macOS/Windows (supported Node versions) **plus** real-machine testing kept separate; cover `XDG_CONFIG_HOME`, `CODEX_HOME`, spaces/Unicode paths, Windows junctions, case sensitivity, permissions, executable discovery.
-- [ ] Clean install/upgrade/offline routing/(model install if V2-P3 ships)/rollback/uninstall/hook-removal drills; packed-artifact verification; provenance + dependency/license inventory where supported.
-- [ ] Host event-schema fixtures, version-compatibility matrix, live-smoke instructions; explicit timeouts and fail-open routing errors.
-- [ ] README metrics generated from versioned benchmark artifacts (methodology + hardware recorded); changelog + migration guide maintained.
+- [x] Configure nine full-suite jobs and twelve installed-CLI jobs across Ubuntu, Windows and Intel macOS. Test the Node 20.12.0 runtime floor separately from Vitest. Cover custom hook paths, Unicode and spaces, mixed case, permissions, executable discovery and platform-specific junction handling.
+- [x] Compare two clean builds, enforce the package file list and version pins, inventory locked production dependencies and licenses, audit the runtime tree and pass one archive and digest through CI to the publisher.
+- [x] Run Linux install, offline routing, upgrade from 1.3.0, rollback, hook removal and uninstall. Exercise the optional model separately in a disposable profile.
+- [x] Replay [versioned host events](../tests/hosts/events.json), test malformed and duplicate input and impose a three-second stdin deadline. Document the [client matrix and live checks](ACTIVATION.md#host-support).
+- [x] Generate README metrics from [versioned results](../tests/benchmarks/results), check drift and record methodology, hardware, [migration and rollback](RELEASE.md) and changelog.
+- [ ] Collect hosted matrix reports for the same digest and review platform-specific skips and security findings. Keep real macOS and Windows installs separate and deferred at maintainer request.
+- [ ] At the next authorized release, compare npm integrity to the tested archive and verify registry provenance.
 
 **Exit gate:** reproducible package + cross-platform smoke evidence; no unresolved critical/high security issues; limitations and rollback documented.
 

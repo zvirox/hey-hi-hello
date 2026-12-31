@@ -40,10 +40,14 @@ not argued about.
 ## Setup
 
 ```sh
-npm ci             # Node >= 20.12.0, installed from the committed lockfile
+npm ci             # use Node 24 and the committed lockfile
 npm run build      # bundle src/cli.ts -> dist/cli.js
 npm run check      # typecheck + Biome lint + the vitest suite
 ```
+
+The installed CLI requires Node >=20.12.0. Vitest 5 requires Node
+`^22.12.0 || ^24.0.0 || >=26.0.0` for development. See the
+[release guide](docs/RELEASE.md) for installed CLI coverage.
 
 `npm run check` is the gate. Nothing is committed with it red.
 
@@ -54,8 +58,11 @@ npm run check      # typecheck + Biome lint + the vitest suite
 | `npm run dev` | Run the CLI straight from TypeScript via `tsx` |
 | `npm test` | Builds `dist`, then runs the vitest suite |
 | `npm run eval` | Ranking quality on 50 synthetic prompts (top-1 / top-3) |
-| `npm run check` | `tsc --noEmit` + `biome check` + `vitest run` |
+| `npm run check` | Typecheck, Biome, README metric drift and Vitest |
 | `npm run format` | Biome in-place fixes; run it before committing |
+| `npm run benchmark:record` | Record a curated run and regenerate README metrics |
+| `npm run metrics:check` | Compare published metrics with committed results |
+| `npm run release:verify` | Build twice, verify the package and exercise install through rollback in a disposable profile |
 | `npm pack --dry-run` | Verifies what ships in the npm tarball |
 | `npm audit --omit=dev` | Dependency audit for the runtime tree |
 

@@ -16,6 +16,20 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   IDs. Denied requests stop there. A temporary pilot passed rollback.
   The desktop Skills meter remains unverified.
 - Repeatable native visibility probes for four Linux clients.
+- Reproducible package checks, a runtime dependency and license inventory,
+  and installed CLI tests for upgrade, offline routing, rollback and removal.
+  See the [release guide](docs/RELEASE.md).
+- Versioned host events and benchmark results with README drift checks.
+
+### Changed
+
+- CI validates the same archive across Linux, Windows and macOS before the
+  release workflow verifies its digest and publishes it with provenance.
+
+### Fixed
+
+- A host that keeps stdin open can no longer stall hook input indefinitely.
+  The hook discards incomplete events after three seconds.
 
 ## [1.3.1] — 2026-12-26
 

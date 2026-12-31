@@ -5,33 +5,30 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  workflow_call:
+    outputs:
+      integrity:
+        description: SHA-512 integrity of the tested npm tarball
+        value: ${{ jobs.pack.outputs.integrity }}
+
+permissions:
+  contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   test:
     name: ${{ matrix.os }} / node ${{ matrix.node }}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        # macOS coverage pins the Intel image: `macos-latest` is macOS 26 arm64,
-        # whose runners queue long enough that GitHub cancels the job before it
-        # starts. One macOS version is enough to catch platform bugs; Linux and
-        # Windows cover the Node version range.
-        include:
-          - os: ubuntu-latest
-            node: "20.x"
-          - os: ubuntu-latest
-            node: "22.x"
-          - os: windows-latest
-            node: "20.x"
-          - os: windows-latest
-            node: "22.x"
-          - os: macos-15-intel
-            node: "22.x"
+        # Vitest 5 requires Node 22.12+, 24 or 26+. Exercise the CLI floor separately.
+        os: [ubuntu-latest, windows-latest, macos-15-intel]
+        node: ["22.x", "24.x", "26.x"]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -39,61 +36,57 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: npm
       - run: npm ci
-      # typecheck + Biome + the vitest suite (pretest builds dist first).
       - run: npm run check
-      - name: Install and run the npm tarball
-        shell: bash
-        run: |
-          expected=$(node -p "require('./package.json').version")
-          npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP"
-          package="$RUNNER_TEMP/hey-hi-hello-$expected.tgz"
-          install_dir="$RUNNER_TEMP/hey-hi-hello-install"
-          npm install --prefix "$install_dir" --no-audit --no-fund "$package"
-          cd "$install_dir"
-          actual=$(npm exec --offline -- hey-hi-hello --version)
-          test "$actual" = "$expected"
-          npm exec --offline -- hey-hi-hello init --agents codex --json > init.json
-          node -e "const r = require('./init.json'); const entry = r.installed.find(a => a.agent === 'codex'); if (!r.ok || !entry || !require('node:fs').existsSync(entry.path)) process.exit(1)"
-          mkdir -p .agents/skills/frontend-ui
-          cp "$GITHUB_WORKSPACE/tests/eval/skills/frontend-ui/SKILL.md" .agents/skills/frontend-ui/
-          npm exec --offline -- hey-hi-hello rank 'Build responsive React frontend UI components with CSS' --json > rank.json
-          node -e "const r = require('./rank.json'); if (!r.ok || !r.selected.some(m => m.skill.id === 'frontend-ui')) process.exit(1)"
 
   pack:
-    name: tarball hygiene
+    name: reproducible tarball and runtime inventory
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      integrity: ${{ steps.pack.outputs.integrity }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm run build
-      - name: Verify what the tarball ships
-        # --ignore-scripts keeps the build out of stdout so pack-meta.json is pure
-        # JSON; the shape is an object keyed by name in npm 12 and an array before.
+      - run: npm audit --omit=dev
+      - id: pack
         run: |
-          npm pack --dry-run --json --ignore-scripts > pack-meta.json
-          node -e "
-            const fs = require('node:fs');
-            const parsed = JSON.parse(fs.readFileSync('pack-meta.json', 'utf8'));
-            const meta = Array.isArray(parsed) ? parsed[0] : parsed[Object.keys(parsed)[0]];
-            const files = (meta.files || []).map((entry) => entry.path).sort();
-            const leaked = files.filter((file) =>
-              file.startsWith('docs/') || file.startsWith('tests/') ||
-              file.endsWith('.onnx') || file.endsWith('.wasm'));
-            if (leaked.length > 0) {
-              console.error('Unexpected package files: ' + leaked.join(', '));
-              process.exit(1);
-            }
-            for (const required of ['dist/cli.js', 'dist/hybrid-worker.js', 'package.json', 'README.md', 'SKILL.md']) {
-              if (!files.includes(required)) {
-                console.error('missing ' + required + '; tarball has: ' + files.join(', '));
-                process.exit(1);
-              }
-            }
-            console.log(files.join('\n'));
-          "
-      - name: Audit the runtime dependency tree
-        run: npm audit --omit=dev
+          npm run release:pack
+          node -p "'integrity=' + require('./release-evidence/package-report.json').integrity" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: tested-package
+          path: release-evidence/
+          if-no-files-found: error
+
+  smoke:
+    needs: pack
+    name: installed tarball / ${{ matrix.os }} / node ${{ matrix.node }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-15-intel]
+        node: ["20.12.0", "22.x", "24.x", "26.x"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          package-manager-cache: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: tested-package
+          path: release-evidence
+      - run: npm run release:smoke
+        env:
+          HHH_EXPECTED_INTEGRITY: ${{ needs.pack.outputs.integrity }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: smoke-${{ matrix.os }}-${{ matrix.node }}
+          path: release-evidence/smoke-*.json
+          if-no-files-found: error

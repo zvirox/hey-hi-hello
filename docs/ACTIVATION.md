@@ -98,6 +98,21 @@ whether the generated rank command ran.
 Check the selected ID against the same task passed to `rank --stdin --json`.
 A startup file read alone cannot establish that the entry ran.
 
+### Repeatable event checks
+
+[Event fixtures](../tests/hosts/events.json) represent the versions above,
+with the OpenCode 2.6.7 plugin-to-CLI envelope from the later pilot. These
+synthetic cases check the response shape, malformed JSON, unrelated events
+and duplicates. Grok Build is a negative control. Use the [live probes](VERIFICATION.md#reproduce-with-disposable-profiles)
+to check discovery and the host itself.
+
+The CLI accepts up to 2 MiB of hook input and waits at most three seconds
+for end-of-stream. Even valid JSON is discarded if the pipe stays open.
+On input failure the host can continue without a hint. Antigravity receives
+`{}`. The deadline applies to reading stdin only. The OpenCode plugin allows
+15 seconds for the routing child process and 500 ms for the observer to
+look up the native skill catalog.
+
 ## OpenCode skills on demand
 
 The [pilot](PLAN.md#opencode-skills-on-demand) is off by default. Its

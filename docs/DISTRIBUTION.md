@@ -116,8 +116,8 @@ Every dependency is chosen to keep `npx` downloads fast and guarantee zero C++ c
 | Layer | Technology | Rationale |
 | :--- | :--- | :--- |
 | **Language** | TypeScript (strict mode) | Type-safe, portable, native to npm/`npx`. |
-| **Runtime** | Node.js 20+ LTS | Standard across developer machines running coding agents. |
-| **Bundler** | `tsup` | Bundles CLI into a single small ESM file (`dist/cli.js`) for fast cold starts. |
+| **Runtime** | Node.js >=20.12.0 | Node 24 recommended for development. |
+| **Bundler** | `tsup` | Builds the CLI, hybrid worker, shared chunks and OpenCode runtime. |
 | **CLI Framework** | `commander` | Lightweight subcommand routing (`init`, `rank`, `scan`, `explain`, `vault`, `doctor`). |
 | **Interactive Prompts** | `node:readline/prompts` | One confirmation question for `init`; `@clack/prompts` (Phase 1) for richer TTY flows. |
 | **Parsing & Validation** | `yaml` + `zod` | Safe `SKILL.md` frontmatter parsing and strict config validation. |
@@ -179,7 +179,8 @@ hey-hi-hello/
 * `docs/` is excluded, keeping `npx hey-hi-hello` downloads minimal.
 * `SKILL.md` **must** ship: `init` copies it from the installed package into each selected agent's skills directory, so a global install without it would produce a broken setup.
 * `LICENSE` travels with the published artifact so the MIT terms follow the code.
-* `prepack` runs `tsup`, and `prepublishOnly` runs typecheck, lint, and tests, so a clean checkout cannot publish a tarball without a working `dist/cli.js`.
+* Local `prepack` builds dist and `prepublishOnly` runs `npm run check`. CI builds explicitly, packs with scripts disabled and tests the resulting archive.
+
 
 ## 6. Vault & Trust Safety Guarantees in Distribution
 
@@ -228,10 +229,10 @@ git tag v0.1.1 && git push origin v0.1.1      # package.json version must match
 # publish a GitHub Release for that tag; .github/workflows/release.yml does the rest
 ```
 
-The workflow re-runs `npm run check`, prints the tarball, and runs
-`npm publish --provenance --access public` with only `id-token: write` as its
-credential. npm attaches provenance automatically for OIDC publishes from a
-public repository.
+The [release workflow](../.github/workflows/release.yml) calls CI first.
+The publish job uses npm trusted publishing with provenance and checks the
+tested archive against the pack job's SHA-512 digest before publishing that
+file. A manual dispatch of Release can also publish. Dispatch CI for checks only.
 
 ### Gotchas that will bite
 
@@ -252,10 +253,8 @@ public repository.
 
 ### CI Pipeline (GitHub Actions)
 
-`.github/workflows/ci.yml` runs `biome check`, `tsc --noEmit`, and `vitest run`
-on Ubuntu and Windows against Node 20.x and 22.x, and on macOS against 22.x,
-plus a job that asserts the tarball contains `dist/cli.js` and nothing from
-`docs/` or `tests/` and audits the runtime dependencies. macOS pins the Intel
-image (`macos-15-intel`) because `macos-latest` is macOS 26 arm64, whose hosted
-runners queue long enough that GitHub cancels the job before it starts. The
-local equivalents of these gates are `npm run check` and `npm pack --dry-run`.
+[CI](../.github/workflows/ci.yml) runs the full suite on Node 22, 24 and
+26 across Ubuntu, Windows and Intel macOS. The installed CLI matrix adds
+Node 20.12.0. The pack job audits runtime dependencies and compares two
+clean builds. See the [release guide](RELEASE.md) for local commands,
+artifact verification, migration, rollback and real-device coverage.

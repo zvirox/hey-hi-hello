@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="880" height="260" viewBox="0 0 880 260" role="img" aria-labelledby="hhh-hero-title hhh-hero-desc">
   <title id="hhh-hero-title">hey-hi-hello overview: 163 skills narrowed to 2 matches</title>
-  <desc id="hhh-hero-desc">Local-first skill router that checks installed skills offline in 1.39 ms p95, picks matching skills for your task, and keeps unused skills in a reversible vault across 5 coding agents.</desc>
+  <desc id="hhh-hero-desc">Example routing 163 installed skills to 2 matches offline. Separate benchmark on 28 skills measured 1.61 ms lexical p95 and 88.0 ms median cold startup.</desc>
   <defs>
     <linearGradient id="hhh-hero-bg" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#0F172A"/>
@@ -45,10 +45,10 @@
 
   <!-- Verified KPI footer -->
   <line x1="40" y1="212" x2="840" y2="212" stroke="#1E293B" stroke-width="1"/>
-  <text x="40" y="238" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="#22C55E" font-weight="600">1.39 ms</text>
+  <text x="40" y="238" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="#22C55E" font-weight="600">1.61 ms</text>
   <text x="102" y="238" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12" fill="#94A3B8">lexical p95 in-process</text>
 
-  <text x="262" y="238" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="#22C55E" font-weight="600">83.3 ms</text>
+  <text x="262" y="238" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="#22C55E" font-weight="600">88.0 ms</text>
   <text x="324" y="238" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12" fill="#94A3B8">median cold CLI start</text>
 
   <text x="488" y="238" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="#22C55E" font-weight="600">5 agents</text>

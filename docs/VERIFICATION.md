@@ -7,6 +7,45 @@ hardware: Windows and macOS run in CI on every push, but nobody has installed
 the package on a real Mac or Windows machine yet. The maintainer deferred
 those real-device checks until after v1.0.0.
 
+## V2-P7 release validation on Linux
+
+**2026-12-30 · Linux x64 · unreleased checkout based on `89a8558`.**
+The local candidate still carries the 1.3.1 version. Its contents differ
+from the published 1.3.1. See [release validation and rollback](RELEASE.md)
+for reproduction steps and the distinction between CLI and test runtimes.
+
+| Check | Observed result |
+| --- | --- |
+| `npm run check` on Node 22.24.0, 24.24.0 and 26.15.0 | Each passed 26 test files, 576 tests and skipped two OS-specific config path tests. Typecheck, Biome and README metric checks passed. |
+| Host contracts | Five [synthetic fixtures](../tests/hosts/events.json) and a stalled Codex pipe passed. The unclosed pipe previously hung. The regression test now sees exit 0 and no hint. |
+| Workflow syntax | actionlint 1.7.9 passed both workflows. |
+| `npm audit --omit=dev` | Zero reported runtime vulnerabilities. |
+| `npm run release:pack` | Two byte-identical archives with 37 files, 288,985 bytes and nine locked runtime packages (eight MIT, one ISC). An intentionally incorrect expected digest failed before installation. |
+| `npm run release:smoke` | The same archive passed on Node 20.12.0, 22.24.0, 24.24.0 and 26.15.0. Each run covered clean install, routing, host events, hook removal, uninstall, upgrade from pinned 1.3.0, entry refresh and rollback. |
+| `npm run release:smoke -- --model` | Node 26.15.0 installed the optional model, rebuilt the index, ranked offline with hybrid, removed the model and returned to lexical fallback. This drill preceded a README edit. Comparing unpacked files showed only `README.md` changed. |
+
+The final local archive has integrity
+`sha512-j/CYfPdoV8XSISahxwjg6o1OSAoSuWiQ8W/X2umQXeR5XsezxCg1rWety/QIPbKsb4FzkjfA2QlV6UhRi4rELQ==`.
+Local packaging, npm installation and shim checks used npm 12.2.3 on
+Node 26.15.0. `HHH_TEST_NODE` selected each direct CLI runtime. The network
+guard covered direct CLI calls except explicit model installation.
+No installed host profile or real vault was used.
+
+The [curated run](../tests/benchmarks/results/curated-v1.json) measured
+1.61 ms lexical p95 and 88.0 ms median cold CLI startup on an Intel
+Core i5-1155G7, Node 26.15.0. With 28 synthetic skills, raw Hit@3 was
+50/50 and the production threshold left 14 prompts empty. Tuning and
+historical validation reproduced 48/50 and 15/30 Hit@3. The development,
+validation and supplemental negative runs found no new prohibited pairs.
+Validation retained three existing prohibited selections per mode and
+31/80 baseline versus 33/80 enhanced Hit@3. Both modes left 70/80
+supplemental negatives empty. No fresh blind evaluation was run.
+
+**Open evidence.** The nine hosted suite jobs and twelve hosted smoke
+jobs have yet to run for this revision. Real macOS and Windows installs
+remain deferred. No package was published or registry provenance verified.
+Event replay adds no new live-client claims.
+
 ## Vault visibility and OpenCode admission
 
 **2026-12-29 · Linux, Node 26.15.0, source checkout based on `d4daa6f`.**

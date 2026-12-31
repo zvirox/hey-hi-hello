@@ -2944,3 +2944,88 @@ it("persists only an explicit location-scoped OpenCode policy outside the projec
     observed: null,
   });
 });
+
+describe("versioned host contracts", () => {
+  const events = JSON.parse(fs.readFileSync("tests/hosts/events.json", "utf8")) as {
+    agent: string;
+    version: string;
+    input: Record<string, string>;
+    channel: string;
+  }[];
+  for (const fixture of events)
+    it(`${fixture.agent} ${fixture.version} accepts its event and ignores invalid input`, () => {
+      writeSkill(
+        project,
+        ".agents/skills/frontend-ui",
+        "name: frontend-ui\ndescription: Build responsive React frontend UI components with CSS",
+      );
+      const invoke = (input: string) =>
+        run(
+          [
+            "hook",
+            "--agent",
+            fixture.agent,
+            ...(fixture.channel === "plugin-json" ? ["--plugin-json"] : []),
+          ],
+          { input },
+        );
+      const event = { ...fixture.input, cwd: project };
+      const response = invoke(JSON.stringify(event));
+      expectOk(response);
+      const empty = fixture.channel === "injectSteps" ? "{}" : "";
+      if (fixture.channel === "manual") expect(response.stdout).toBe("");
+      else if (fixture.channel === "plugin-json")
+        expect(parseJson(response)).toMatchObject({
+          text: expect.stringContaining("frontend-ui"),
+          candidates: [{ id: "frontend-ui" }],
+        });
+      else if (fixture.channel === "injectSteps")
+        expect(parseJson(response)).toMatchObject({
+          injectSteps: [
+            { systemMessage: { systemMessage: expect.stringContaining("frontend-ui") } },
+          ],
+        });
+      else expect(response.stdout).toContain("frontend-ui");
+      for (const input of [
+        "{bad json",
+        JSON.stringify({ ...event, hook_event_name: "PostToolUse", hookEventName: "PostToolUse" }),
+        JSON.stringify(event),
+      ]) {
+        const ignored = invoke(input);
+        expectOk(ignored);
+        expect(ignored.stdout.trim()).toBe(empty);
+      }
+    });
+  it("releases a host that never finishes a submit event without routing partial input", async () => {
+    writeSkill(
+      project,
+      ".agents/skills/frontend-ui",
+      "name: frontend-ui\ndescription: Build responsive React frontend UI components with CSS",
+    );
+    const child = spawn(process.execPath, [CLI, "hook", "--agent", "codex"], {
+      cwd: project,
+      env: {
+        ...process.env,
+        HOME: home,
+        USERPROFILE: home,
+        CODEX_HOME: "",
+        XDG_CONFIG_HOME: "",
+        VITEST: "",
+      },
+      timeout: 8000,
+    });
+    let output = "";
+    child.stdout.on("data", (chunk) => {
+      output += chunk;
+    });
+    child.stdin.write(
+      JSON.stringify({ ...events.find((e) => e.agent === "codex")?.input, cwd: project }),
+    );
+    const code = await new Promise<number | null>((resolve, reject) => {
+      child.once("close", resolve);
+      child.once("error", reject);
+    });
+    expect(code).toBe(0);
+    expect(output).toBe("");
+  });
+});

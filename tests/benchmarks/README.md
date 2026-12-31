@@ -10,6 +10,22 @@ Run it:
 npm run benchmark   # builds dist, then scores tests/benchmarks/prompts.json
 ```
 
+## Updating published measurements
+
+Use `npm run benchmark:record` on an idle machine. Review
+[curated-v1.json](results/curated-v1.json) for the timestamp, runtime, CPU,
+memory, dataset hashes and method. Hit@3 uses a zero score floor. Empty
+results and false activations use production settings. In-process p95 uses
+nearest rank. Cold latency is the median of three new CLI processes with
+the index removed before each run.
+
+[evaluation-v1.json](results/evaluation-v1.json) contains separately recorded
+results from the [verification log](../../docs/VERIFICATION.md). Recording
+the curated benchmark does not run a blind evaluation or update that file.
+After reviewing new evaluation evidence, update the corresponding values
+and chart together. Run `npm run metrics:write` to refresh the README and
+hero, then `npm run metrics:check` to detect drift without new timings.
+
 ## Dataset
 
 `prompts.json` holds 50 prompts across 11 domains (rust,

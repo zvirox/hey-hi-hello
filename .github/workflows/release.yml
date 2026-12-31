@@ -12,7 +12,14 @@ on:
 permissions: {}
 
 jobs:
+  validate:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
+
   publish:
+    needs: validate
+    timeout-minutes: 10
     name: publish to npm
     runs-on: ubuntu-latest
     environment: release
@@ -27,7 +34,10 @@ jobs:
           registry-url: 'https://registry.npmjs.org'
           # Elevated job: caching is not worth the risk and is not needed here.
           package-manager-cache: false
-      - run: npm ci
+      - uses: actions/download-artifact@v8
+        with:
+          name: tested-package
+          path: release-evidence
 
       - name: Use an npm that supports trusted publishing
         # OIDC publishing needs npm >= 11.5.1. Node 24 happens to bundle a new
@@ -56,21 +66,6 @@ jobs:
             exit 1
           fi
 
-      # Suite, lint, and a build; a red gate here stops the publish.
-      - run: npm run check
-
-      - name: Fail if the SKILL.md pin or stamp disagree with package.json
-        run: |
-          version=$(node -p "require('./package.json').version")
-          if ! grep -Fq "hey-hi-hello@${version}" SKILL.md; then
-            echo "SKILL.md npx pin does not match package.json version ${version}."
-            exit 1
-          fi
-          if ! grep -Fq "<!-- hey-hi-hello v${version} -->" SKILL.md; then
-            echo "SKILL.md version stamp does not match package.json version ${version}."
-            exit 1
-          fi
-
       - name: Refuse a stable publish at or below the current latest
         # Prereleases go to the next tag and skip this guard; a stable
         # publish must always move latest forward, never backwards.
@@ -82,10 +77,10 @@ jobs:
             exit 0
           fi
           version=$(node -p "require('./package.json').version")
-          latest=$(npm view hey-hi-hello version 2>/dev/null || true)
+          latest=$(npm view hey-hi-hello version)
           if [ -z "$latest" ]; then
-            echo "No published version yet; nothing to guard against."
-            exit 0
+            echo "Cannot verify the current npm version."
+            exit 1
           fi
           if [ "$version" = "$latest" ]; then
             echo "Refusing: ${version} is already the published latest."
@@ -97,15 +92,17 @@ jobs:
           fi
           echo "Latest guard ok: ${latest} -> ${version}"
 
-      - name: Show what will ship
-        run: npm pack --dry-run --ignore-scripts
-
-      - name: Publish to npm
+      - name: Verify and publish the archive that passed the platform matrix
         env:
           PRERELEASE: ${{ github.event.release.prerelease }}
+          EXPECTED_INTEGRITY: ${{ needs.validate.outputs.integrity }}
         run: |
+          version=$(node -p "require('./package.json').version")
+          package="release-evidence/hey-hi-hello-$version.tgz"
+          actual="sha512-$(openssl dgst -sha512 -binary "$package" | openssl base64 -A)"
+          test "$actual" = "$EXPECTED_INTEGRITY"
           if [ "$PRERELEASE" = "true" ]; then
-            npm publish --provenance --access public --tag next
+            npm publish "$package" --provenance --access public --tag next
           else
-            npm publish --provenance --access public
+            npm publish "$package" --provenance --access public
           fi

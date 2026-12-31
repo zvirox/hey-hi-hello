@@ -24,6 +24,7 @@
  * justified by this benchmark must not be derived from held-out misses.
  */
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -155,6 +156,49 @@ try {
     const p95Latency = latencies[Math.ceil(latencies.length * 0.95) - 1] ?? 0;
     const cold = coldStartMs();
 
+    if (process.argv.includes("--record")) {
+      if (cold === null) throw new Error("A complete CLI measurement is required");
+      const record = {
+        schema: 1,
+        measuredAt: new Date().toISOString(),
+        packageVersion: JSON.parse(fs.readFileSync(path.join(repoRoot, "package.json"), "utf8"))
+          .version,
+        host: {
+          os: os.platform(),
+          release: os.release(),
+          arch: os.arch(),
+          cpu: os.cpus()[0]?.model,
+          logicalCpus: os.cpus().length,
+          ramMiB: Math.round(os.totalmem() / 1048576),
+          node: process.version,
+        },
+        promptsSha256: createHash("sha256")
+          .update(fs.readFileSync(path.join(here, "prompts.json")))
+          .digest("hex"),
+        skillsSha256: fs
+          .readFileSync(path.join(repoRoot, "tests/eval/FIXTURES.sha256"), "utf8")
+          .match(/^[a-f0-9]{64}/m)?.[0],
+        method: {
+          topK: TOP_K,
+          rawMinimumScore: 0,
+          latency: "raw rank, nearest-rank p95",
+          cold: "median of three fresh CLI rank processes without an index",
+        },
+        skills: scan.skills.length,
+        total,
+        hit1,
+        hit3,
+        empties,
+        falseActivations,
+        meanMs: Number(meanLatency.toFixed(2)),
+        p95Ms: Number(p95Latency.toFixed(2)),
+        coldMedianMs: Number(cold.toFixed(1)),
+      };
+      fs.writeFileSync(
+        path.join(here, "results/curated-v1.json"),
+        `${JSON.stringify(record, null, 2)}\n`,
+      );
+    }
     console.log(`Benchmark: ${total} prompts, ${scan.skills.length} synthetic skills`);
     console.log(
       `Precision@5: ${pct(precisionSum / total)}  Recall@5: ${pct(recallSum / total)}  ` +

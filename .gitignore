@@ -4,3 +4,6 @@ dist/
 .DS_Store
 *.tgz
 coverage/
+
+# Local release evidence and checked npm tarball
+/release-evidence/
