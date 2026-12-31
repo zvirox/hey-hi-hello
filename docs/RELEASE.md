@@ -1,7 +1,9 @@
 # Release validation, migration and rollback
 
-Use this guide for the source checkout. The [verification log](VERIFICATION.md#v2-p7-release-validation-on-linux)
-records observed results. The [roadmap](PLAN.md) tracks the outstanding gates.
+Use this guide for the source checkout. The verification log records
+[hosted results](VERIFICATION.md#v2-p7-hosted-validation) and
+[local checks](VERIFICATION.md#v2-p7-release-validation-on-linux).
+The [roadmap](PLAN.md) tracks the outstanding gates.
 
 ## Reproduce the checks
 
@@ -54,11 +56,38 @@ SHA-512 value to check the pair independently. Each successful run writes
 | Same packed CLI without development dependencies | Node 20.12.0, 22.x, 24.x and 26.x |
 
 CI builds on Ubuntu with Node 24. The smoke jobs download the same
-`tested-package` artifact and upload individual reports. Inspect failures
-in path resolution, Windows junctions, permissions and executable discovery
+`tested-package` artifact and upload individual reports. The test profiles
+resolve their temporary directory to its physical path before constructing
+the home and project. This keeps the fixture consistent when a runner
+uses a short Windows path or a macOS directory alias. The smoke test
+checks the skill file bytes and runs both fresh and cached ranking.
+Inspect failures in path resolution, Windows junctions, permissions and executable discovery
 on the relevant OS. Record actual device installs separately with OS, CPU,
 Node/npm, package digest and cleanup results. macOS and Windows device
 checks remain deferred. The optional model download is a separate drill.
+
+### Verify a completed run
+
+Use the CI run ID for the exact commit under review. Download into a new
+directory so reports from earlier runs cannot count toward coverage.
+
+```sh
+gh run view RUN_ID --repo zvirox/hey-hi-hello
+gh run download RUN_ID --repo zvirox/hey-hi-hello --dir evidence-RUN_ID
+cd evidence-RUN_ID
+node -e "const fs = require('node:fs'), crypto = require('node:crypto')
+const pkg = require('./tested-package/package-report.json')
+const bytes = fs.readFileSync('./tested-package/' + pkg.name + '-' + pkg.version + '.tgz')
+console.log('sha512-' + crypto.createHash('sha512').update(bytes).digest('base64'))"
+```
+
+Compare the result with the independent pack job log, the package report
+and all twelve smoke reports. Check each OS and Node pair exactly once,
+including the 20.12.0 floor. Require `passed: true` and the expected
+candidate and rollback versions. Review the suite logs separately for
+skips and audit findings. A failed job or missing report keeps the gate open.
+
+### Check live clients
 
 For live checks, start with a disposable client profile and a known local
 skill. Follow the [host matrix](ACTIVATION.md#host-support) and

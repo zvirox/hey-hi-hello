@@ -11,9 +11,10 @@ Grok Build remains open. [OpenCode skills on demand](#opencode-skills-on-demand)
 passed the 2.6.7 permission and rollback checks. The temporary pilot is off.
 Matched desktop measurements remain open. These changes are unreleased.
 
-V2-P7 is in progress. [Linux validation](VERIFICATION.md#v2-p7-release-validation-on-linux)
-covers the packaged CLI on four Node versions. Hosted results and publication
-evidence are pending. See the [release guide](RELEASE.md).
+**V2-P7 validation passed on 2026-12-31.** All 22 [hosted checks](VERIFICATION.md#v2-p7-hosted-validation)
+passed across Linux, Windows and macOS. Physical Mac and Windows installs
+remain deferred. Registry provenance belongs to the next authorized
+[release](RELEASE.md#publish-only-after-approval).
 
 ---
 
@@ -339,10 +340,13 @@ Record the desktop measurements separately from the catalog estimate.
 - [x] Run Linux install, offline routing, upgrade from 1.3.0, rollback, hook removal and uninstall. Exercise the optional model separately in a disposable profile.
 - [x] Replay [versioned host events](../tests/hosts/events.json), test malformed and duplicate input and impose a three-second stdin deadline. Document the [client matrix and live checks](ACTIVATION.md#host-support).
 - [x] Generate README metrics from [versioned results](../tests/benchmarks/results), check drift and record methodology, hardware, [migration and rollback](RELEASE.md) and changelog.
-- [ ] Collect hosted matrix reports for the same digest and review platform-specific skips and security findings. Keep real macOS and Windows installs separate and deferred at maintainer request.
+- [x] Verify hosted results for [`7e5c773`](https://github.com/zvirox/hey-hi-hello/actions/runs/52892793375). All nine suites passed. All twelve installed CLI reports matched the downloaded tarball and independent pack log. Reviewed platform-specific skips and the clean runtime audit.
 - [ ] At the next authorized release, compare npm integrity to the tested archive and verify registry provenance.
 
-**Exit gate:** reproducible package + cross-platform smoke evidence; no unresolved critical/high security issues; limitations and rollback documented.
+**Validation before publication passed.** Two clean builds matched on the CI toolchain.
+The runtime audit reported zero vulnerabilities. [Limitations and rollback](RELEASE.md)
+are documented. The maintainer deferred physical Mac and Windows installs
+separately from the hosted checks.
 
 #### V2-P8 — V2 stable release (2.0.0)
 

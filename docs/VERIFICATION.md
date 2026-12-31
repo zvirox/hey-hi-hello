@@ -1,11 +1,63 @@
-# Verification notes — checks that happened on real machines
+# Verification notes
 
-Unit tests and CI prove behavior on fixtures. This file records the checks
-that were run against the maintainer's real setup, with enough detail to
-repeat them. Anything not listed here is **not** claimed as verified on real
-hardware: Windows and macOS run in CI on every push, but nobody has installed
-the package on a real Mac or Windows machine yet. The maintainer deferred
-those real-device checks until after v1.0.0.
+Each entry identifies the environment and the scope of the evidence.
+The maintainer deferred clean installs on physical Macs and Windows PCs.
+GitHub-hosted runners exercise those operating systems using disposable profiles.
+
+## V2-P7 hosted validation
+
+**2026-12-31 · unreleased source · `7e5c773`.** See the
+[GitHub Actions run](https://github.com/zvirox/hey-hi-hello/actions/runs/52892793375)
+and [reproduction steps](RELEASE.md#verify-a-completed-run).
+
+All 22 jobs passed. Each full suite ran 26 test files on each of Node
+22.x, 24.x and 26.x. The twelve installed CLI jobs also covered the exact
+Node 20.12.0 floor.
+
+| Hosted runner (x64) | Tests per suite | Node versions tested with the installed CLI | Smoke reports |
+| --- | --- | --- | --- |
+| Ubuntu | 576 passed, 2 skipped | 20.12.0, 22.24.0, 24.24.0, 26.15.0 | 4/4 |
+| Windows | 567 passed, 11 skipped | 20.12.0, 22.24.0, 24.24.0, 26.15.1 | 4/4 |
+| macOS 15 Intel | 575 passed, 3 skipped | 20.12.0, 22.24.0, 24.24.0, 26.15.1 | 4/4 |
+
+The skips cover configuration paths specific to other platforms and,
+on Windows, eight permission, backup and symlink cases. Windows directory
+junction tests ran. No new skips were added to resolve failures.
+
+The Ubuntu pack job used Node 24.24.0 and npm 11.21.3. It reported zero
+runtime vulnerabilities and produced two identical archives of 289,858
+bytes each. The package inventory lists 37 files and nine locked runtime
+dependencies. The SHA-512 digest computed from the downloaded archive
+matched the pack log, package report and every smoke report.
+
+```text
+sha512-Ct05LY+0j2gSNehg7dV8xRYrDgxj8NuTWuOY0ij7CtFgPRelcoI347tsA4GgCchi3K3HiDIb0/IQiQh+itqfXg==
+```
+
+The twelve distinct OS and Node pairs each reported success for the
+1.3.1 source candidate and 1.3.0 rollback. The same digest from the
+preceding build also passed the optional model drill on Linux with Node
+26.15.0. All 37 unpacked files matched the local build. The local and
+hosted archives used different npm versions and had different digests.
+Reproducibility here covers repeated builds within the same toolchain.
+
+No new version was published. Registry integrity and provenance must be
+checked against the archive from the next authorized release run.
+
+### Failures investigated
+
+The [first run](https://github.com/zvirox/hey-hi-hello/actions/runs/52891983513)
+exposed inconsistent temporary paths in OpenCode and idle archival tests.
+Four cases failed locally with a symlinked temporary directory and passed
+after `058133e` resolved the temporary root to its physical path. The pilot
+restriction and vault checks stayed in place.
+
+The [second run](https://github.com/zvirox/hey-hi-hello/actions/runs/52892447035)
+passed all nine suites. The Windows Node 22 installed CLI still returned no
+match for the frontend prompt. The smoke setup now writes the exact skill
+file, checks its bytes and requires both uncached and cached ranking to
+select `frontend-ui`. The earlier logs do not establish why the match was
+missing.
 
 ## V2-P7 release validation on Linux
 
@@ -41,10 +93,8 @@ Validation retained three existing prohibited selections per mode and
 31/80 baseline versus 33/80 enhanced Hit@3. Both modes left 70/80
 supplemental negatives empty. No fresh blind evaluation was run.
 
-**Open evidence.** The nine hosted suite jobs and twelve hosted smoke
-jobs have yet to run for this revision. Real macOS and Windows installs
-remain deferred. No package was published or registry provenance verified.
-Event replay adds no new live-client claims.
+See [hosted validation](#v2-p7-hosted-validation) for the subsequent CI
+checks. Event replay adds no new live-client claims.
 
 ## Vault visibility and OpenCode admission
 
