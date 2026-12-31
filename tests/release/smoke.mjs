@@ -75,12 +75,17 @@ function install(file, expected) {
   fs.accessSync(shim, fs.constants.X_OK);
   assert.equal(npm(["exec", "--offline", "--", pkg.name, "--version"], prefix), expected);
 }
-function rank() {
-  const result = json("rank", prompt);
+function rank(...flags) {
+  const result = json("rank", prompt, ...flags);
   assert(
     result.ok && result.selected.some((item) => item.skill.id === "frontend-ui"),
     JSON.stringify({
+      flags,
+      discovered: result.discoveredCount,
+      eligible: result.eligibleCount,
       selected: result.selected.map((item) => item.skill.id),
+      nearMisses: result.nearMisses.map((item) => [item.skill?.id, item.score]),
+      deferred: result.deferred.map((item) => [item.skill?.id, item.reason]),
       scan: result.scan,
       retrieval: result.retrieval,
     }),
@@ -128,9 +133,11 @@ try {
   fs.writeFileSync(path.join(prefix, "package.json"), '{"name":"hhh-consumer","private":true}');
   fs.writeFileSync(hookFile, JSON.stringify({ hooks: { UserPromptSubmit: [{ hooks: [other] }] } }));
   fs.mkdirSync(path.join(cwd, ".git"), { recursive: true });
-  fs.cpSync("tests/eval/skills/frontend-ui", path.join(cwd, ".agents/skills/frontend-ui"), {
-    recursive: true,
-  });
+  const fixture = fs.readFileSync("tests/eval/skills/frontend-ui/SKILL.md");
+  const target = path.join(cwd, ".agents/skills/frontend-ui/SKILL.md");
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  fs.writeFileSync(target, fixture);
+  assert.deepEqual(fs.readFileSync(target), fixture);
   const mixed = path.join(cwd, ".agents/skills/mixed-case");
   fs.mkdirSync(mixed, { recursive: true });
   fs.writeFileSync(
@@ -138,6 +145,7 @@ try {
     "---\nname: mixed-case\ndescription: Inspect letter casing\n---\nFixture\n",
   );
   install(tarball, pkg.version);
+  rank("--no-cache");
   assert(
     json("rank", "use skill mixed-case").selected.some((item) => item.skill.id === "mixed-case"),
   );
