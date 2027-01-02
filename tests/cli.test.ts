@@ -3029,3 +3029,28 @@ describe("versioned host contracts", () => {
     expect(output).toBe("");
   });
 });
+
+describe("JSON rank invocation parity", () => {
+  it.each([
+    ["use skill helper", "", []],
+    ["--stdin", "rank\nhelpers", ["--top", "3"]],
+    ["--stdin", "  ", []],
+    ["test", "", ["--top", "0"]],
+    ["--stdin", "test", ["--top", "51"]],
+  ] as const)("matches reordered options for %s %s %j", (operand, input, flags) => {
+    writeSkill(home, ".agents/skills/helper", "name: helper\ndescription: rank helpers");
+    const invoke = (args: string[]) => {
+      const result = run(["rank", ...args, ...flags], { input });
+      const { timing: _timing, ...json } = parseJson(result);
+      // Fresh processes emit distinct timing and activation timestamps.
+      if (Array.isArray(json.activation)) {
+        for (const event of json.activation) {
+          expect(new Date(event.timestamp).toISOString()).toBe(event.timestamp);
+          event.timestamp = "<timestamp>";
+        }
+      }
+      return { json, status: result.status, stderr: result.stderr };
+    };
+    expect(invoke([operand, "--json"])).toEqual(invoke(["--json", operand]));
+  });
+});

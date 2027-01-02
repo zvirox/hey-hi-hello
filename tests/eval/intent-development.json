@@ -1,0 +1,74 @@
+[
+  [
+    "git-workflow",
+    "Split my last commit into one for code and one for documentation before pushing the branch.",
+    "documentation-writing",
+    "Count the words in 'split my last commit before pushing the branch'."
+  ],
+  [
+    "documentation-writing",
+    "Document how a first-time contributor should name the branch before opening a pull request.",
+    "code-review",
+    "Give me a joke about documenting the name of a branch before opening a pull request."
+  ],
+  [
+    "performance-profiling",
+    "Explain how to interpret the sampled stacks and inclusive time for our slowest functions.",
+    "debugging",
+    "Uppercase 'sampled stacks and inclusive time'."
+  ],
+  [
+    "refactoring",
+    "Restructure this parser into a set of smaller functions while preserving its external behavior.",
+    "code-review",
+    "Suggest a slogan about refactoring functions without changing behavior."
+  ],
+  [
+    "api-design",
+    "Can a client retry a POST after a timeout without creating two invoices?",
+    "code-review",
+    "Reverse the words 'retry a POST after a timeout'."
+  ],
+  [
+    "accessibility-audit",
+    "Make the dialog usable from the keyboard and make sure tab never escapes to the page behind it.",
+    "frontend-ui",
+    "Write a poem about keyboard navigation and the Tab key."
+  ],
+  [
+    "python-testing",
+    "In pytest, I want temporary filesystem fixtures which are cleaned up even when an assertion fails.",
+    "debugging",
+    "Make a pun about pytest fixtures."
+  ],
+  [
+    "graphql-api",
+    "Review the nullability of this GraphQL schema before clients start using it.",
+    "code-review",
+    "Write a birthday card for a friend who designs GraphQL schemas."
+  ],
+  [
+    "sql-optimization",
+    "Rewrite a SQL join to avoid reading millions of irrelevant accounts on every page load.",
+    "database-migrations",
+    "Give me a rhyme for the word join."
+  ],
+  [
+    "ci-pipelines",
+    "Show me a CI workflow that caches downloaded dependencies across builds for each operating system.",
+    "docker-deploy",
+    "Suggest a mascot for our CI workflow team."
+  ],
+  [
+    "kubernetes-ops",
+    "Our pod is running but never passes its readiness probe after the rollout.",
+    "docker-deploy",
+    "How should I store freshly picked pods before dinner?"
+  ],
+  [
+    "database-migrations",
+    "Plan a reversible schema change so a column can be removed safely during a rolling release.",
+    "sql-optimization",
+    "Remove punctuation from 'reversible schema change, column removal!'"
+  ]
+]

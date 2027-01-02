@@ -1,0 +1,884 @@
+{
+  "schema": 1,
+  "machine": {
+    "schema": 1,
+    "platform": "linux",
+    "arch": "x64",
+    "kernel": "7.4.0-6-cachyos",
+    "cpu": "11th Gen Intel(R) Core(TM) i5-1155G7 @ 2.50GHz",
+    "ram": 12268220416,
+    "node": "v26.15.0",
+    "cli": "39a203373d2de94dd6d7cd6d00e0c5e9024801f608f67e4c6939e19e0aabb344",
+    "helper": "09bfa49c5ba1ecbb2e97f9d2abe6cd3859f5c7e496f44ad917b81fc9c423150e",
+    "helperBytes": 252416,
+    "prompts": "58d8fb3e94086b6526f8d2912ed842be4abd25b5710ed320b5317482505ba092"
+  },
+  "source": "8b1150136c9463c3789ac06239b0225af7c1f3224ef9c7ae65af0c5892cbb3ba",
+  "build": "f9c4f8c1ebfb6bbdabca0af574cd23678c38aff3612498c6a8e79881e535e7b2",
+  "bloodSource": "48d22081dde2ba232a21542b63a2f80c117488dfea7fede706bf198f983987df",
+  "fixtures": "a82d3d057c4b99be6be060d9acbd442c5d9dbc6a33e824698edd991efef74a92",
+  "controls": {
+    "schema": 1,
+    "developmentOnly": true,
+    "hash": "119682e0d4744dca06ad638a9ad5530c777e5f9d34c4fbddb79b47c5467a9ce4",
+    "frozen": [
+      "b53a5cbebf29860fa57831b0120336a4c884f14ecccca1362d3e619fc02b3e4d",
+      "6f6022488afcd700ff868956e3ab010991562abd5f5b5f87f5d2a99b6d94159c",
+      "f7cfc8fe76f67e6c7dda1541d880baf5823bc3ace3096550c774f743a9732ea1"
+    ],
+    "model": "1110a243fdf4706b3f48f1d95db1a4f5529b4d41",
+    "foldLayouts": ["web", "service", "python", "rust", "android", "empty", "mixed"],
+    "reports": [
+      {
+        "mode": "baseline",
+        "total": {
+          "positive": 90,
+          "hits": 50,
+          "required": 91,
+          "selectedRequired": 50,
+          "selected": 56,
+          "relevant": 50,
+          "negative": 30,
+          "activated": 4,
+          "prohibited": 4,
+          "empty": 65
+        },
+        "folds": [
+          {
+            "positive": 12,
+            "hits": 8,
+            "required": 12,
+            "selectedRequired": 8,
+            "selected": 9,
+            "relevant": 8,
+            "negative": 4,
+            "activated": 0,
+            "prohibited": 1,
+            "empty": 8
+          },
+          {
+            "positive": 15,
+            "hits": 7,
+            "required": 15,
+            "selectedRequired": 7,
+            "selected": 7,
+            "relevant": 7,
+            "negative": 5,
+            "activated": 0,
+            "prohibited": 0,
+            "empty": 13
+          },
+          {
+            "positive": 15,
+            "hits": 5,
+            "required": 15,
+            "selectedRequired": 5,
+            "selected": 6,
+            "relevant": 5,
+            "negative": 5,
+            "activated": 1,
+            "prohibited": 0,
+            "empty": 14
+          },
+          {
+            "positive": 15,
+            "hits": 9,
+            "required": 15,
+            "selectedRequired": 9,
+            "selected": 9,
+            "relevant": 9,
+            "negative": 5,
+            "activated": 0,
+            "prohibited": 0,
+            "empty": 11
+          },
+          {
+            "positive": 12,
+            "hits": 8,
+            "required": 12,
+            "selectedRequired": 8,
+            "selected": 10,
+            "relevant": 8,
+            "negative": 4,
+            "activated": 1,
+            "prohibited": 1,
+            "empty": 6
+          },
+          {
+            "positive": 15,
+            "hits": 10,
+            "required": 16,
+            "selectedRequired": 10,
+            "selected": 12,
+            "relevant": 10,
+            "negative": 5,
+            "activated": 2,
+            "prohibited": 2,
+            "empty": 8
+          },
+          {
+            "positive": 6,
+            "hits": 3,
+            "required": 6,
+            "selectedRequired": 3,
+            "selected": 3,
+            "relevant": 3,
+            "negative": 2,
+            "activated": 0,
+            "prohibited": 0,
+            "empty": 5
+          }
+        ],
+        "misses": {
+          "below floor by 16+ (lexical)": 16,
+          "outside candidate top K": 8,
+          "below floor by 6–15 (lexical)": 16,
+          "below floor by 1–5 (lexical)": 1
+        }
+      },
+      {
+        "mode": "enhanced",
+        "total": {
+          "positive": 90,
+          "hits": 84,
+          "required": 91,
+          "selectedRequired": 85,
+          "selected": 92,
+          "relevant": 85,
+          "negative": 30,
+          "activated": 5,
+          "prohibited": 5,
+          "empty": 30
+        },
+        "folds": [
+          {
+            "positive": 12,
+            "hits": 12,
+            "required": 12,
+            "selectedRequired": 12,
+            "selected": 13,
+            "relevant": 12,
+            "negative": 4,
+            "activated": 0,
+            "prohibited": 1,
+            "empty": 4
+          },
+          {
+            "positive": 15,
+            "hits": 14,
+            "required": 15,
+            "selectedRequired": 14,
+            "selected": 14,
+            "relevant": 14,
+            "negative": 5,
+            "activated": 0,
+            "prohibited": 0,
+            "empty": 6
+          },
+          {
+            "positive": 15,
+            "hits": 13,
+            "required": 15,
+            "selectedRequired": 13,
+            "selected": 14,
+            "relevant": 13,
+            "negative": 5,
+            "activated": 1,
+            "prohibited": 0,
+            "empty": 6
+          },
+          {
+            "positive": 15,
+            "hits": 14,
+            "required": 15,
+            "selectedRequired": 14,
+            "selected": 15,
+            "relevant": 14,
+            "negative": 5,
+            "activated": 1,
+            "prohibited": 1,
+            "empty": 5
+          },
+          {
+            "positive": 12,
+            "hits": 11,
+            "required": 12,
+            "selectedRequired": 11,
+            "selected": 13,
+            "relevant": 11,
+            "negative": 4,
+            "activated": 1,
+            "prohibited": 1,
+            "empty": 3
+          },
+          {
+            "positive": 15,
+            "hits": 15,
+            "required": 16,
+            "selectedRequired": 16,
+            "selected": 18,
+            "relevant": 16,
+            "negative": 5,
+            "activated": 2,
+            "prohibited": 2,
+            "empty": 3
+          },
+          {
+            "positive": 6,
+            "hits": 5,
+            "required": 6,
+            "selectedRequired": 5,
+            "selected": 5,
+            "relevant": 5,
+            "negative": 2,
+            "activated": 0,
+            "prohibited": 0,
+            "empty": 3
+          }
+        ],
+        "misses": {
+          "outside candidate top K": 2,
+          "below floor by 16+ (lexical)": 3,
+          "below floor by 1–5 (lexical)": 1
+        }
+      },
+      {
+        "mode": "hybrid",
+        "total": {
+          "positive": 90,
+          "hits": 84,
+          "required": 91,
+          "selectedRequired": 85,
+          "selected": 92,
+          "relevant": 85,
+          "negative": 30,
+          "activated": 5,
+          "prohibited": 5,
+          "empty": 30
+        },
+        "folds": [
+          {
+            "positive": 12,
+            "hits": 12,
+            "required": 12,
+            "selectedRequired": 12,
+            "selected": 13,
+            "relevant": 12,
+            "negative": 4,
+            "activated": 0,
+            "prohibited": 1,
+            "empty": 4
+          },
+          {
+            "positive": 15,
+            "hits": 14,
+            "required": 15,
+            "selectedRequired": 14,
+            "selected": 14,
+            "relevant": 14,
+            "negative": 5,
+            "activated": 0,
+            "prohibited": 0,
+            "empty": 6
+          },
+          {
+            "positive": 15,
+            "hits": 13,
+            "required": 15,
+            "selectedRequired": 13,
+            "selected": 14,
+            "relevant": 13,
+            "negative": 5,
+            "activated": 1,
+            "prohibited": 0,
+            "empty": 6
+          },
+          {
+            "positive": 15,
+            "hits": 14,
+            "required": 15,
+            "selectedRequired": 14,
+            "selected": 15,
+            "relevant": 14,
+            "negative": 5,
+            "activated": 1,
+            "prohibited": 1,
+            "empty": 5
+          },
+          {
+            "positive": 12,
+            "hits": 11,
+            "required": 12,
+            "selectedRequired": 11,
+            "selected": 13,
+            "relevant": 11,
+            "negative": 4,
+            "activated": 1,
+            "prohibited": 1,
+            "empty": 3
+          },
+          {
+            "positive": 15,
+            "hits": 15,
+            "required": 16,
+            "selectedRequired": 16,
+            "selected": 18,
+            "relevant": 16,
+            "negative": 5,
+            "activated": 2,
+            "prohibited": 2,
+            "empty": 3
+          },
+          {
+            "positive": 6,
+            "hits": 5,
+            "required": 6,
+            "selectedRequired": 5,
+            "selected": 5,
+            "relevant": 5,
+            "negative": 2,
+            "activated": 0,
+            "prohibited": 0,
+            "empty": 3
+          }
+        ],
+        "misses": {
+          "outside candidate top K": 1,
+          "below floor by 6–15 (both)": 2,
+          "below floor by 16+ (both)": 1,
+          "below floor by 6–15 (semantic)": 1,
+          "deferred (facet_covered)": 1
+        }
+      }
+    ]
+  },
+  "parity": {
+    "version": 1,
+    "seed": 19,
+    "requests": 106,
+    "pairs": 1687,
+    "decisions": 4,
+    "maxError": 0,
+    "malformed": 14
+  },
+  "model": [
+    {
+      "setup": 0.059,
+      "verification": 89.3,
+      "runtimeAndTokenizer": 45.956,
+      "session": 394.698,
+      "firstEncode": 47.395,
+      "repeatEncode": 14.562
+    },
+    {
+      "setup": 0.078,
+      "verification": 87.116,
+      "runtimeAndTokenizer": 37.066,
+      "session": 372.155,
+      "firstEncode": 44.423,
+      "repeatEncode": 14.907
+    },
+    {
+      "setup": 0.082,
+      "verification": 86.563,
+      "runtimeAndTokenizer": 39.892,
+      "session": 374.796,
+      "firstEncode": 44.664,
+      "repeatEncode": 13.803
+    },
+    {
+      "setup": 0.061,
+      "verification": 96.584,
+      "runtimeAndTokenizer": 36.922,
+      "session": 398.845,
+      "firstEncode": 43.654,
+      "repeatEncode": 14.351
+    },
+    {
+      "setup": 0.062,
+      "verification": 88.143,
+      "runtimeAndTokenizer": 38.35,
+      "session": 366.042,
+      "firstEncode": 43.429,
+      "repeatEncode": 12.34
+    },
+    {
+      "setup": 0.159,
+      "verification": 130.78,
+      "runtimeAndTokenizer": 50.322,
+      "session": 470.09,
+      "firstEncode": 51.535,
+      "repeatEncode": 20.736
+    },
+    {
+      "setup": 0.073,
+      "verification": 85.809,
+      "runtimeAndTokenizer": 37.665,
+      "session": 381.635,
+      "firstEncode": 46.357,
+      "repeatEncode": 11.196
+    },
+    {
+      "setup": 0.062,
+      "verification": 91.167,
+      "runtimeAndTokenizer": 36.824,
+      "session": 378.853,
+      "firstEncode": 47.307,
+      "repeatEncode": 12.312
+    },
+    {
+      "setup": 0.088,
+      "verification": 89.762,
+      "runtimeAndTokenizer": 39.656,
+      "session": 372.405,
+      "firstEncode": 42.554,
+      "repeatEncode": 13.575
+    },
+    {
+      "setup": 0.06,
+      "verification": 86.953,
+      "runtimeAndTokenizer": 36.112,
+      "session": 370.769,
+      "firstEncode": 42.238,
+      "repeatEncode": 13.898
+    }
+  ],
+  "units": "ms except peakKiB (Node process only). Arrays in stages and rounds give p50, p95, p99.",
+  "probeSamplesPerMode": 10,
+  "stages": [
+    {
+      "size": 442,
+      "varied": false,
+      "stages": {
+        "ts": {
+          "wall": [122.758, 149.17, 149.17],
+          "scan": [25.83, 31.54, 31.54],
+          "ranking": [26.36, 28.49, 28.49],
+          "outer": [12.569, 13.864, 13.864],
+          "boot": [25.996, 31.89, 31.89],
+          "importsAndInit": [31.298, 46.321, 46.321],
+          "features": [13.699, 18.817, 18.817],
+          "scoreAndTransfer": [0.543, 0.69, 0.69],
+          "selection": [2.276, 3.693, 3.693],
+          "peakKiB": [177724, 177852, 177852]
+        },
+        "blood": {
+          "wall": [135.659, 226.529, 226.529],
+          "scan": [24.17, 128.16, 128.16],
+          "ranking": [27.12, 69.52, 69.52],
+          "outer": [12.823, 16.182, 16.182],
+          "boot": [26.961, 36.426, 36.426],
+          "importsAndInit": [33.444, 59.54, 59.54],
+          "features": [14.219, 49.97, 49.97],
+          "scoreAndTransfer": [3.167, 6.678, 6.678],
+          "selection": [2.151, 5.036, 5.036],
+          "peakKiB": [177852, 177980, 177980]
+        }
+      }
+    },
+    {
+      "size": 442,
+      "varied": true,
+      "stages": {
+        "ts": {
+          "wall": [118.35, 131.97, 131.97],
+          "scan": [24, 28.2, 28.2],
+          "ranking": [21.97, 25.38, 25.38],
+          "outer": [12.022, 13.8, 13.8],
+          "boot": [24.195, 29.385, 29.385],
+          "importsAndInit": [32.515, 36.708, 36.708],
+          "features": [12.361, 14.7, 14.7],
+          "scoreAndTransfer": [0.487, 0.583, 0.583],
+          "selection": [1.859, 2.934, 2.934],
+          "peakKiB": [179900, 179900, 179900]
+        },
+        "blood": {
+          "wall": [114.362, 128.06, 128.06],
+          "scan": [22.35, 26.48, 26.48],
+          "ranking": [25.23, 28.94, 28.94],
+          "outer": [11.678, 14.14, 14.14],
+          "boot": [24.558, 26.915, 26.915],
+          "importsAndInit": [30.819, 34.282, 34.282],
+          "features": [12.367, 15.995, 15.995],
+          "scoreAndTransfer": [2.911, 3.898, 3.898],
+          "selection": [1.847, 3.067, 3.067],
+          "peakKiB": [179900, 179900, 179900]
+        }
+      }
+    },
+    {
+      "size": 1000,
+      "varied": false,
+      "stages": {
+        "ts": {
+          "wall": [114.68, 145.491, 145.491],
+          "scan": [32.01, 44.72, 44.72],
+          "ranking": [28.44, 35.06, 35.06],
+          "outer": [9.59, 12.078, 12.078],
+          "boot": [18.943, 24.158, 24.158],
+          "importsAndInit": [22.447, 29.406, 29.406],
+          "features": [17.22, 19.707, 19.707],
+          "scoreAndTransfer": [0.388, 0.518, 0.518],
+          "selection": [1.669, 1.933, 1.933],
+          "peakKiB": [179900, 179900, 179900]
+        },
+        "blood": {
+          "wall": [122.105, 131.605, 131.605],
+          "scan": [34.61, 38.21, 38.21],
+          "ranking": [32.06, 36.86, 36.86],
+          "outer": [9.975, 12.712, 12.712],
+          "boot": [17.981, 22.965, 22.965],
+          "importsAndInit": [22.931, 26.747, 26.747],
+          "features": [18.18, 19.828, 19.828],
+          "scoreAndTransfer": [2.193, 3.47, 3.47],
+          "selection": [2.029, 2.749, 2.749],
+          "peakKiB": [179900, 179900, 179900]
+        }
+      }
+    },
+    {
+      "size": 1000,
+      "varied": true,
+      "stages": {
+        "ts": {
+          "wall": [120.713, 167.182, 167.182],
+          "scan": [33.64, 55.55, 55.55],
+          "ranking": [30.93, 39.57, 39.57],
+          "outer": [10.325, 14.964, 14.964],
+          "boot": [20.051, 34.607, 34.607],
+          "importsAndInit": [24.656, 44.482, 44.482],
+          "features": [18.197, 23.965, 23.965],
+          "scoreAndTransfer": [0.367, 0.948, 0.948],
+          "selection": [1.714, 2.589, 2.589],
+          "peakKiB": [179900, 179900, 179900]
+        },
+        "blood": {
+          "wall": [127.884, 202.063, 202.063],
+          "scan": [35.25, 53.89, 53.89],
+          "ranking": [32.89, 42.38, 42.38],
+          "outer": [10.353, 11.813, 11.813],
+          "boot": [19.846, 27.261, 27.261],
+          "importsAndInit": [24.173, 73.507, 73.507],
+          "features": [17.87, 21.625, 21.625],
+          "scoreAndTransfer": [2.491, 3.269, 3.269],
+          "selection": [1.883, 2.909, 2.909],
+          "peakKiB": [179900, 179900, 179900]
+        }
+      }
+    }
+  ],
+  "rounds": [
+    {
+      "size": 442,
+      "varied": false,
+      "round": 1,
+      "pairs": 50,
+      "metrics": {
+        "control": {
+          "wall": [144.605, 352.562, 427.395],
+          "scan": [35.39, 72.67, 105.06],
+          "ranking": [12.71, 27.64, 31.48],
+          "outer": [15.877, 39.365, 126.102]
+        },
+        "ts": {
+          "wall": [150.872, 316.733, 359.406],
+          "scan": [32.52, 69.46, 101.49],
+          "ranking": [37.64, 69.61, 97.01],
+          "outer": [16.218, 47.17, 90.276]
+        },
+        "blood": {
+          "wall": [172.282, 330.191, 373.126],
+          "scan": [32.31, 79.42, 127.31],
+          "ranking": [35.92, 72.92, 91.85],
+          "outer": [17.415, 31.466, 109.206]
+        }
+      }
+    },
+    {
+      "size": 442,
+      "varied": false,
+      "round": 2,
+      "pairs": 50,
+      "metrics": {
+        "control": {
+          "wall": [116.402, 248.947, 273.407],
+          "scan": [27.42, 69.57, 78.95],
+          "ranking": [10.88, 26.55, 32.86],
+          "outer": [13.831, 30.869, 39.76]
+        },
+        "ts": {
+          "wall": [136.811, 286.474, 393.84],
+          "scan": [26.71, 74.67, 103.18],
+          "ranking": [25.72, 69.51, 104.82],
+          "outer": [14.043, 29.36, 32.18]
+        },
+        "blood": {
+          "wall": [135.565, 305.349, 390.993],
+          "scan": [24.97, 59.17, 79.89],
+          "ranking": [29.85, 79.08, 96.13],
+          "outer": [13.731, 34.213, 55.949]
+        }
+      }
+    },
+    {
+      "size": 442,
+      "varied": false,
+      "round": 3,
+      "pairs": 50,
+      "metrics": {
+        "control": {
+          "wall": [106.71, 141.089, 208.111],
+          "scan": [24.63, 34.24, 38.31],
+          "ranking": [9.43, 12.54, 15.07],
+          "outer": [12.733, 16.445, 30.452]
+        },
+        "ts": {
+          "wall": [125.483, 174.202, 238.594],
+          "scan": [24.23, 32.08, 41.36],
+          "ranking": [24.86, 38.48, 83.38],
+          "outer": [12.214, 15.717, 31.094]
+        },
+        "blood": {
+          "wall": [125.555, 159.618, 255.761],
+          "scan": [24.5, 33.94, 72.94],
+          "ranking": [27.67, 43.38, 75.79],
+          "outer": [12.472, 17.435, 21.221]
+        }
+      }
+    },
+    {
+      "size": 442,
+      "varied": true,
+      "round": 1,
+      "pairs": 50,
+      "metrics": {
+        "control": {
+          "wall": [103.391, 215.497, 235.654],
+          "scan": [24.7, 56.33, 79.06],
+          "ranking": [9.18, 21.53, 25.18],
+          "outer": [12.408, 23.54, 25.257]
+        },
+        "ts": {
+          "wall": [119.62, 232.582, 309.741],
+          "scan": [23.69, 50.13, 75.07],
+          "ranking": [23.53, 51.06, 63.87],
+          "outer": [12.122, 25.081, 26.612]
+        },
+        "blood": {
+          "wall": [123.289, 270.012, 346.161],
+          "scan": [23.52, 62.38, 92.33],
+          "ranking": [26.45, 61.69, 79.27],
+          "outer": [12.419, 26.224, 50.041]
+        }
+      }
+    },
+    {
+      "size": 442,
+      "varied": true,
+      "round": 2,
+      "pairs": 50,
+      "metrics": {
+        "control": {
+          "wall": [81.828, 110.604, 126.26],
+          "scan": [19.37, 29.31, 29.48],
+          "ranking": [7.4, 12.75, 16.06],
+          "outer": [10.129, 13.494, 15.7]
+        },
+        "ts": {
+          "wall": [93.874, 165.24, 263.9],
+          "scan": [19.31, 36.52, 108.97],
+          "ranking": [19, 33.75, 54.21],
+          "outer": [10.258, 13.68, 17.79]
+        },
+        "blood": {
+          "wall": [98.657, 136.463, 170.712],
+          "scan": [19.21, 28.32, 38.3],
+          "ranking": [21.19, 29.85, 33.29],
+          "outer": [10.056, 13.06, 14.142]
+        }
+      }
+    },
+    {
+      "size": 442,
+      "varied": true,
+      "round": 3,
+      "pairs": 50,
+      "metrics": {
+        "control": {
+          "wall": [80.508, 106.41, 248.471],
+          "scan": [18.87, 24.85, 33.76],
+          "ranking": [6.98, 10.5, 13.69],
+          "outer": [10.395, 13.23, 13.913]
+        },
+        "ts": {
+          "wall": [92.235, 132.668, 179.735],
+          "scan": [19.07, 26.55, 59.73],
+          "ranking": [18.79, 29.52, 35.41],
+          "outer": [9.972, 13.25, 14.465]
+        },
+        "blood": {
+          "wall": [95.125, 141.908, 210.356],
+          "scan": [18.5, 25.55, 28.68],
+          "ranking": [20.78, 32.37, 50.18],
+          "outer": [9.805, 15.249, 16.618]
+        }
+      }
+    },
+    {
+      "size": 1000,
+      "varied": false,
+      "round": 1,
+      "pairs": 50,
+      "metrics": {
+        "control": {
+          "wall": [100.033, 116.805, 117.338],
+          "scan": [35.31, 41.91, 44.29],
+          "ranking": [11.65, 15.82, 17.57],
+          "outer": [10.293, 12.443, 12.522]
+        },
+        "ts": {
+          "wall": [118.444, 149.479, 221.411],
+          "scan": [33.73, 40.4, 77.68],
+          "ranking": [30.7, 38.19, 60.53],
+          "outer": [10.147, 14.357, 17.281]
+        },
+        "blood": {
+          "wall": [118.769, 144.065, 249.495],
+          "scan": [33.21, 41.62, 45.9],
+          "ranking": [32.02, 37.7, 113.62],
+          "outer": [10.12, 12.607, 25.595]
+        }
+      }
+    },
+    {
+      "size": 1000,
+      "varied": false,
+      "round": 2,
+      "pairs": 50,
+      "metrics": {
+        "control": {
+          "wall": [105.298, 134.909, 150.113],
+          "scan": [36.48, 48.57, 61.84],
+          "ranking": [12.14, 16.97, 18.01],
+          "outer": [10.391, 12.383, 17.613]
+        },
+        "ts": {
+          "wall": [122.887, 198.254, 270.754],
+          "scan": [35.15, 58.78, 100.35],
+          "ranking": [31.32, 46.33, 64.8],
+          "outer": [10.52, 17.083, 23.004]
+        },
+        "blood": {
+          "wall": [125.561, 158.851, 315.44],
+          "scan": [34.94, 44.69, 204.11],
+          "ranking": [33.09, 40.06, 45.45],
+          "outer": [10.748, 13.007, 14.568]
+        }
+      }
+    },
+    {
+      "size": 1000,
+      "varied": false,
+      "round": 3,
+      "pairs": 50,
+      "metrics": {
+        "control": {
+          "wall": [101.785, 140.876, 147.81],
+          "scan": [35.92, 48.7, 52.98],
+          "ranking": [11.65, 19.52, 28.75],
+          "outer": [10.443, 13.73, 17.63]
+        },
+        "ts": {
+          "wall": [122.696, 181.713, 235.086],
+          "scan": [35.09, 47.43, 49.88],
+          "ranking": [30.87, 48.66, 60.58],
+          "outer": [10.647, 14.343, 15.302]
+        },
+        "blood": {
+          "wall": [125.839, 181.482, 191.469],
+          "scan": [35.56, 48.51, 52.45],
+          "ranking": [34.11, 53.26, 69.65],
+          "outer": [10.674, 13.879, 20.349]
+        }
+      }
+    },
+    {
+      "size": 1000,
+      "varied": true,
+      "round": 1,
+      "pairs": 50,
+      "metrics": {
+        "control": {
+          "wall": [97.271, 104.019, 110.829],
+          "scan": [34.21, 37.61, 41.12],
+          "ranking": [10.65, 18.1, 20.74],
+          "outer": [10.243, 11.528, 13.835]
+        },
+        "ts": {
+          "wall": [119.016, 137.277, 139.549],
+          "scan": [33.84, 39.79, 45.33],
+          "ranking": [28.43, 36.26, 46.78],
+          "outer": [10.253, 14.783, 17.594]
+        },
+        "blood": {
+          "wall": [120.959, 134.255, 170.701],
+          "scan": [34.12, 38.77, 42.71],
+          "ranking": [31.03, 37.46, 58.84],
+          "outer": [10.285, 13.945, 16.041]
+        }
+      }
+    },
+    {
+      "size": 1000,
+      "varied": true,
+      "round": 2,
+      "pairs": 50,
+      "metrics": {
+        "control": {
+          "wall": [100.092, 113.536, 178.16],
+          "scan": [34.55, 39.24, 71.12],
+          "ranking": [11.06, 19.29, 22.44],
+          "outer": [10.304, 13.299, 14.271]
+        },
+        "ts": {
+          "wall": [120.728, 137.659, 173.14],
+          "scan": [33.96, 44.79, 49.29],
+          "ranking": [29.23, 36.11, 39.18],
+          "outer": [10.316, 14.4, 14.78]
+        },
+        "blood": {
+          "wall": [120.757, 199.788, 334.8],
+          "scan": [34.07, 40.97, 118.22],
+          "ranking": [31.86, 44.98, 58.57],
+          "outer": [10.354, 16.281, 18.708]
+        }
+      }
+    },
+    {
+      "size": 1000,
+      "varied": true,
+      "round": 3,
+      "pairs": 50,
+      "metrics": {
+        "control": {
+          "wall": [167.567, 485.42, 861.583],
+          "scan": [58.4, 180.75, 209.63],
+          "ranking": [17.16, 74.16, 259.64],
+          "outer": [14.907, 41.305, 167.283]
+        },
+        "ts": {
+          "wall": [215.404, 315.289, 572.147],
+          "scan": [58.98, 102.5, 176.91],
+          "ranking": [48.91, 103.88, 177.09],
+          "outer": [16.52, 43.108, 75.817]
+        },
+        "blood": {
+          "wall": [217.22, 372.538, 833.144],
+          "scan": [56.84, 116.91, 329.87],
+          "ranking": [51.3, 128.66, 298.89],
+          "outer": [16.061, 28.968, 58.892]
+        }
+      }
+    }
+  ]
+}

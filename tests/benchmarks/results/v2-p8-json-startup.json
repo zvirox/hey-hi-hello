@@ -1,0 +1,295 @@
+{
+  "schema": 1,
+  "date": "2027-01-02",
+  "unit": "ms",
+  "candidate": "V2-P8 workflow selection and JSON startup",
+  "control": "Prior local working tree from requested work and warm startup, before this round of changes",
+  "method": "Alternate process order for each prompt and reuse a validated index. Baseline pairs compare selections, near misses, deferrals, dependency issues and context. The hybrid comparison checks ordered selection IDs, hybrid usage and full vector reuse. No prompt or installed skill metadata included.",
+  "paired": [
+    {
+      "catalog": "repeated",
+      "skills": 442,
+      "control": {
+        "n": 50,
+        "p50": 77.61,
+        "p95": 98.88,
+        "p99": 109.19,
+        "empty": 21
+      },
+      "candidate": {
+        "n": 50,
+        "p50": 68.95,
+        "p95": 90.11,
+        "p99": 97.11,
+        "empty": 21
+      }
+    },
+    {
+      "catalog": "repeated",
+      "skills": 1000,
+      "control": {
+        "n": 50,
+        "p50": 90.81,
+        "p95": 100.43,
+        "p99": 102.25,
+        "empty": 21
+      },
+      "candidate": {
+        "n": 50,
+        "p50": 85.32,
+        "p95": 91.82,
+        "p99": 204.86,
+        "empty": 21
+      }
+    },
+    {
+      "catalog": "varied",
+      "skills": 442,
+      "control": {
+        "n": 50,
+        "p50": 73.2,
+        "p95": 78.65,
+        "p99": 82.0,
+        "empty": 19
+      },
+      "candidate": {
+        "n": 50,
+        "p50": 66.39,
+        "p95": 72.42,
+        "p99": 72.57,
+        "empty": 19
+      }
+    },
+    {
+      "catalog": "varied",
+      "skills": 1000,
+      "control": {
+        "n": 50,
+        "p50": 92.62,
+        "p95": 106.44,
+        "p99": 118.11,
+        "empty": 21
+      },
+      "candidate": {
+        "n": 50,
+        "p50": 86.2,
+        "p95": 99.71,
+        "p99": 108.46,
+        "empty": 21
+      }
+    },
+    {
+      "catalog": "local metadata",
+      "skills": 442,
+      "control": {
+        "n": 50,
+        "p50": 80.38,
+        "p95": 87.62,
+        "p99": 89.68,
+        "empty": 30
+      },
+      "candidate": {
+        "n": 50,
+        "p50": 71.52,
+        "p95": 80.13,
+        "p99": 88.94,
+        "empty": 30
+      }
+    }
+  ],
+  "scale": [
+    {
+      "node": "v26.15.0",
+      "os": "linux 7.4.0-6-cachyos x64",
+      "cpu": "11th Gen Intel(R) Core(TM) i5-1155G7 @ 2.50GHz",
+      "parallelism": 8,
+      "memoryMiB": 11700,
+      "skills": 442,
+      "fixtureBytes": 112657,
+      "lexical": {
+        "coldCli": {
+          "n": 10,
+          "p50": 99.05,
+          "p95": 106.69,
+          "p99": 106.69,
+          "empty": 5
+        },
+        "coldScan": {
+          "n": 10,
+          "p50": 44.68,
+          "p95": 51.78,
+          "p99": 51.78
+        },
+        "coldOther": {
+          "n": 10,
+          "p50": 47.18,
+          "p95": 52.5,
+          "p99": 52.5
+        },
+        "warmCli": {
+          "n": 50,
+          "p50": 67.85,
+          "p95": 75.77,
+          "p99": 79.62,
+          "empty": 21
+        },
+        "warmScan": {
+          "n": 50,
+          "p50": 14.83,
+          "p95": 16.98,
+          "p99": 17.81
+        },
+        "warmOther": {
+          "n": 50,
+          "p50": 47.22,
+          "p95": 52.11,
+          "p99": 56.21
+        },
+        "rebuild": {
+          "n": 10,
+          "p50": 29.6,
+          "p95": 49.77,
+          "p99": 49.77
+        },
+        "warm": {
+          "n": 50,
+          "p50": 10.1,
+          "p95": 15.52,
+          "p99": 27.51,
+          "empty": 21
+        },
+        "rankOnly": {
+          "n": 50,
+          "p50": 1.37,
+          "p95": 3.42,
+          "p99": 5.49,
+          "empty": 21
+        },
+        "hooks": {
+          "n": 20,
+          "p50": 125.35,
+          "p95": 134.14,
+          "p99": 135.2,
+          "empty": 0
+        },
+        "indexBytes": 415635,
+        "peakRssMiB": 192.2
+      }
+    },
+    {
+      "node": "v26.15.0",
+      "os": "linux 7.4.0-6-cachyos x64",
+      "cpu": "11th Gen Intel(R) Core(TM) i5-1155G7 @ 2.50GHz",
+      "parallelism": 8,
+      "memoryMiB": 11700,
+      "skills": 1000,
+      "fixtureBytes": 255251,
+      "lexical": {
+        "coldCli": {
+          "n": 10,
+          "p50": 138.27,
+          "p95": 144.66,
+          "p99": 144.66,
+          "empty": 5
+        },
+        "coldScan": {
+          "n": 10,
+          "p50": 80.9,
+          "p95": 85.09,
+          "p99": 85.09
+        },
+        "coldOther": {
+          "n": 10,
+          "p50": 48.64,
+          "p95": 52.7,
+          "p99": 52.7
+        },
+        "warmCli": {
+          "n": 50,
+          "p50": 86.53,
+          "p95": 97.11,
+          "p99": 102.17,
+          "empty": 21
+        },
+        "warmScan": {
+          "n": 50,
+          "p50": 27.8,
+          "p95": 31.95,
+          "p99": 38.29
+        },
+        "warmOther": {
+          "n": 50,
+          "p50": 48.19,
+          "p95": 55.24,
+          "p99": 57.72
+        },
+        "rebuild": {
+          "n": 10,
+          "p50": 59.35,
+          "p95": 90.01,
+          "p99": 90.01
+        },
+        "warm": {
+          "n": 50,
+          "p50": 20.04,
+          "p95": 27,
+          "p99": 101.27,
+          "empty": 21
+        },
+        "rankOnly": {
+          "n": 50,
+          "p50": 2.46,
+          "p95": 4.53,
+          "p99": 5.63,
+          "empty": 21
+        },
+        "hooks": {
+          "n": 20,
+          "p50": 136.41,
+          "p95": 148.41,
+          "p99": 149.15,
+          "empty": 0
+        },
+        "indexBytes": 940930,
+        "peakRssMiB": 207.6
+      }
+    }
+  ],
+  "standaloneHybrid": {
+    "node": "v26.15.0",
+    "os": "linux 7.4.0-6-cachyos x64",
+    "cpu": "11th Gen Intel(R) Core(TM) i5-1155G7 @ 2.50GHz",
+    "parallelism": 8,
+    "memoryMiB": 11700,
+    "skills": 442,
+    "fixtureBytes": 112657,
+    "hybridCli": {
+      "revision": "1110a243fdf4706b3f48f1d95db1a4f5529b4d41",
+      "rebuildMs": 17692.68,
+      "warm": {
+        "n": 20,
+        "p50": 816.34,
+        "p95": 1035.88,
+        "p99": 1050.75,
+        "empty": 8
+      }
+    }
+  },
+  "pairedHybrid": {
+    "control": {
+      "n": 20,
+      "p50": 711.7,
+      "p95": 755.59,
+      "p99": 876.15,
+      "empty": 8
+    },
+    "candidate": {
+      "n": 20,
+      "p50": 697.3,
+      "p95": 774.78,
+      "p99": 826.67,
+      "empty": 8
+    },
+    "identicalSelectionIds": 20
+  }
+}

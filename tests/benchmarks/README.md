@@ -105,10 +105,59 @@ Run `npm run eval:ablation` for the per-domain and signal comparisons. The
 separate public-description blind set is reserved for `npm run eval:blind`
 at a release gate. [V2-P2 results and methodology](../../docs/VERIFICATION.md#v2-p2-lexical-evaluation-on-linux)
 
-Only `eval:development` prints a [breakdown of required misses](../../docs/VERIFICATION.md#development-selection-misses).
-It counts each missing required skill once and reports selections recovered
-from outside the first five candidates separately. The breakdown is omitted
-from validation and blind runs.
+The labeled runs now print [aggregate selection losses](../../docs/VERIFICATION.md#adaptive-routing-p1-and-p2)
+for each mode, including validation and repeated release comparisons.
+Each missing required selection counts once. The report separates positions
+beyond the selection window, missing top-five candidates, gaps of 1–5,
+6–15 or 16+ points below the floor by retrieval channel, and policy
+deferrals. A selection recovered outside the candidate window is reported
+separately. The evaluator checks that losses plus selected requirements
+equal the number of required labels. No per-prompt loss traces are printed.
+
+`npm run eval:inventory` also runs [12 intent pairs](../eval/intent-development.json)
+against the 28-skill development catalog. Each row has a required target,
+a technical task, a prohibited rival and a negative control. Both skills
+are prohibited on the negative case. Run `npm run eval:ablation` for the
+enhanced result with the intent signal disabled. These development cases
+do not count toward validation or blind results.
+
+The [transfer cases](../eval/transfer-development.json) add 64 engineering
+requests on 28 skills and 23 workflow requests on 32 untagged skills.
+Each inventory also gets the same 32 negative requests. Count them once
+per inventory and compare the modes separately. There are 119 distinct
+prompts. These cases have required labels or an expected empty result.
+Use the intent pairs above for explicit prohibited alternatives.
+`npm run eval:inventory` checks the development thresholds. Append
+`-- --model-home "$MODEL_HOME"` to include hybrid with a temporary model.
+Keep validation and the repeated release set separate from these tests.
+
+The [implicit development cases](../eval/implicit-development.json)
+add 28 engineering and 19 workflow requests plus 20 shared negatives.
+`eval:inventory` scores each catalog independently using the same gates.
+These 67 unique prompts are development data. Each positive has one
+required skill. Neither catalog counts toward frozen evaluation results.
+
+The [scope cases](../eval/scope-development.json) add 41 engineering
+requests and 20 workflow requests. Each positive row lists the required ID,
+prompt and optional prohibited rival. Each catalog also gets the same 15
+negatives, for 76 unique prompts across the two runs. These cases test
+declined work, language exercises and competing operations. The evaluator
+counts prohibited selections across the entire activation list, even past
+the top five used for precision and recall.
+
+The [specialist cases](../eval/specialist-development.json) add 100
+technical requests and 30 negatives against the engineering inventory.
+The [competing workflow cases](../eval/workflow-development.json) define
+12 synthetic descriptions, 25 requests with a prohibited rival each and
+six negatives. The evaluator writes and scans a disposable inventory for
+that catalog. These two development sets share no prompts. Run both with
+`npm run eval:inventory` and optionally append `-- --model-home "$MODEL_HOME"`
+to include the offline model.
+
+Validation and repeated release runs print an absolute PASS or HOLD per
+mode. Their exit status still tests for regressions relative to baseline.
+An unchanged prohibited pair can therefore leave the command green and
+the absolute result on hold.
 
 ## Negative development controls
 
@@ -173,7 +222,41 @@ measurement also counts empty selections. Repeated descriptions create ties
 and the artificial IDs change name matching, so these counts describe the
 workload and cannot establish ranking quality.
 
-- **CLI cold and warm** each launch ten fresh `dist/cli.js rank --json`
+For the [cold startup comparison](results/v2-p8-cold-start.json), run
+`node --import tsx tests/benchmarks/scale.ts --size 442 --full-cold --full-warm`
+after building. Repeat with `--distinct`, then repeat both at 1,000.
+Each full option expands that workload from 10 to 50 fresh processes.
+The distinct variant cycles through 28 engineering and 32 workflow
+templates, adds workspace-specific text and gives every tenth file
+nested metadata. It tests header variation and fallback to full YAML.
+The tasks and underlying templates repeat. Use labeled evaluations for
+accuracy. The `coldScan` and `warmScan` fields summarize CLI scan times.
+The corresponding `Other` fields subtract scanning and in-process
+ranking from each wall time, leaving startup, output, exit and other
+overhead. Percentiles of these components do not add up to total p95.
+
+The [JSON startup comparison](results/v2-p8-json-startup.json) uses
+the previous working tree as its control. Each catalog pairs 50 fresh
+processes per build using the same prompt and index, alternating launch
+order. It compares selections, deferrals, near misses, dependency issues
+and context, and checks that the index timestamp stays fixed. The local
+metadata sample is private. Use the scale commands below for reproducible
+synthetic runs. The CLI parity tests also compare positional and stdin
+calls with reordered options that go through Commander.
+
+The [earlier warm-start study](results/v2-p8-warm-start.json) uses
+`--full-warm` with each size and catalog above. The 50 warm invocations
+reuse a validated disk index. Each of the ten cold invocations starts
+with that index removed. The separate local metadata sample has no
+published skill list or labels and measures latency only.
+
+For the [P3 comparison](results/v2-p8-incremental.json), use
+`node --import tsx tests/benchmarks/scale.ts --size 442 --full-warm` and
+repeat at 1,000 skills. This runs all 50 prompts for the warm lexical CLI
+measurement only. With ten samples nearest-rank p95 is the maximum.
+The short runs remain in the report for comparison.
+
+- **CLI cold and warm** by default each launch ten fresh `dist/cli.js rank --json`
   processes using every fifth entry of `prompts.json`, starting at the first.
   Cold removes the metadata index before each call. Warm keeps the index
   and checks that it was never rewritten. Neither clears the OS file cache.
@@ -225,3 +308,76 @@ All 60 hook invocations returned a matching hint. Empty counts for the
 
 - Lexical — 19, 21, 21.
 - Hybrid — 17, 17, 17.
+
+## Blood intelligence experiment
+
+The [approved design](../../docs/superpowers/specs/2027-01-02-blood-project-intelligence-design.md)
+separates the C0 controls from the C1 process comparison. Run from a
+disposable checkout on Linux with installed development dependencies, Node,
+Blood 0.0.28 and an absolute `MODEL_HOME` pointing at an existing verified
+MiniLM installation. Use only a scorer built from the reviewed sources.
+None of these steps installs a model or registers a helper with a host.
+
+```sh
+set -eu
+: "${MODEL_HOME:?Supply the verified temporary model home}"
+work=$(mktemp -d)
+mkdir "$work/scorer"
+cp tests/benchmarks/intelligence/blood/*.blood "$work/scorer/"
+(
+  cd "$work/scorer"
+  export XDG_CACHE_HOME="$work/cache"
+  blood check
+  blood test
+  blood lint
+  blood build -o "$work/score"
+)
+npm run build
+lab=tests/benchmarks/intelligence
+node_modules/.bin/vitest run tests/intelligence.test.ts
+node --import tsx tests/eval/intelligence-controls.ts "$MODEL_HOME" > "$work/controls.json"
+node --import tsx "$lab/parity.ts" "$work/score" > "$work/parity.json"
+node --import tsx "$lab/profile.ts" "$MODEL_HOME" > "$work/profile.json"
+node --import tsx "$lab/measure.ts" "$work/score" > "$work/timings.jsonl"
+node --import tsx "$lab/report.ts" "$work" > "$work/results.json"
+```
+
+- **C0** keeps the 28-skill fixture catalog and the frozen comparisons
+  separate. Each development family has three positives and one no-skill
+  control. A fold contains the entire project, including both revisions
+  and all package targets. Labels cover required, optional and prohibited
+  IDs. One multi-operation request has two required skills. The reports
+  count Hit@3 per positive, selected recall per required ID, precision
+  across all selections through rank five and activations per negative.
+  A prohibited selection on a negative can count toward both measures.
+  These are grouped diagnostics without fitting or personal history.
+- **C1** uses the weights and test cases in `intelligence/fixtures.json`.
+  Each facet has its own numeric term ordinals. The helper receives an
+  ASCII byte length, newline and one JSON payload, with a 1 MiB request,
+  64 KiB reply and 50 ms deadline. The differential test compares
+  probabilities within 0.000001, ordinal order, rounded scores, bands,
+  evidence, exclusions and selector explanations. A timeout, malformed
+  reply or mismatch fails the experiment. Production fallback stays
+  outside this benchmark.
+- **Timing** uses a temporary copy of the CLI with one scoring seam after
+  lexical retrieval. Both variants build the same sparse shortlist of up
+  to 30 matches using neutral project evidence. This extra work is included
+  in the wall time. The current unmodified CLI is a separate control.
+  Each of three rounds interleaves all three processes on 50 prompts and
+  alternates scorer order. Compare every experimental selection, near
+  miss, deferral, eligible count, activation (excluding its timestamp),
+  context and dependency issue. Verify index modification time after
+  every round. Report nearest-rank p50, p95 and p99 in milliseconds.
+- **Stage probes** run separately on every fifth prompt. Boot ends at
+  preload, imports and initialization end at rank entry. The outer
+  interval includes process launch, output and teardown. Scoring includes
+  serialization, process startup and response checks for Blood. Peak RSS
+  covers Node only. Ten independent provider starts measure verification,
+  tokenizer and runtime setup, session creation, first and repeated encoding.
+  These overlapping measurements cannot be added to wall-clock results.
+- **Decision** requires at least 30% lower whole-CLI p95 against equivalent
+  TypeScript for both sizes and layouts, plus cross-platform parity and
+  fallback. No semantic model runs in either timed scorer. For the
+  [recorded measurements](results/blood-c0-c1.json), the helper stayed
+  experimental. Use [verification notes](../../docs/VERIFICATION.md#blood-intelligence-controls-and-parity)
+  for the scope and remaining gates.

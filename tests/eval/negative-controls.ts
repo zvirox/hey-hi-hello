@@ -57,7 +57,7 @@ const lexical = [
 ];
 const observed = {
   baseline: lexical,
-  enhanced: lexical,
+  enhanced: [],
   hybrid: [],
 };
 

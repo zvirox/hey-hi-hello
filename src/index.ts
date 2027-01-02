@@ -33,6 +33,8 @@ export const INDEX_FILE_NAME = "index.json";
 export const MAX_INDEX_BYTES = 8 * 1024 * 1024;
 
 export interface CachedEntry {
+  /** Optional derived data, independently checked before reuse. */
+  lexical?: unknown;
   file: string;
   sourcePath: string;
   rootPath: string;
@@ -235,7 +237,15 @@ export function loadIndex(indexPath: string): IndexDocument | null {
 }
 
 export function saveIndex(indexPath: string, document: IndexDocument): void {
-  writeCacheFile(indexPath, document, MAX_INDEX_BYTES);
+  const serialized = `${JSON.stringify(document)}\n`;
+  if (Buffer.byteLength(serialized) <= MAX_INDEX_BYTES) {
+    publishCache(indexPath, serialized);
+    return;
+  }
+  // Keep parsed metadata reusable even when the optional stems exceed the
+  // byte budget. Null prevents an identical oversized rewrite on every scan.
+  const entries = document.entries.map((entry) => ({ ...entry, lexical: null }));
+  writeCacheFile(indexPath, { ...document, entries }, MAX_INDEX_BYTES);
 }
 
 /** Return true only after publishing a complete generation by atomic rename. */
@@ -247,7 +257,10 @@ export function writeCacheFile(
 ): boolean {
   const serialized = `${JSON.stringify(document)}\n`;
   if (Buffer.byteLength(serialized) > maxBytes) return false;
+  return publishCache(indexPath, serialized, generation);
+}
 
+function publishCache(indexPath: string, serialized: string, generation?: string): boolean {
   const directory = path.dirname(path.resolve(indexPath));
   let expected = cacheDirectoryStat(directory);
   if (!expected) {

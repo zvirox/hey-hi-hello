@@ -1,0 +1,380 @@
+{
+  "engineering": [
+    [
+      "rust-development",
+      "What is the idiomatic way of handling errors in a Rust library?",
+      "debugging"
+    ],
+    [
+      "rust-development",
+      "Can you explain why this Rust program panics when unwrapping None?",
+      "debugging"
+    ],
+    [
+      "rust-development",
+      "Should this method take &self or &mut self, and why does the borrow only fail inside my closure?"
+    ],
+    [
+      "rust-development",
+      "Show me how to use serde to deserialize this JSON into a struct with optional fields."
+    ],
+    [
+      "rust-development",
+      "I need to spawn a Tokio task that shares data between threads without blocking."
+    ],
+    [
+      "rust-development",
+      "The dependency versions in Cargo.lock don't match Cargo.toml. Help resolve that."
+    ],
+    [
+      "machine-learning",
+      "How do I know if the new classifier is better than always predicting the majority class?",
+      "data-analysis"
+    ],
+    [
+      "machine-learning",
+      "Can I trust the reported accuracy when the same customer appears in the training and validation sets?"
+    ],
+    [
+      "machine-learning",
+      "The model works on historical records but fails on new customers. How can we detect leakage?"
+    ],
+    ["machine-learning", "Compare ROC AUC and F1 for an imbalanced binary classification problem."],
+    [
+      "machine-learning",
+      "How should we tune the threshold for a spam detector when false positives are expensive?"
+    ],
+    [
+      "machine-learning",
+      "Why is the loss falling on the training data but going up on the test set?"
+    ],
+    [
+      "i18n-localization",
+      "Make the dashboard display money and dates according to the visitor's language."
+    ],
+    [
+      "i18n-localization",
+      "Adapt the menus for Arabic and Hebrew. The sidebar needs to move to the right."
+    ],
+    [
+      "i18n-localization",
+      "Our translated labels are clipping and the placeholders are in the wrong order."
+    ],
+    [
+      "i18n-localization",
+      "Replace these hardcoded strings with message keys so translators can edit them."
+    ],
+    [
+      "i18n-localization",
+      "Switch languages without reloading the app and fall back to English when a translation is missing."
+    ],
+    [
+      "logging-observability",
+      "I want to follow one request across three services and see how long each hop takes."
+    ],
+    [
+      "logging-observability",
+      "Add a correlation ID to every log line so I can follow requests across workers."
+    ],
+    [
+      "logging-observability",
+      "What should we instrument so we can alert on p99 response time and error rates?"
+    ],
+    [
+      "logging-observability",
+      "Set up a Grafana dashboard to watch service saturation, errors and throughput."
+    ],
+    ["debugging", "Every few runs the import just hangs. Help me narrow down what causes it."],
+    [
+      "debugging",
+      "I see a traceback in production but not on my machine. What should I check first?"
+    ],
+    [
+      "debugging",
+      "Find the cause of this exception and write a regression test before patching it."
+    ],
+    [
+      "debugging",
+      "Users report a blank screen after the upgrade. How can I reproduce the problem locally?"
+    ],
+    [
+      "python-testing",
+      "I want to check this Python function with several sets of inputs including empty lists."
+    ],
+    ["python-testing", "I need to verify a Python exception is raised and check its message."],
+    [
+      "python-testing",
+      "How do I stub an external dependency in my pytest suite without making real requests?"
+    ],
+    [
+      "python-testing",
+      "Run our Python tests with coverage and report the branches we never exercise."
+    ],
+    [
+      "security-audit",
+      "Could a malicious customer bypass the permission check and see another tenant's attachments?"
+    ],
+    [
+      "security-audit",
+      "Look for places where a user's bearer token might be printed to a log or returned in an error."
+    ],
+    ["security-audit", "Is it safe to render user-provided HTML directly into this page?"],
+    [
+      "security-audit",
+      "Review the upload handler for unsafe file names and directory traversal.",
+      "code-review"
+    ],
+    ["documentation-writing", "Write a getting started page with runnable examples for our SDK."],
+    [
+      "documentation-writing",
+      "Explain each command line flag and include example invocations in a user guide."
+    ],
+    [
+      "documentation-writing",
+      "Create a migration guide for people upgrading the library from the previous release."
+    ],
+    [
+      "documentation-writing",
+      "Produce release notes from these merged changes, highlighting the breaking ones."
+    ],
+    [
+      "refactoring",
+      "Two modules have nearly identical logic. Pull the common parts out into a reusable helper."
+    ],
+    ["refactoring", "Break this very large class apart so each piece has a single responsibility."],
+    [
+      "code-review",
+      "Read through this patch and flag any risky changes, nits or regressions before approval."
+    ],
+    [
+      "code-review",
+      "Check this pull request for missing edge cases and suggest concrete improvements."
+    ],
+    [
+      "graphql-api",
+      "Should nested fields on a GraphQL object return a list of IDs or resolve whole objects?"
+    ],
+    ["sql-optimization", "Can an index speed up this database query with an ORDER BY and LIMIT?"],
+    [
+      "ci-pipelines",
+      "Run our test suite automatically whenever a pull request is pushed and block merge on failure."
+    ],
+    [
+      "ci-pipelines",
+      "Make the release workflow publish an artifact for every supported architecture."
+    ],
+    [
+      "rust-development",
+      "Can an iterator yield a borrowed str without allocating a String for each line?"
+    ],
+    [
+      "rust-development",
+      "I get E0277 when using a trait object in async Rust. What's the right bound?"
+    ],
+    [
+      "rust-development",
+      "This function consumes the Vec and now I can't reuse it. Help me avoid a clone."
+    ],
+    [
+      "machine-learning",
+      "How do I partition observations by time so the predictor never sees the future?"
+    ],
+    [
+      "machine-learning",
+      "My tree ensemble has 98% accuracy but misses most of the fraud cases. How can we measure it better?"
+    ],
+    ["machine-learning", "Should we standardize features before fitting a linear regression?"],
+    [
+      "machine-learning",
+      "The accuracy on our validation set got worse after I added layers to the network."
+    ],
+    [
+      "i18n-localization",
+      "Show the right plural form for each count in Polish, Japanese and English."
+    ],
+    [
+      "i18n-localization",
+      "Can we make the checkout support different currencies and decimal separators per country?"
+    ],
+    [
+      "i18n-localization",
+      "How can translators change the word order in a sentence with a dynamic name?"
+    ],
+    [
+      "debugging",
+      "The occasional failure vanishes when I add print statements. How do I track it down?"
+    ],
+    ["debugging", "Find a minimal failing example for this bug and identify the offending line."],
+    ["debugging", "It returns the wrong result only on the second call. Help figure out why."],
+    ["debugging", "Walk me through this stack trace and explain what went wrong."],
+    [
+      "documentation-writing",
+      "Describe the steps to configure this package for new users and give a working example."
+    ],
+    [
+      "documentation-writing",
+      "Write a short tutorial that walks a first time user through installing the tool."
+    ],
+    [
+      "documentation-writing",
+      "Update the README with environment variables and defaults for each option."
+    ],
+    [
+      "documentation-writing",
+      "I need a changelog for the last two versions grouped by features and bug fixes."
+    ],
+    [
+      "security-audit",
+      "Could a visitor submit a script through this form and get it to execute in another user's browser?"
+    ],
+    [
+      "security-audit",
+      "Check if a caller can get around access control by supplying someone else's account number."
+    ],
+    [
+      "security-audit",
+      "Check our codebase for credentials accidentally committed to source control."
+    ],
+    [
+      "logging-observability",
+      "How can I see where a request is going and which microservice timed out?"
+    ],
+    [
+      "logging-observability",
+      "What counters and histograms should we collect from a background worker?"
+    ],
+    [
+      "refactoring",
+      "Flatten the deeply nested if statements with guard clauses while keeping the output identical."
+    ],
+    ["refactoring", "Too much copy and paste in these handlers. Can we make one shared function?"],
+    ["code-review", "Give feedback on this proposed change before I merge it into main."],
+    ["code-review", "Go over the diff and point out likely regressions and missing coverage."],
+    ["python-testing", "Write tests for my Python package using a fake clock and temporary files."],
+    ["graphql-api", "How can I avoid a new database request for each item in my GraphQL response?"],
+    ["ci-pipelines", "Set up a GitHub workflow to run lint and unit tests for every new PR."],
+    [
+      "rust-development",
+      "I keep getting E0308 when matching the Ok and Err arms. Where should I put the question mark?"
+    ],
+    [
+      "rust-development",
+      "My Rust code uses Arc<Mutex<_>>. Can I safely hold this guard over an await point?"
+    ],
+    [
+      "rust-development",
+      "Which parts of this crate should be pub(crate) and which should be exposed through lib.rs?"
+    ],
+    ["rust-development", "How do I implement Display and From for a custom error type in Rust?"],
+    [
+      "debugging",
+      "This function is supposed to return a list but I get None. How do I pinpoint where that happens?"
+    ],
+    [
+      "debugging",
+      "Our queue sometimes loses a message and there's nothing in the logs. How would you investigate?"
+    ],
+    ["debugging", "Why do I only see this crash on a clean install, and how can I track it down?"],
+    [
+      "machine-learning",
+      "My recommender gets worse after retraining. Which offline metrics should we compare between models?"
+    ],
+    [
+      "machine-learning",
+      "How can I tell if the features used for fitting are also available when we make predictions?"
+    ],
+    [
+      "machine-learning",
+      "How do I choose between k-fold cross validation and a holdout dataset for estimating generalization?"
+    ],
+    [
+      "i18n-localization",
+      "How do I keep UI labels in sync between our gettext PO files and the source?"
+    ],
+    [
+      "i18n-localization",
+      "We support French and English. The language picker should remember the user's choice and switch the displayed text."
+    ],
+    [
+      "i18n-localization",
+      "Convert the UI to use ICU messages so that counts and gender agree in every language."
+    ],
+    [
+      "python-testing",
+      "The tests depend on the order they run in. Can I use conftest.py to reset the state after each one?"
+    ],
+    [
+      "python-testing",
+      "What would be a good pytest setup for temporary directories and database connections?"
+    ],
+    [
+      "logging-observability",
+      "Send app events to a structured sink and include the trace ID in each line."
+    ],
+    [
+      "logging-observability",
+      "How do I see request duration percentiles and error counts in production?"
+    ],
+    [
+      "security-audit",
+      "Check the API for access control mistakes before we onboard external customers."
+    ],
+    [
+      "security-audit",
+      "Inspect how this service handles untrusted input and how secrets could leak."
+    ],
+    [
+      "code-review",
+      "Look at what's in this branch and tell me if anything should block merging it."
+    ],
+    [
+      "code-review",
+      "Do a second pass over these changes for correctness, readability and potential bugs."
+    ],
+    [
+      "refactoring",
+      "The naming here makes it hard to follow. Make this code easier to read without changing the public API."
+    ],
+    [
+      "refactoring",
+      "Can you untangle these responsibilities and separate the data access layer from the business rules?"
+    ],
+    [
+      "ci-pipelines",
+      "Skip the expensive build on docs-only pull requests and reuse dependencies between runs."
+    ],
+    ["ci-pipelines", "Run checks on Linux, macOS and Windows in parallel before we merge a change."]
+  ],
+  "negatives": [
+    "What is the best way to train for a half marathon?",
+    "How much cargo can the delivery van carry without exceeding its weight limit?",
+    "The menu is in Arabic. Which of these dishes is vegetarian?",
+    "Help me choose a frame for a signed print from the art fair.",
+    "How do I tell when a model airplane needs more weight in its nose?",
+    "What languages are spoken in the Alps?",
+    "What is the average response time when applying for a job?",
+    "What is the loss of income after a ten percent pay cut?",
+    "Suggest a title for a novel about a software upgrade gone wrong.",
+    "Rewrite the sentence 'find the cause of this exception' in the past tense.",
+    "I lost the keys to my mailbox. What should I do?",
+    "Write a joke about a Rust compiler error.",
+    "What is the plural form of the word moose?",
+    "Can you recommend a tree for my garden?",
+    "What is a good first name for a Polish character?",
+    "When is the next train to London?",
+    "How do I keep rust off the frame of a bicycle?",
+    "Give me a starting point for a tutorial on growing herbs at home.",
+    "How do I merge lanes safely?",
+    "Does a currency exchange charge a commission?",
+    "Is this restaurant in the latest edition of the city guide?",
+    "I found installation instructions for a bookshelf. Which screwdriver size is PH2?",
+    "The guide includes examples of local bird calls. When should I go birdwatching?",
+    "When do French and English school holidays overlap?",
+    "What type of crate should I buy for a growing puppy?",
+    "How do I read a train schedule in another language?",
+    "How much should I tip the tour guide?",
+    "What are the rules for bringing a pet on a commercial flight?",
+    "Can you tell me if a ship can carry this much cargo?",
+    "How do I get the keys out of my locked car?"
+  ]
+}

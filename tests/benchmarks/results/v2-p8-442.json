@@ -1,0 +1,106 @@
+{
+  "schema": 1,
+  "baseline": "963b572",
+  "date": "2026-12-31",
+  "unit": "ms",
+  "node": "v26.15.0",
+  "os": "linux 7.4.0-6-cachyos x64",
+  "cpu": "11th Gen Intel(R) Core(TM) i5-1155G7 @ 2.50GHz",
+  "parallelism": 8,
+  "memoryMiB": 11700,
+  "skills": 442,
+  "fixtureBytes": 112657,
+  "lexical": {
+    "coldCli": {
+      "n": 10,
+      "p50": 147.62,
+      "p95": 155.56,
+      "p99": 155.56,
+      "empty": 5
+    },
+    "warmCli": {
+      "n": 10,
+      "p50": 82.67,
+      "p95": 85.68,
+      "p99": 85.68,
+      "empty": 5
+    },
+    "rebuild": {
+      "n": 10,
+      "p50": 32.29,
+      "p95": 88.5,
+      "p99": 88.5
+    },
+    "warm": {
+      "n": 50,
+      "p50": 16.1,
+      "p95": 20.25,
+      "p99": 24.18,
+      "empty": 21
+    },
+    "rankOnly": {
+      "n": 50,
+      "p50": 9.93,
+      "p95": 12.64,
+      "p99": 15.94,
+      "empty": 21
+    },
+    "hooks": {
+      "n": 20,
+      "p50": 110.93,
+      "p95": 121.74,
+      "p99": 122.32,
+      "empty": 0
+    },
+    "indexBytes": 288884,
+    "peakRssMiB": 218.2
+  },
+  "hybrid": {
+    "model": "sentence-transformers/all-MiniLM-L6-v2",
+    "revision": "1110a243fdf4706b3f48f1d95db1a4f5529b4d41",
+    "tokenizer": "@huggingface/tokenizers@0.2.0:wordpiece-256",
+    "pooling": "masked-mean-l2:onnxruntime-web@1.22.0",
+    "dimensions": 384,
+    "loadMs": 497.25,
+    "cold": {
+      "n": 3,
+      "p50": 15910.88,
+      "p95": 16180.56,
+      "p99": 16180.56,
+      "empty": 2
+    },
+    "warm": {
+      "n": 50,
+      "p50": 60.03,
+      "p95": 71.1,
+      "p99": 73.79,
+      "empty": 17
+    },
+    "rebuildMs": 20066.51,
+    "vectorBytes": 3605390,
+    "modelBytes": 102250131,
+    "peakRssMiB": 699.7
+  },
+  "hybridCliDuringHostProbe": {
+    "revision": "1110a243fdf4706b3f48f1d95db1a4f5529b4d41",
+    "rebuildMs": 18173.64,
+    "warm": {
+      "n": 20,
+      "p50": 731.18,
+      "p95": 1249.12,
+      "p99": 1889.9,
+      "empty": 8
+    }
+  },
+  "hybridCliSeparate": {
+    "revision": "1110a243fdf4706b3f48f1d95db1a4f5529b4d41",
+    "rebuildMs": 16738.56,
+    "warm": {
+      "n": 20,
+      "p50": 665.76,
+      "p95": 701.83,
+      "p99": 717.73,
+      "empty": 8
+    }
+  }
+}

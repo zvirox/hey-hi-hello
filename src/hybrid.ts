@@ -95,7 +95,12 @@ function fuse(task: TaskEnvelope, lexical: ScoredCandidate[], hits: Hit[]): Scor
     const semanticScore = hit
       ? Math.min(100, Math.floor(100 * hit.similarity) + (lexicalRank ? AGREEMENT_BONUS : 0))
       : 0;
-    const score = Math.max(item.score, semanticScore);
+    // Shared brand similarity cannot undo a single unambiguous workflow
+    // decision. A second facet or an explicit request still stands alone.
+    const score =
+      item.incidentalWorkflow && !explicit && task.facets.length === 1
+        ? item.score
+        : Math.max(item.score, semanticScore);
     const reason = hit
       ? `${item.reason}; semantic rank ${hit.rank}, cosine ${hit.similarity.toFixed(3)}`
       : item.reason;
@@ -137,7 +142,6 @@ export function hybridOptions(options: RankOptions): RankOptions {
   return {
     ...options,
     mode: "enhanced",
-    hybridPreprocessing: true,
     // Budgeted selection always excludes scores below the supporting band.
     // Report that effective threshold so these hits still appear as near misses.
     minScore: Math.max(DEFAULT_MIN_SCORE, options.minScore ?? DEFAULT_MIN_SCORE),

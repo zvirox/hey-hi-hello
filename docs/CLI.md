@@ -125,7 +125,7 @@ A changed workspace or stale inventory requires a fresh request.
 | `--strategy <name>` | `rank`, `explain` | `ranking.strategy` | `lexical` or experimental `hybrid` |
 | `--offline` | `model install` | off | Forbid downloads. Combining with `--yes` returns a usage error |
 | `--yes` | `model install`, `model remove`, vault transfers and recovery | off | Apply the operation |
-| `--no-cache` | `scan`, `rank` | cache on | Ignore and rebuild the local index cache for this run |
+| `--no-cache` | `scan`, `rank` | cache on | Read the files and tokenize metadata directly. Skip lexical index reads and writes |
 | `--with-references <id>` | `rank`, `explain` | off | Estimate declared optional references for one selected skill after reserving mandatory groups. |
 | `--top <n>` | `rank` | `ranking.primary_limit` (5) | Overrides the count budgets (`primary_limit`, `supporting_limit`, `max_activated`) for this run; the token budget still applies |
 | `--stdin` | `rank` | off | Read the task prompt from stdin instead of a positional argument (max 1 MiB; exactly one trailing newline stripped). Feed it with a quoted heredoc so shell metacharacters in the task are never executed: `hey-hi-hello rank --stdin --json --top 3 <<'HEYHIHELLO_TASK'` … `HEYHIHELLO_TASK`. Cannot be combined with a positional prompt. The heredoc form needs a POSIX shell (Git Bash on Windows); PowerShell users can pipe a here-string instead |
@@ -162,7 +162,26 @@ hey-hi-hello scan --json --pretty
 `ranking.strategy: lexical` names the built-in scorer. Existing `bm25` values
 are read as `lexical`. Set `ranking.lexical_mode: enhanced` in your user config
 to try richer task analysis in `rank`, `explain`, and supported hooks. The
-default is `baseline`. See the [evaluation results](VERIFICATION.md#v2-p2-lexical-evaluation-on-linux).
+default is `baseline`. See the [evaluation results](VERIFICATION.md#adaptive-routing-p1-and-p2).
+
+In the unreleased source build, enhanced mode can recognize two related
+technical terms in a single task when ordinary keyword scores are too low.
+For example, “pods” and “probe” together can suggest Kubernetes. A unique
+match in eligible names, tags or descriptions can earn a supporting score
+of 55. Look for `Related terms` or `Requested operation` in the reason.
+When several skills share a product, look for
+`shared product without the requested workflow` on a competing result.
+For example, a request to compare pages can favor research over saving
+notes. To request both operations, separate them with a semicolon. A reason such as `Requested retry post supported by tags and description`
+means an operation matched both a skill label and a capability.
+A weak lexical match based only on a timing clause or commit contents
+can appear as a near miss with `matched only incidental context`.
+For an otherwise empty request, the router can also match a specialty
+and two related terms in a description. Conflicting tags or equally
+plausible specialists prevent this fallback. A named deployment provider
+can break a tie with a generic publisher. Look for
+`requested deployment destination` in the reason.
+See [configuration and limits](CONFIGURATION.md#trying-enhanced-lexical-ranking-in-the-source-build).
 
 Baseline and enhanced modes recognize standalone `use skill <id>` and
 `do not use skill <id>` clauses. Separate them with newlines or semicolons.
@@ -203,7 +222,8 @@ hybrid omits the quoted input from keyword and embedding scores. The original
 prompt stays visible in the result. JSON reports `retrieval.quotedTextMasked`
 when this happens. The same handling applies during hybrid fallback. A
 separate clause such as `use skill guide` still works, and negative triggers
-can still match the original text. Plain lexical routing and hooks are unchanged.
+can still match the original text. Enhanced lexical ranking and hooks
+configured for enhanced mode share the writing filters. Baseline is unchanged.
 
 For some English creative requests, hybrid scores the writing task and
 omits the audience, subject or personal background. For example, it scores
@@ -211,7 +231,15 @@ omits the audience, subject or personal background. For example, it scores
 keeps its technical context. JSON reports `retrieval.writingContextMasked`
 when the text changes, including during offline fallback. The full prompt
 remains visible and negative triggers still apply. The patterns can miss
-mixed requests. Separate independent tasks with a semicolon or newline.
+mixed requests. For conversions such as “Turn my notes into a setup
+guide”, ranking focuses on the requested guide. Separate independent
+tasks with a semicolon or newline.
+
+For example, `Review the diff, do not deploy the app` lets the enhanced
+and hybrid scorers focus on the review. A separate clause such as
+`skip skill deploy` excludes that exact ID. Use that control for a
+required exclusion. Natural language filtering is a ranking heuristic.
+If a request contains only declined work, hybrid can skip model startup.
 
 Hybrid JSON adds `retrieval` with the strategy used, threshold, model revision
 and vector counts when available. `evidence` includes channel ranks, cosine

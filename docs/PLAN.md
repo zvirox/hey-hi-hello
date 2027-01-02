@@ -7,7 +7,7 @@
 
 **Source checkout · 2026-12-30.** V2-P6 has opt-in selection counts and
 reversible idle archival. Four Linux clients passed the visibility check.
-Grok Build remains open. [OpenCode skills on demand](#opencode-skills-on-demand)
+Grok Build was checked separately on December 31. [OpenCode skills on demand](#opencode-skills-on-demand)
 passed the 2.6.7 permission and rollback checks. The temporary pilot is off.
 Matched desktop measurements remain open. These changes are unreleased.
 
@@ -15,6 +15,14 @@ Matched desktop measurements remain open. These changes are unreleased.
 passed across Linux, Windows and macOS. Physical Mac and Windows installs
 remain deferred. Registry provenance belongs to the next authorized
 [release](RELEASE.md#publish-only-after-approval).
+
+**V2-P8 started on 2026-12-31.** The [release review](VERIFICATION.md#v2-p8-release-review)
+records the feature freeze, ranking shortfalls, recovery drill and client
+checks. After [broader inventory testing](VERIFICATION.md#v2-p8-broader-inventories),
+hybrid release precision reached 87.0%. Hit@3 and selected recall reached
+74.1%. Version 2.0.0 remains on hold. The approved
+[adaptive routing plan](#adaptive-routing-plan) starts with diagnosing
+selection losses and calibrating relevance in the opt-in modes.
 
 ---
 
@@ -287,7 +295,7 @@ The [v1.2.0 release evaluation](https://github.com/zvirox/hey-hi-hello/releases/
 - [x] Restore 445 synthetic skill trees byte-identically across five native directory layouts. See [verification and timing](VERIFICATION.md#v2-p6-vault-transactions).
 - [x] Add opt-in local selection counters and [idle archival with preview and batch undo](VAULT.md#idle-archival). The explicit maintenance command selects candidates automatically. Routing never moves files.
 - [x] Verify visibility before moving a unique synthetic skill, after a fresh host launch and after restore in Codex, Claude Code, OpenCode and Antigravity on Linux. See [host evidence](VERIFICATION.md#vault-visibility-and-opencode-admission).
-- [ ] Repeat the visibility check in Grok Build (formerly Cursor).
+- [x] Repeat [startup discovery in Grok Build](ACTIVATION.md#check-grok-build-startup-discovery). Version 3.36.4 read the native specialist before vaulting and after restore. The vaulted file and off-path control stayed unread. Menu visibility remains a separate V2-P4 check.
 
 **Exit gate:** byte-identical restoration on a 442+-skill fixture; crash-recovery and conflict tests pass; zero lost files; native-visibility implications verified per host.
 
@@ -350,7 +358,139 @@ separately from the hosted checks.
 
 #### V2-P8 — V2 stable release (2.0.0)
 
-- [ ] Release only after the V2-P0…P7 gates pass. Freeze features; final blind evaluation; vault-recovery verification; host-capability confirmation; provenance-backed artifacts; tag. Breaking CLI/config changes require migration + major versioning. GUI/remote marketplace/daemon/enterprise stay out unless separately justified.
+**Feature freeze starts at `963b572`.** Keep the CLI, configuration, routing
+defaults and evaluation fixtures fixed while validating this source snapshot.
+
+The maintainer reopened ranking quality for V2-P8. Use development data to
+test identifier handling, writing context and corroborating technical vocabulary
+in the enhanced lexical provider shared with hybrid. Compare ablations and
+negative controls, then evaluate the candidate on validation and the frozen release set.
+Preserve score thresholds, trust checks, explicit requests and budgets.
+
+[Release review and measured results](VERIFICATION.md#v2-p8-release-review)
+
+- [x] Freeze features and verify fixture hashes. Keep baseline lexical routing as the default and hybrid experimental.
+- [x] Run the existing blind release set once at the freeze. This is a repeat evaluation. All modes missed the proposed 85% Hit@3 and selected recall targets. No new prohibited pairs appeared, but two prohibited selections remain per mode.
+- [x] Run `npm run check`, the 442-skill benchmark and the Linux package rehearsal. Extend `tests/release/smoke.mjs` to verify interrupted transfer recovery, byte-identical restoration and host registration before setup, after setup and after removal.
+- [x] Confirm startup discovery across five Linux clients, including `tests/hosts/grok-visibility.py`. Record the limits of each observation.
+- [x] Review the misses using development data, add technical vocabulary and writing guards to opt-in ranking, and rerun validation and the frozen release comparison. [Results and ablations](VERIFICATION.md#v2-p8-ranking-follow-up).
+- [x] Exercise untagged and mixed catalogs, name collisions and ambiguous event references. Add `eval:inventory` to local checks. [Results](VERIFICATION.md#v2-p8-broader-inventories) cover 84 new development prompts and the frozen comparison.
+- [x] Extend development coverage, reject the semantic promotion that introduced a new prohibited pair and start the incremental index. [P2 and P3 evidence](VERIFICATION.md#adaptive-routing-p2-and-p3).
+- [x] Remove the two prohibited selections and meet the [repeated release targets](VERIFICATION.md#workflow-selection-and-json-startup) in both opt-in modes. Hybrid reached 24/27 hits and required selections, enhanced 23/27. Both left all five negatives empty.
+- [ ] Close the validation gaps. Hybrid needs 68/80 hits and 67/78 required selections while preserving at least 85% precision, at most one negative activation and zero prohibited selections. Collect a separately authored blind set before release review.
+- [ ] Confirm the signed-in Grok Build slash menu and matched OpenCode desktop Skills meter readings. Keep the pilot off until the desktop checks pass.
+- [ ] Review compatibility, migrations and rollback, then rerun the full hosted matrix including the expanded smoke checks on the actual release candidate.
+- [ ] Only after V2-P0 through V2-P7 and release review pass, obtain explicit release authorization, tag the approved version and verify registry integrity and provenance against the published archive.
+
+No migration is needed for the opt-in ranking and test changes. Breaking CLI or config
+changes require migration documentation and a major version. GUI, remote
+marketplace, daemon and enterprise features remain out of scope.
+
+### Adaptive routing plan
+
+Approved 2027-01-01. These seven steps belong to the ranking workstream.
+They do not renumber V2 milestones or change the current release gates.
+The reopened work includes P1, P2 and the start of P3. The January 2
+[research exception](#blood-project-intelligence) covers C0 and a disposable
+C1 benchmark only. P4 through P6 production integration remains frozen.
+
+**Progress on January 2.** P1 is complete. P2 and P3 remain open.
+The [initial index study](VERIFICATION.md#adaptive-routing-p2-and-p3)
+and [follow-up](VERIFICATION.md#implicit-requests-and-cold-startup)
+record the measurements.
+
+- [x] P2 added 87 development requests and 32 shared negatives, then
+  47 implicit requests and 20 more negatives. Description-only development
+  recall improved from 71/107 to 95/107. Hybrid validation reached 49/80
+  Hit@3, 49/59 precision and 43/78 required recall. The repeated release
+  set reached 21/27 hits, 21/24 precision and 21/27 required selections.
+- [x] P2 added 76 scope cases and checked the
+  [frozen evaluations](VERIFICATION.md#requested-work-and-warm-startup).
+  Hybrid validation reached 51/60 precision, 51/80 Hit@3, 44/78 required
+  recall and 1/32 negative activations. Both opt-in modes removed the
+  two prohibited validation selections.
+- [x] P2 added 161 development cases covering specialist requests,
+  competing operations and negative controls. Both opt-in modes passed
+  the [repeated release checks](VERIFICATION.md#workflow-selection-and-json-startup).
+- [ ] P2 hybrid validation needs 13 more hits and 21 more required
+  selections. It reached 55/80 Hit@3, 46/78 required recall and 55/64
+  precision with one negative activation and no prohibited selections.
+  Separate declined and requested work within one clause. Test unfamiliar
+  task families on independently written development data. Of 32 missed
+  requirements, 27 were below the floor and 20 missed by at least 16 points.
+  Keep validation and release prompts out of tuning.
+- [x] P3 persists versioned lexical stems and defers CLI imports. Measured
+  discovery and cache loading separately. A fast path for simple headers
+  reduced cold CLI p95 by 34–42% on repeated templates and 22–36% on
+  synthetic variants with distinct descriptions and some nested YAML.
+- [x] P3 reduced baseline metadata unpacking, deferred technology analysis
+  and OpenCode catalog loading, and avoided locale setup for simple ASCII
+  sorts. Checked 250 pairs including a separate 442-skill metadata sample.
+- [x] P3 defers Commander for common JSON rank calls. Across 250 pairs,
+  median baseline latency decreased by 5.49–8.86 ms with matching output.
+  Both 1,000-skill catalogs and the standalone run met 100 ms p95.
+- [ ] P3 needs repeatable warm p95 below 75 ms at 442 skills. Only the
+  varied catalog passed. Standalone p95 was 75.77 ms. Profile offline
+  session initialization and model verification without weakening
+  integrity checks. Hybrid p95 was 774.78 ms in the paired trial and
+  1,035.88 ms standalone, above the 500 ms goal. See the
+  [startup comparison](VERIFICATION.md#warm-json-ranking).
+
+Keep TypeScript responsible for eligibility, orchestration, explanations,
+host adapters and selection. Resolve explicit requests against eligible
+skills first. For broader requests, use bounded project evidence and a
+cached lexical index. Use the optional local semantic model only when
+lexical evidence is inconclusive and the caller has opted in. Apply trust,
+exclusions, dependencies, context budgets and activation limits on every
+path. Abstain on weak or contradictory evidence. Keep hooks offline and
+within their deadlines. No automatic downloads or persistent service.
+
+| Step | Work and acceptance evidence |
+| --- | --- |
+| P1 · Selection diagnostics | Reconcile each required skill with candidate and selected top five. Separate absent candidates, score gaps, deferrals and recoveries. Report aggregate counts on all splits without publishing prompts. |
+| P2 · Relevance calibration | Use development data and paired negative controls to evaluate requested operations, metadata, competing candidates and corroboration. Compare disabled signals. Preserve the score floor, explicit controls, trust and budgets. Review false positives and prohibited pairs before promotion. |
+| P3 · Incremental index | Persist tokenized metadata by content hash and tokenizer version. Handle edits, deletions, collisions and corrupt caches. Reapply current policy per request. Measure rebuild, warm, cold and concurrent runs, including lazy CLI imports. |
+| P4 · Named and project-aware routing | Resolve canonical IDs, normalized names and verified aliases. Ask on ambiguity. Test web, native and cross-platform projects, bounded manifest invalidation, missing skills and explicitly excluded IDs. |
+| P5 · Adaptive inference | Calibrate when to rerank ambiguous lexical candidates with local embeddings. Compare with always-on hybrid and lexical controls, measure fallback frequency and enforce deadlines. |
+| P6 · Optional Blood prototype | Compare equivalent scoring and full CLI output including startup, transfer and explanations. Require cross-platform parity and a TypeScript fallback. Revisit adoption only with at least 30% lower end-to-end p95. No native dependency in the default package. |
+| P7 · Independent evaluation | Freeze the candidate before separately authored blind tests. Include distinct inventories, overlapping descriptions, typos, multilingual tasks, ambiguous negatives and prohibited pairs. Repeat latency, package and host checks. |
+
+**Engineering goals for this workstream.** Aim for 100% correct resolution
+of eligible unambiguous names, at least 90% Hit@3 and selected precision,
+at least 85% required Recall@5, at most 3% negative activation, zero
+prohibited selections and no default external prompt uploads. Target warm
+lexical CLI p95 below 75 ms at 442 skills and 100 ms at 1,000, with
+semantic fallback below 500 ms p95. Measure CLI and in-process time
+separately. The earlier Linux Blood experiment improved full CLI p95 by
+9.4% and 15.5% respectively on repeated fixtures. Recheck with distinct
+catalogs before making a portability decision.
+
+### Blood project intelligence
+
+Approved 2027-01-02. [Option C](superpowers/specs/2027-01-02-blood-project-intelligence-design.md)
+combines local project evidence, explicit corrections and optional verified
+behavioral feedback. Every project starts with neutral history. TypeScript
+retains eligibility, explicit requests, trust, context limits, dependencies
+and final selection. Training and behavioral collection stay off. No new
+host access, automatic downloads, live project reads or native dependency.
+
+The [C0–C1 checklist](superpowers/plans/2027-01-02-blood-intelligence-c0-c1.md)
+and [measurements](VERIFICATION.md#blood-intelligence-controls-and-parity)
+track the approved research work alongside P2 and P3. The V2-P8 hold remains.
+
+| Phase | Status and dependency | Evidence required to advance |
+| --- | --- | --- |
+| C0 · Measurement | Linux controls recorded. Two runs matched across 120 requests in seven project groups. Further timing work remains open. | Check family and project isolation, review labels, account for every missed requirement and publish only aggregate results. |
+| C1 · Blood prototype | Linux prototype tested. All 600 CLI pairs matched. The speed gate failed. Adoption blocked. | Match TypeScript scores, decisions and reasons. Require 30% lower whole-CLI p95 across both layouts and sizes, supported-platform parity and a working fallback before shipping. |
+| C2 · Project index | Planned after C0 and project-scope approval. | Bound reads to approved project and skill roots. Test mixed packages, changes, revocation and context-free fallback. |
+| C3 · Selection model | Planned after C1 reference and C2. | Calibrate operation and graph features on grouped development folds. Compare in shadow mode with no history. Reject new prohibited selections or negative triggers. |
+| C4 · Hybrid learning | Planned after C3. | Test explicit feedback, receipts, undo and erasure first. Require separate consent and measurable future benefit for behavioral learning. |
+| C5 · Adaptive inference | Planned after C3, parallel to C4. | Measure conditional model startup and actual fallback latency. Retain integrity checks, deadlines and offline hooks. |
+| C6 · Independent review | Planned after C4 and C5 at candidate freeze. | Verify fresh independently authored tasks, cross-platform packaging, hosts, privacy and rollback before a release decision. |
+
+Keep frozen comparisons separate from development. Each proposed mode must
+independently meet the [acceptance protocol](superpowers/specs/2027-01-02-blood-project-intelligence-design.md#acceptance-protocol).
+Do not reopen the repeated release evaluation until a candidate is frozen.
 
 ### CLI additions by phase
 

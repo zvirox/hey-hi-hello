@@ -19,6 +19,8 @@ import {
   resolveStateDir,
   saveIndex,
 } from "./index.js";
+import { indexMetadata } from "./lexical-index.js";
+import { fileOrder, idOrder } from "./ordering.js";
 import { MAX_SKILL_BYTES, parseSkillContent } from "./parser.js";
 import {
   type DiscoveryRoot,
@@ -425,7 +427,6 @@ function parseSkillFile(
         ...parsed.value,
       };
     }
-    freshEntries?.push(metadata);
 
     const {
       id,
@@ -437,7 +438,7 @@ function parseSkillFile(
       estimatedTokens,
       extraFrontmatter,
     } = metadata;
-    return {
+    const record: SkillRecord = {
       id,
       name,
       description,
@@ -452,6 +453,12 @@ function parseSkillFile(
       ...(category !== undefined ? { category } : {}),
       ...(hit.root.agent !== undefined ? { agent: hit.root.agent } : {}),
     };
+    if (freshEntries && metadata.lexical === null) freshEntries.push(metadata);
+    else if (freshEntries) {
+      const lexical = indexMetadata(record, metadata.lexical);
+      freshEntries.push(lexical === metadata.lexical ? metadata : { ...metadata, lexical });
+    }
+    return record;
   } catch (err) {
     issues.push({ path: file, reason: errorMessage(err) });
     return null;
@@ -573,10 +580,12 @@ export function scanSkills(
   const freshEntries = useCache ? ([] as CachedEntry[]) : undefined;
   const readBuffer = Buffer.allocUnsafe(MAX_SKILL_BYTES);
 
-  const chosenHits = Array.from(byPhysicalFile.values()).sort(
+  const chosenHits = Array.from(byPhysicalFile.values());
+  const compareFiles = fileOrder(chosenHits);
+  chosenHits.sort(
     (left, right) =>
       SCOPE_PRECEDENCE[left.root.scope] - SCOPE_PRECEDENCE[right.root.scope] ||
-      left.filePath.localeCompare(right.filePath),
+      compareFiles(left.filePath, right.filePath),
   );
 
   const byId = new Map<string, SkillRecord>();
@@ -644,7 +653,9 @@ export function scanSkills(
     }
   }
 
-  const skills = Array.from(byId.values()).sort((left, right) => left.id.localeCompare(right.id));
+  const skills = Array.from(byId.values());
+  const compareIds = idOrder(skills);
+  skills.sort((left, right) => compareIds(left.id, right.id));
   const collisions: ScanCollision[] = [];
   for (const dropped of droppedRecords) {
     const kept = byId.get(dropped.id);

@@ -210,6 +210,55 @@ envelope isn't stored. Explicit requests and negative triggers run within the
 existing activation policy. A context-free follow-up has no lexical query in
 enhanced mode.
 
+Enhanced and hybrid ranking share writing filters. They mask literal text
+operands and focus some English requests on the deliverable. For example,
+a room request can mention a meeting without asking for meeting notes.
+Negative triggers still see the original text. In enhanced mode a lone
+description word in a multi-term query stays below 55 unless corroborated.
+
+When a facet has no supporting result, the provider checks product and topic evidence first.
+
+1. A named product must follow a target phrase such as “using” or “to”.
+   The product must occur in a name or tag and with capitalization in
+   the description. The requested operation must also occur in the
+   description. The rule abstains if another eligible skill covers the
+   product or if the request appears to be about the word itself.
+2. Two distinct terms within the first 192 tokens can support a topic
+   in `technical-topics.ts`. Each topic has two groups of request terms
+   and a list of metadata labels. A candidate needs the primary label or
+   at least two labels. A single label in a description requires two
+   direct matches. Without direct overlap, description-only matches need
+   three labels. For the additional description topics, a tagged skill
+   must have the subject in its tags and the context in its description.
+   Direct term overlap takes priority over synonym count. Ties and
+   conflicting topic winners leave the scores unchanged.
+
+The opt-in intent check then looks for a requested operation supported
+by both a name or tag and a separate capability in the description. For
+other subject areas, an opening action must occur in the description and
+a nearby subject must occur both there and in a unique name or tag.
+Ambiguous names, conflicting matches and truncated facets get no boost.
+These checks use normalized words without typo corrections.
+
+For operations with an explicit context boundary, a single supporting
+rival can drop to 54 if all its evidence comes from the contextual span.
+A second instruction, multiple qualifying candidates or a score of 70 or higher prevents that adjustment. These rules give
+the specialist at most 55 points. They run before explicit ID priority
+and normal selection. They cannot change
+trust, exclusions, configured minimums or budgets. Hybrid can still add
+independent semantic evidence to these candidates.
+
+Shared products require a separate check. Among untagged descriptions
+that name the same product, look for one requested operation and exactly
+one description supporting its action and object. Notes or pages can
+be sources for a comparison. They do not imply a request to save notes.
+Give the matching skill at least 55 points and cap recognized competing
+workflows missing the requested object at 54. For a single facet, hybrid
+keeps that cap even when the product names make the vectors similar.
+Explicit IDs retain priority and other facets can supply independent
+evidence. A lower configured minimum can still admit a competing skill.
+See [ADR 0006](adr/0006-calibrated-abstention.md).
+
 ### 4.5 `vault.ts` (Opt-In Reversible Mutations)
 > V2-P6 adds [planning, integrity checks and recovery](VAULT.md) in v1.3.0, with bulk checkpoints in v1.3.1.
 * `vault-transaction.ts` coordinates one writer per vault. The writer checkpoints the first transfer alone and subsequent groups of up to 32. Each group has a private v2 journal with per-item IDs. The v1 manifest is saved after verification, then the journal is removed. A failure stops the batch.
@@ -282,12 +331,56 @@ the canonical file path, size, timestamps, device, and inode still match.
 Older entries without the full signature are reparsed on first use. The index
 envelope stays at version 2 for compatibility with older installed hooks.
 
+For a cache miss, the parser first recognizes a small subset of YAML.
+It accepts up to four distinct keys from `name`, `description`, `category`
+and `tags`, one per line. Values can be plain unambiguous strings,
+unescaped double-quoted strings or simple tag lists. Any uncertainty
+falls back to the existing strict parser, including duplicate keys, YAML
+types, escapes, comments, aliases, unknown keys and nested metadata.
+Both paths share size limits, schema validation, hashing and sanitization.
+
+The optional `lexical` field holds ordered stems for name, tags, category
+and description. Store a second sequence only when enhanced tokenization
+differs. A digest binds both representations to the tokenizer revision,
+content hash and current input fields. Missing or invalid data rebuilds
+per entry. The digest detects accidental changes and does not establish
+trust. If the index would exceed 8 MiB, the scanner tries a metadata-only
+snapshot and computes stems in memory. An uncacheable scan still ranks.
+
+Tokenizer revision 2 keeps selected compound names such as GitHub together
+in enhanced mode. Revision 1 entries regenerate their stems on the next
+cached scan. The outer index schema stays at version 2.
+
+For baseline queries with at most 32 distinct stems and at least 64 skills,
+a missing substring in every field rules out a match. The scorer skips
+unpacking only if *all* query stems are absent from the validated basic
+representation. A substring hit still requires ordinary token matching.
+Zero-score records stay available for explanations and explicit controls.
+Enhanced scoring uses the full inventory because it can infer related terms.
+
+For simple lowercase ASCII IDs and flat sibling paths in English or C
+locales, the scanner compares strings directly. Mixed inventories use
+locale comparison for the whole sort. Collision preference and canonical
+path checks remain unchanged.
+
+A weak map associates the derived data with a scanned record. Fresh or
+edited records use current fields. Discovery, collision resolution, trust,
+exclusions and budget checks still run for each request. No prompt,
+selection or trust decision is added to the index. Baseline and enhanced
+scoring use sets for term presence and retain repetitions for phrases.
+For the common JSON forms of `rank`, the CLI calls the shared rank action
+directly. It accepts one positional prompt without a leading dash or
+`--stdin`, followed by `--json` and optionally `--top` with decimal digits.
+All other forms load Commander. Both paths validate options, read
+configuration and apply the same routing policy inside the action. Baseline ranking skips
+compilation of the optional topic and operation vocabularies.
+
 ## 5. Storage & Performance Architecture
 
 ### Local State Files (`~/.hey-hi-hello/`)
 > **Status:** Phase 1. Phase 0 keeps no durable state beyond the optional `vault/` directory.
 * `profile-trust/` — Private per-project approval records keyed by canonical path.
-* `index.json` — Parsed metadata, content hashes, token estimates, and file signatures.
+* `index.json` — Parsed metadata, content hashes, token estimates, file signatures and optional lexical stems.
 * `models/all-MiniLM-L6-v2/` — Optional verified runtime, tokenizer and weights.
 * `vectors.json` — Atomic snapshot of metadata embeddings keyed by ID, source hash, metadata, model revision, tokenizer, pooling, dimensions and schema. Exact cosine search runs locally.
 * `vault/manifest.json` — Atomic record of all Vault moves for lossless restoration.

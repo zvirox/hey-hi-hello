@@ -1,0 +1,112 @@
+namespace scorer
+
+@derive(std.Json, Copy)
+priv struct Hit {
+    term: u64
+    tf: u64
+    df: u64
+}
+
+@derive(std.Json)
+priv struct Row {
+    id: u64
+    length: u64
+    project: u64
+    terms: u64
+    hits: Vec<Hit>
+}
+
+@derive(std.Json)
+priv struct Request {
+    schema: u64
+    model: u64
+    nonce: u64
+    documents: u64
+    average: u64
+    rows: Vec<Row>
+}
+
+@derive(std.Json, Copy)
+priv struct ResultRow {
+    id: u64
+    nano: u64
+    score: u64
+    reason: u64
+}
+
+@derive(std.Json)
+priv struct Reply {
+    schema: u64
+    model: u64
+    nonce: u64
+    rows: Vec<ResultRow>
+}
+
+priv fn valid(req: Request) -> bool {
+    if req.schema != 1 || req.model != 1 || req.nonce > 4294967295 { return false }
+    if req.documents == 0 || req.documents > 100000 || req.average == 0 || req.average > 100000 { return false }
+    if req.rows.len() > 240 { return false }
+    let seen = Vec.filled(240, false)
+    for row in req.rows {
+        if row.id >= 240 || seen[row.id] || row.length > 100000 || row.project > 2 || row.terms > 192 { return false }
+        seen[row.id] = true
+        let next: u64 = 0
+        let count: u64 = 0
+        for hit in row.hits {
+            if hit.term < next || hit.term >= row.terms || hit.tf == 0 || hit.tf > row.length || hit.df == 0 || hit.df > req.documents { return false }
+            count += hit.tf
+            next = hit.term + 1
+        }
+        if count > row.length { return false }
+    }
+    true
+}
+
+priv fn score(row: Row, documents: u64, average: u64) -> ResultRow {
+    if row.hits.len() == 0 { return ResultRow { id: row.id, nano: 0, score: 0, reason: 0 } }
+    let norm = 1.2 * (0.25 + 0.75 * row.length.to_f64() / average.to_f64())
+    let sparse: f64 = 0.0
+    for hit in row.hits {
+        let idf = std.f64.ln(1.0 + ((documents - hit.df).to_f64() + 0.5) / (hit.df.to_f64() + 0.5))
+        sparse += idf * (hit.tf.to_f64() * 2.2) / (hit.tf.to_f64() + norm)
+    }
+    let overlap = row.hits.len().to_f64() / row.terms.to_f64()
+    let z = -3.0 + 2.0 * overlap + 1.5 * sparse + 0.75 * (row.project.to_f64() - 1.0)
+    let nano = std.f64.floor(1000000000.0 / (1.0 + std.f64.exp(-z)) + 0.5).to_u64()
+    ResultRow { id: row.id, nano, score: (nano + 5000000) / 10000000, reason: row.project + 1 }
+}
+
+priv fn run(input: str) -> str {
+    let i = input.find("\n") ?? 0
+    if i == 0 || i > 7 { return "" }
+    let body = input[i + 1..input.len()]
+    let size = body.len()
+    if size > 1048576 || input[0..i] != "$size" { return "" }
+    let .Ok(req) = try std.json.decode<Request>(body) else { return "" }
+    if !valid(req) { return "" }
+    let rows: Vec<ResultRow> = []
+    for row in req.rows {
+        rows.push(score(row, req.documents, req.average))
+    }
+    rows.sort_by_key { row => (1000000000 - row.nano) * 240 + row.id }
+    let data = std.json.encode(Reply { schema: 1, model: 1, nonce: req.nonce, rows })
+    if data.len() > 65536 { return "" }
+    "${data.len()}\n$data"
+}
+
+pub fn main() -> u8 needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
+    let input = std.sys.Stdio.read_all_bytes(1048584)?.to_str()?
+    let output = run(input)
+    if output.is_empty() { return 2 }
+    std.sys.Stdio.write_out(output)?
+    0
+}
+
+test "no evidence" {
+    assert score(Row { id: 1, length: 1, project: 2, terms: 0, hits: [] }, 10, 4).score == 0
+}
+
+test "malformed and truncated" {
+    assert run("3\n{}").is_empty()
+    assert run("2\n{}").is_empty()
+}

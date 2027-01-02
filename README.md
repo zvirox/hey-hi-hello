@@ -82,6 +82,23 @@ The [recorded run](https://github.com/zvirox/hey-hi-hello/blob/main/tests/benchm
 On V2-P2 validation, default `baseline` reached 31/80 Hit@3 and opt-in `enhanced` reached 33/80. Experimental `hybrid` reached 38/80 and left 80/80 supplemental negatives empty. It missed the selection and false activation targets. See [methodology and historical results](https://github.com/zvirox/hey-hi-hello/blob/main/docs/VERIFICATION.md).
 <!-- evaluation:end -->
 
+**Unreleased V2-P8 results.** On the repeated release set, hybrid reached
+24/27 Hit@3 and required recall (88.9%) with 24/25 precision. Enhanced
+lexical reached 23/27 (85.2%) with 23/25 precision. Both removed the two
+prohibited selections and left all five negatives empty.
+
+**Release remains on hold.** Hybrid validation reached 55/80 Hit@3,
+46/78 required recall and 55/64 precision. It had one negative activation,
+zero prohibited selections and 48/112 empty results. Baseline remains the
+default. In 250 paired baseline CLI runs, median startup improved by
+5.49–8.86 ms across five catalogs. See the
+[quality and startup measurements](https://github.com/zvirox/hey-hi-hello/blob/main/docs/VERIFICATION.md#workflow-selection-and-json-startup).
+
+**Blood experiment.** The [project intelligence plan](https://github.com/zvirox/hey-hi-hello/blob/main/docs/PLAN.md#blood-project-intelligence)
+starts with grouped evaluation and a test-only scorer. The CLI still uses
+TypeScript. No Blood installation, background service or personal learning
+is required. See the [measurements](https://github.com/zvirox/hey-hi-hello/blob/main/docs/VERIFICATION.md#blood-intelligence-controls-and-parity).
+
 ## How it saves tokens
 
 <p align="center">
@@ -284,7 +301,7 @@ directory (`vercel-labs/skills`).
 > **Note about the router:** `npx skills add zvirox/hey-hi-hello` installs only
 > the root `SKILL.md` entry skill. It does not install the global `hey-hi-hello`
 > CLI, wire automatic prompt hooks, or set up the vault. On each task, the
-> entry skill runs `npx -y hey-hi-hello@1.3.1` as a fallback, which downloads
+> entry skill runs `npx -y hey-hi-hello@1.5.0` as a fallback, which downloads
 > that pinned package from npm on first use. If you want offline routing, faster
 > repeat runs, the vault, or automatic hooks, install the router CLI with
 > `npm install -g hey-hi-hello` and run `hey-hi-hello init --yes` (then

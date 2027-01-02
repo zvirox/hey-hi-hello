@@ -1,0 +1,337 @@
+{
+  "engineering": [
+    [
+      "accessibility-audit",
+      "NVDA is silent when a validation error appears on the page. How do I announce it without moving focus?"
+    ],
+    [
+      "api-design",
+      "Our mobile clients need older results in descending order. Design a stable cursor and show the next response body."
+    ],
+    [
+      "auth-security",
+      "How should I rotate refresh tokens across multiple signed-in devices and revoke one lost phone?"
+    ],
+    [
+      "ci-pipelines",
+      "The workflow only goes red on the hosted runner after restoring cached dependencies. Diagnose the failing step."
+    ],
+    [
+      "code-review",
+      "Read this patch like a maintainer. Flag regressions introduced by the diff and suggest blocking comments."
+    ],
+    [
+      "data-analysis",
+      "Compare order totals per region from these two CSV exports and graph the week-over-week change."
+    ],
+    [
+      "database-migrations",
+      "Add a non-null timestamp to an existing Postgres table without blocking writes or losing rows."
+    ],
+    [
+      "debugging",
+      "The failing test always passes when run alone. Help me isolate the intermittent failure and find a minimal repro."
+    ],
+    [
+      "docker-deploy",
+      "Shrink the final container image by dropping build tools after compiling in a separate stage."
+    ],
+    [
+      "documentation-writing",
+      "Prepare a getting-started guide with prerequisites, the install command and a working example for our new hires."
+    ],
+    [
+      "frontend-ui",
+      "On narrow screens the sidebar covers the content. Implement a collapsible layout with CSS grid."
+    ],
+    [
+      "git-workflow",
+      "I detached HEAD and switched branches. Find the lost commit and put it back on my feature branch."
+    ],
+    [
+      "go-concurrency",
+      "When a caller cancels the context our goroutine stays blocked on send forever. How should this channel close?"
+    ],
+    [
+      "graphql-api",
+      "The client needs nested authors in a single GraphQL query. Batch the resolver to avoid one fetch per book."
+    ],
+    [
+      "i18n-localization",
+      "Handle singular and plural item counts for Polish and Arabic and mirror the interface in RTL."
+    ],
+    [
+      "kubernetes-ops",
+      "kubectl reports CrashLoopBackOff. Inspect the previous logs and fix the liveness settings for this workload."
+    ],
+    [
+      "logging-observability",
+      "Propagate a correlation ID across processes so I can follow one request through all the service logs."
+    ],
+    [
+      "machine-learning",
+      "The validation AUC looks too good. Could future samples have contaminated training? Check the split by date."
+    ],
+    [
+      "mobile-android",
+      "The ViewModel survives rotation but the Compose screen loses the edited text after process death. Persist the state."
+    ],
+    [
+      "mobile-ios",
+      "Make a SwiftUI sheet return the chosen value to its parent and dismiss when the user taps Done."
+    ],
+    [
+      "performance-profiling",
+      "RSS climbs steadily during the soak test. Compare allocations and show which objects are retained in the heap."
+    ],
+    [
+      "python-testing",
+      "Use monkeypatch to replace the HTTP client in a parametrized pytest case without hitting the network."
+    ],
+    [
+      "react-performance",
+      "Why does the entire list render on every keystroke? Check React memo dependencies and the Profiler."
+    ],
+    [
+      "refactoring",
+      "Extract the duplicate branches into a helper, simplify the nesting and preserve the public contract."
+    ],
+    [
+      "rust-development",
+      "rustc reports E0502 when I mutate the collection while reading it. Explain the borrow and fix ownership."
+    ],
+    [
+      "security-audit",
+      "Inspect this handler for cross-tenant data exposure and untrusted input reaching a shell command."
+    ],
+    [
+      "shell-scripting",
+      "I need to iterate over filenames containing tabs and spaces in a portable bash loop without word splitting."
+    ],
+    [
+      "sql-optimization",
+      "EXPLAIN shows a sequential scan despite the composite index. How do I get Postgres to use it for this join?"
+    ],
+    ["accessibility-audit", "Audita el contraste y la navegación por teclado según WCAG."],
+    [
+      "data-analysis",
+      "Calcula el promedio por ciudad en este CSV con pandas y dibuja una gráfica."
+    ],
+    ["git-workflow", "Aidez-moi à annuler un commit git déjà publié sans réécrire l’historique."],
+    ["performance-profiling", "请分析服务的内存泄漏，比较两次堆快照并定位占用最大的对象。"],
+    ["mobile-android", "Androidで画面を回転すると入力した値が消える。状態を保存したい。"],
+    ["mobile-ios", "SwiftUIの画面で戻ると一覧の選択が消える。修正してください。"],
+    ["rust-development", "Corrige el error de préstamo en Rust sin copiar el vector entero."],
+    [
+      "database-migrations",
+      "Ajoute une colonne avec une migration réversible sans bloquer la table."
+    ],
+    [
+      "accessibility-audit",
+      "Make sure the icon buttons expose a meaningful label to assistive technology, even with the visible text removed."
+    ],
+    [
+      "api-design",
+      "Our API will soon have two different versions of the same resource. What should we return for deprecated routes?"
+    ],
+    [
+      "auth-security",
+      "Prevent a stolen session from being reused once the user signs out everywhere."
+    ],
+    [
+      "ci-pipelines",
+      "Restrict the release job to protected tags and require a passing test matrix before uploading anything."
+    ],
+    [
+      "code-review",
+      "A teammate sent this pull request. Look for correctness issues and put your main objections in priority order."
+    ],
+    [
+      "data-analysis",
+      "Which customers buy more than once? Group the purchases by account and show the distribution of repeat order counts."
+    ],
+    [
+      "database-migrations",
+      "We need to backfill millions of rows in a live table with no downtime, then enforce uniqueness."
+    ],
+    [
+      "debugging",
+      "Find the smallest sequence of actions that triggers this bug so the team can reproduce it reliably."
+    ],
+    [
+      "docker-deploy",
+      "Set up Compose so the backend waits for a healthy database container and keeps its files across restarts."
+    ],
+    [
+      "documentation-writing",
+      "Update our README to cover the new environment variables and the defaults for each setting."
+    ],
+    [
+      "frontend-ui",
+      "Design a polished dark dashboard with status cards and a responsive filter panel for the web."
+    ],
+    [
+      "git-workflow",
+      "How can I resolve a merge conflict without discarding the upstream changes or my edits?"
+    ],
+    [
+      "go-concurrency",
+      "Investigate why the Go worker pool hangs at shutdown and identify which goroutines have not returned."
+    ],
+    [
+      "graphql-api",
+      "What happens when a non-null field returns an error in a GraphQL response? Adjust the schema accordingly."
+    ],
+    [
+      "i18n-localization",
+      "Localize the checkout for Japanese customers, including dates and yen currency display."
+    ],
+    [
+      "kubernetes-ops",
+      "Stop this Kubernetes workload from being killed by the scheduler whenever traffic peaks."
+    ],
+    [
+      "logging-observability",
+      "Instrument the payment service with a Prometheus histogram for request duration, labeled by outcome."
+    ],
+    [
+      "machine-learning",
+      "Train a model to predict cancellations and compare it against a naive baseline on unseen customers."
+    ],
+    [
+      "mobile-android",
+      "On Android, the activity is recreated after the user changes the system language. Keep the current selection."
+    ],
+    [
+      "mobile-ios",
+      "The iOS app crashes on launch only on physical devices. Help me interpret the symbolicated report."
+    ],
+    [
+      "performance-profiling",
+      "Track down the CPU spike by profiling the hot method while the service handles a representative load."
+    ],
+    [
+      "python-testing",
+      "Turn the Python test into a parameterized suite covering empty, invalid and boundary values."
+    ],
+    [
+      "react-performance",
+      "Reduce the cost of rendering a few thousand React rows without changing which data users see."
+    ],
+    [
+      "refactoring",
+      "Eliminate repeated code in these two methods while keeping their observable behavior identical."
+    ],
+    [
+      "rust-development",
+      "Resolve this Rust compiler error without cloning the borrowed struct or using unsafe code."
+    ],
+    [
+      "security-audit",
+      "Audit this endpoint for access control mistakes which might let a customer read somebody else's orders."
+    ],
+    [
+      "shell-scripting",
+      "Quote each argument correctly in this script and preserve empty values when calling the child process."
+    ],
+    [
+      "sql-optimization",
+      "Speed up a slow report by removing redundant joins and choosing an index that supports the sort order."
+    ]
+  ],
+  "workflow": [
+    [
+      "bindery",
+      "Remove the blank pages from the PDF and join the remaining sections in this order."
+    ],
+    [
+      "spreadsheet-workshop",
+      "Repair the lookup formulas in this workbook and make a pivot by territory."
+    ],
+    [
+      "minutes",
+      "From this transcript of the planning meeting, identify decisions, owners and due dates."
+    ],
+    [
+      "briefing",
+      "Read the three studies and compare their findings in a report with inline citations."
+    ],
+    ["team-news", "Draft a short internal update on the office move for all employees."],
+    [
+      "voiceover",
+      "Turn the text of this introduction into spoken audio I can play before the show."
+    ],
+    [
+      "captions",
+      "Convert this recorded panel into a transcript with timestamps and speaker names."
+    ],
+    ["studio", "Design a print-ready poster using vector shapes and export it as SVG."],
+    ["palette", "Restyle this slide deck to use consistent heading sizes, fonts and theme colors."],
+    ["motion", "Compress this looping GIF so it is small enough to share in a chat."],
+    [
+      "browser-robot",
+      "Drive the checkout flow in Playwright and assert the success message appears."
+    ],
+    ["screen-grab", "Take a screenshot of just the desktop window that has focus."],
+    ["web-layout", "Implement a responsive pricing page that stacks its columns on small screens."],
+    ["web-speed", "Our Lighthouse score dropped. Diagnose the layout shift caused by the banner."],
+    [
+      "edge-publish",
+      "Put this static microsite on Cloudflare with a Worker for the feedback endpoint."
+    ],
+    ["app-publish", "Roll back the broken Render release and spin up a preview for the fix."],
+    ["function-publish", "Ship the handler as a Lambda behind an HTTP gateway on AWS."],
+    [
+      "review-replies",
+      "Use gh to list the unresolved reviewer threads on this PR and address each comment."
+    ],
+    ["build-repair", "Find why the Actions run on GitHub is red and repair the failed job."],
+    [
+      "incident-reader",
+      "Check whether the most common production exception in Sentry is from the new release."
+    ],
+    ["tool-server", "Expose our calculator as a typed tool through a local MCP server."],
+    [
+      "notebooks",
+      "Build an ipynb with a cell for each stage of the experiment and include the charts."
+    ],
+    [
+      "skill-author",
+      "Package our release checklist as a reusable agent skill with a clear description and triggers."
+    ]
+  ],
+  "negatives": [
+    "What are the rules for scoring a game of Go?",
+    "Tell me the difference between a python and a boa constrictor.",
+    "How can I remove rust from the chain on my bicycle?",
+    "Can I use a shell from the beach as a decoration in my aquarium?",
+    "Our dog won't fetch the ball. Describe a simple training routine.",
+    "How many service games are there in a typical set of tennis?",
+    "How do I prevent the screen on my porch from tearing?",
+    "What is the best temperature to render beef fat?",
+    "How much memory foam should a side sleeper buy?",
+    "How do I find a leak under the kitchen sink?",
+    "Suggest a title for a talk about React performance and bundle size.",
+    "Give me a mnemonic for the phrase 'SQL query optimization'.",
+    "Write a friendly email thanking the volunteers at the Kubernetes workshop.",
+    "Rewrite this sentence in the past tense: 'We deploy Docker containers.'",
+    "What does the abbreviation API stand for in the oil industry?",
+    "Spell the phrase 'GraphQL resolver' backwards.",
+    "Say 'GitHub Actions' in all caps.",
+    "Change 'Rust ownership and borrowing' to sentence case.",
+    "Which words in 'keyboard focus and screen readers' are nouns?",
+    "Please count the syllables in 'data analysis'.",
+    "I have a job interview at a company that uses Python. Help me decide what to wear.",
+    "Plan a birthday party for a friend who teaches machine learning.",
+    "Help me choose lunch for twenty people attending a database migration conference.",
+    "Does my voice sound tired after giving a presentation?",
+    "How do I read the expiration date on this carton?",
+    "Write a poem celebrating our GitHub reviewers.",
+    "Can I take a photo of the screen with my phone without glare?",
+    "Do you know a good physical exercise to improve focus?",
+    "What should I pack for a trip to the cloud forest?",
+    "Find a synonym for the word deployment.",
+    "I want to learn the keyboard. Should I start with piano lessons?",
+    "Suggest a name for a podcast about building web applications."
+  ]
+}

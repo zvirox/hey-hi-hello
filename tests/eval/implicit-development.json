@@ -1,0 +1,180 @@
+{
+  "engineering": [
+    [
+      "accessibility-audit",
+      "On tabbing through checkout the outline disappears and a blind shopper cannot tell which field has an error."
+    ],
+    [
+      "api-design",
+      "What status codes and error body should clients expect when a resource is missing or their request is malformed?"
+    ],
+    [
+      "auth-security",
+      "Users should stay signed in after closing the browser. Set up secure cookies and rotate the refresh token."
+    ],
+    [
+      "ci-pipelines",
+      "Run the linters and tests on every PR, reuse downloaded dependencies and block merging on failure."
+    ],
+    [
+      "code-review",
+      "Read this PR like a maintainer and flag correctness problems and any gaps in the test plan before I merge."
+    ],
+    [
+      "data-analysis",
+      "We've got a table of transactions. Plot the quarterly totals for each region, excluding blank values."
+    ],
+    [
+      "database-migrations",
+      "Move existing rows to the new column in batches without locking writes, then drop the old one."
+    ],
+    [
+      "debugging",
+      "Sometimes a freshly opened file is empty. Narrow this down to the first bad change and give me a minimal reproduction."
+    ],
+    [
+      "docker-deploy",
+      "Separate the builder from the runtime stage and leave compilers out of the final image."
+    ],
+    [
+      "documentation-writing",
+      "Give new contributors step by step instructions for getting the repo running locally, including prerequisites and common pitfalls."
+    ],
+    [
+      "frontend-ui",
+      "Make the pricing page adapt to narrow phones. The cards should stack and the main button should stay visible."
+    ],
+    [
+      "git-workflow",
+      "I lost two local commits after a hard reset. Bring them back onto a new branch."
+    ],
+    [
+      "go-concurrency",
+      "A sender blocks forever when the receiver returns early. Let the goroutine stop when the context is cancelled."
+    ],
+    [
+      "graphql-api",
+      "Each field resolver issues a round trip for each parent. Can we use a data loader and batch these lookups?"
+    ],
+    [
+      "i18n-localization",
+      "Make our messages work in several locales with different plural rules and right-to-left scripts."
+    ],
+    [
+      "kubernetes-ops",
+      "Roll the workload out using kubectl without dropping requests while the new pods start."
+    ],
+    [
+      "logging-observability",
+      "I need to follow a single request across microservices. Propagate a trace id and include it in every log line."
+    ],
+    [
+      "performance-profiling",
+      "Resident memory climbs every hour even when traffic stops. Measure what's still holding onto objects."
+    ],
+    [
+      "python-testing",
+      "Parametrize this Python test over good and bad inputs and replace requests.get with a fake."
+    ],
+    [
+      "react-performance",
+      "Every change to the parent makes all the children render. Find expensive updates with React devtools."
+    ],
+    [
+      "refactoring",
+      "Split up this huge method and untangle the nested conditionals without altering what callers see."
+    ],
+    [
+      "rust-development",
+      "The borrow checker says a reference outlives the value. Help me untangle the lifetimes."
+    ],
+    [
+      "security-audit",
+      "Check whether someone can fetch a different customer's invoice just by changing the ID in the URL."
+    ],
+    [
+      "shell-scripting",
+      "Walk all the files with a POSIX sh loop, preserving spaces and literal asterisks in paths."
+    ],
+    [
+      "sql-optimization",
+      "This join reads millions of rows and times out. Inspect the execution plan and suggest a covering index."
+    ],
+    ["mobile-ios", "Wire a navigation stack in Swift so tapping a result pushes a detail view."],
+    [
+      "mobile-android",
+      "On Android the form empties when the phone rotates. Preserve the user's input across configuration changes."
+    ],
+    [
+      "machine-learning",
+      "Evaluate a binary classifier on unseen examples. Compute precision and recall and check for label leakage."
+    ]
+  ],
+  "workflow": [
+    ["bindery", "Take pages 2 through 6 from the PDF and append them to the other document."],
+    [
+      "spreadsheet-workshop",
+      "Put a lookup formula in every row of the workbook and freeze the header."
+    ],
+    ["minutes", "Summarize what we agreed in the planning meeting and who owns each follow-up."],
+    [
+      "briefing",
+      "Survey the literature on four-day weeks and cite the original studies in a short report."
+    ],
+    [
+      "team-news",
+      "Write a company-wide update for coworkers covering what shipped and our priorities for next month."
+    ],
+    ["voiceover", "Read this passage aloud and save it as an mp3."],
+    [
+      "captions",
+      "Turn this recorded conversation into a timestamped transcript with a new label whenever the speaker changes."
+    ],
+    ["studio", "Draw a print-ready poster with vector shapes and large lettering."],
+    ["palette", "Unify the fonts and colors across this slide deck."],
+    ["motion", "Make a looping reaction GIF for our chat channel."],
+    [
+      "browser-robot",
+      "Drive Chromium through the checkout flow and assert that the confirmation appears."
+    ],
+    ["screen-grab", "Take a screenshot of just the foreground window and save the image."],
+    [
+      "web-layout",
+      "Design a responsive landing page for my new web app with a pricing section and a signup form."
+    ],
+    ["edge-publish", "Ship this static web project to Cloudflare with a preview URL."],
+    ["review-replies", "Use gh to address the outstanding feedback on the open PR."],
+    [
+      "build-repair",
+      "Inspect the failing checks on this pull request, read the job logs and fix the CI failure."
+    ],
+    ["incident-reader", "Look up recent unhandled exceptions for this service in Sentry."],
+    [
+      "tool-server",
+      "Build an MCP integration for our calendar with a tool for listing upcoming events."
+    ],
+    ["notebooks", "Turn this Python analysis into an interactive notebook with cells I can rerun."]
+  ],
+  "negatives": [
+    "Write a funny wedding toast about two database administrators who met during a migration.",
+    "My browser is open but I am going to lunch. What should I order at the cafe?",
+    "I bought an old iron skillet. Will the rust affect how it cooks?",
+    "Can you explain the rules for passing a turn in the board game Go?",
+    "My screen door keeps sticking in its frame. Can I fix it without replacing the hinges?",
+    "Write a haiku about a request travelling across microservices.",
+    "How many vowels are in the phrase 'review the pull request'?",
+    "An artist used a palette of pastels for her painting. What would be a good title?",
+    "Give me an icebreaker for a group of Python developers at a retreat.",
+    "What does a weather forecast of a forty percent chance of rain mean?",
+    "I spilled tea on the printed spreadsheet. How do I dry the paper?",
+    "My hiking boots have lost their grip. How do I get better traction?",
+    "Is it OK to wear a suit to a casual team meeting?",
+    "How do I remove the shell from a hard boiled egg cleanly?",
+    "Write a birthday wish for a friend who teaches web design.",
+    "The room is noisy during a recording. Which curtains are good for sound absorption?",
+    "A branch broke off our apple tree. Will it grow back?",
+    "Do I need to keep a paper ticket after my train has arrived?",
+    "My passport expires in June. How many months are there until then from February?",
+    "Tell me a bedtime story about a little robot exploring a cloud."
+  ]
+}

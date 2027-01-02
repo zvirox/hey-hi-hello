@@ -5,6 +5,40 @@ Use this guide for the source checkout. The verification log records
 [local checks](VERIFICATION.md#v2-p7-release-validation-on-linux).
 The [roadmap](PLAN.md) tracks the outstanding gates.
 
+## V2 stable release hold
+
+The [V2-P8 review](VERIFICATION.md#v2-p8-release-review) covers frozen
+source at `963b572`. The [current quality and startup results](VERIFICATION.md#workflow-selection-and-json-startup)
+still require a **release hold**. On the repeated release set, enhanced
+and hybrid passed the absolute gates with 23/27 and 24/27 hits and
+required selections respectively. Both eliminated the two prohibited
+selections. The default baseline still selects two prohibited skills.
+
+Hybrid validation reached 55/64 precision, 55/80 Hit@3 and 46/78 required
+recall, with 1/32 negative activations and no prohibited selections.
+Require 68/80 hits and 67/78 required selections and a separately
+authored blind evaluation before promotion. Check the absolute PASS or
+HOLD line as well as the regression comparison. The tighter adaptive
+startup targets remain open.
+
+The index retains its version 2 envelope. Tokenizer revision 2 refreshes
+older stems on a normal scan. A rollback can ignore or regenerate them.
+No configuration migration or manual cache removal is required.
+
+The package still carries version 1.3.1. Keep the release workflow idle. A green CI run alone cannot confirm host menus,
+desktop token usage or ranking quality.
+
+Before tagging 2.0.0, review the [open items](PLAN.md#v2-p8--v2-stable-release-200)
+with the maintainer. Record the candidate commit, channel, supported
+capabilities and any required migrations. Keep hybrid experimental while
+its quality targets are unmet. If routing changes, use development data
+for tuning and reserve independent prompts for the next release decision.
+
+For an approved candidate, align the package and lockfile versions, entry
+stamp and npx pin. Update the changelog and run the full matrix on that
+revision. Recheck the artifact digest and host results before publication.
+The current 1.3.1 reports cannot establish provenance for a future version.
+
 ## Reproduce the checks
 
 Use a clean checkout with Node 24 and npm. Run these commands from the project root.
@@ -39,6 +73,15 @@ SHA-512 value to check the pair independently. Each successful run writes
   model preview and lexical fallback. It removes hooks and the package,
   preserves an unrelated Codex hook and project skill, then exercises
   1.3.0 → candidate → 1.3.0 with refresh and cleanup.
+- The candidate's `agents --json` must distinguish four automatic adapters
+  and one manual entry before setup, after registration and after removal.
+  The drill also checks Codex trust and OpenCode verification capabilities.
+- A test-only preload stops a child with exit 71 after moving a synthetic
+  skill and before the vault manifest is updated. Recovery must identify
+  the stale lock, preview a commit without changing the journal, apply that
+  operation and restore the text and binary files exactly. The final vault
+  must be empty, unlocked and free of pending transactions. The preload
+  stays outside the npm package.
 - The temporary profile uses custom `CODEX_HOME` for hooks and `XDG_CONFIG_HOME`
   for the OpenCode plugin. These checks do not relocate the global skill roots.
 - An in-process guard blocks TCP connects, UDP sends and fetch in the direct

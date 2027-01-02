@@ -58,6 +58,11 @@ machine running `agents`. A configured hook can still require trust, a
 restart or an upgrade. Tool-event support in a host does not mean that
 the installed adapter consumes those events.
 
+The [December 31 follow-up](VERIFICATION.md#package-vault-and-clients)
+rechecked discovery and restoration on all five clients, including Grok
+Build 3.36.4. The table below retains the versions used to establish the
+original activation capabilities.
+
 | Host and references | Discovery and native invocation | Automatic context | Tool observation and verification |
 | --- | --- | --- | --- |
 | Claude Code 2.1.353 · [skills](https://code.claude.com/docs/en/skills) · [hooks](https://code.claude.com/docs/en/hooks) | `SKILL.md`, `/skill-name` | `UserPromptSubmit` stdout | Host supports `PostToolUse`. Router reports `not_verifiable`. |
@@ -97,6 +102,25 @@ selecting the skill. Send a task that matches a known fixture and check
 whether the generated rank command ran.
 Check the selected ID against the same task passed to `rank --stdin --json`.
 A startup file read alone cannot establish that the entry ran.
+
+### Check Grok Build startup discovery
+
+The opt-in [Linux probe](../tests/hosts/grok-visibility.py) takes the
+absolute path to an extracted Grok Build AppImage's `AppRun`. It needs
+Python 3, Linux inotify, Xvfb, xauth and a session bus. Build the CLI,
+then use a private display and fresh D-Bus session.
+
+```sh
+npm run build
+xvfb-run -a dbus-run-session -- python3 tests/hosts/grok-visibility.py /absolute/path/to/squashfs-root/AppRun
+```
+
+Each 16-second launch gets a fresh user data directory. A router entry
+must be read every time and a control outside the skills root must stay
+unread. A synthetic specialist must be read before vaulting and after
+restoration, with no access to the vaulted copy in between. File reads
+establish startup discovery only. The signed-in [slash menu check](#check-the-grok-build-entry)
+and evidence of invocation remain separate.
 
 ### Repeatable event checks
 

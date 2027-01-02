@@ -1,10 +1,10 @@
 # Blood project intelligence for Hey Hi Hello
 
-**Design for review · 2 January 2027 · Option C with hybrid learning**
+**Approved design · 2 January 2027 · Option C with hybrid learning**
 
-The maintainer chose project-aware routing, a Blood algorithm and hybrid learning. Explicit feedback carries the most weight. Verified behavioral evidence is optional and stays within the project. This draft proposes the interfaces, defaults, model, thresholds and rollout below. Approval of the direction leaves those details open for review.
+The maintainer chose project-aware routing, a Blood algorithm and hybrid learning. Explicit feedback carries the most weight. Verified behavioral evidence is optional and stays within the project. The maintainer approved the design and the C0–C6 sequence on 2 January 2027.
 
-This is a design and proposed sequence of work. The [adaptive routing roadmap](../../PLAN.md#adaptive-routing-plan), feature freeze, default package and live hosts stay unchanged. No phase below is marked implemented.
+The [roadmap](../../PLAN.md#blood-project-intelligence) records current status. Implementation starts with C0 measurement and a disposable C1 prototype. Production routing, native distribution, project indexing and personal learning remain gated.
 
 ## Recommendation
 
@@ -17,7 +17,7 @@ Two results decide whether to proceed. The algorithm must recover useful skills 
 | Accuracy gap and alternatives | [Evidence](#evidence-and-success-criteria) and [approaches](#approaches-considered) |
 | What the engine can see and return | [Routing](#routing-and-trust-boundaries) and [decision rule](#decision-rule-and-adaptive-inference) |
 | What the engine remembers | [Hybrid learning](#hybrid-learning-and-reversal) and [privacy](#privacy-and-lifecycle) |
-| Cost, order of work and reversibility | [Phasewise proposal](#proposed-phasewise-implementation-plan), [acceptance](#acceptance-protocol) and [rollback](#failure-and-rollback-decisions) |
+| Cost, order of work and reversibility | [Phase plan](#phasewise-implementation-plan), [acceptance](#acceptance-protocol) and [rollback](#failure-and-rollback-decisions) |
 
 ## What the user should experience
 
@@ -194,9 +194,9 @@ Use [private state primitives](../../../src/private-state.ts) for ownership chec
 - **Proposed manual deadline.** Budget 1,500 ms from CLI entry through response for the experimental adaptive path. Reserve the final 100 ms for validated fallback and output. The 50 ms Blood allowance covers process startup, transfer and both scoring passes in total, excluding time awaiting optional inference. Limit a semantic worker to the smaller of the remaining work budget and 1,200 ms. Kill late workers and ignore partial or late replies. If synchronous I/O prevents a hard bound, isolate it under a supervising parent and include that startup cost in the benchmark. The existing explicit hybrid deadline is unchanged. These are cancellation ceilings. The p95 goals remain stricter.
 - Proposed user controls are `intelligence status`, `enable`, `pause`, `feedback`, `undo`, `forget` and `disable`. A manual `rank --strategy adaptive --json` would report the actual path, evidence, fallback and an opt-in receipt. Feedback must be initiated through a trusted user action. Do not infer consent from a model-generated command. Exact CLI syntax remains a design detail.
 
-## Proposed phasewise implementation plan
+## Phasewise implementation plan
 
-The C labels order this proposal. They do not renumber the existing P1–P7 roadmap. P2/P3 diagnostics can proceed under the current scope. The Blood experiment and P4–P6 integration need an explicit scope decision after design review. The current release hold stays in force.
+The C phases complement the existing P1–P7 roadmap. C0 and C1 run alongside P2/P3 diagnostics. Production integration requires a separate scope decision. The release hold remains in force.
 
 | Phase | Depends on | Deliverable and work | Evidence to advance |
 | --- | --- | --- | --- |
@@ -249,4 +249,4 @@ Use the existing 112-prompt validation set without inventing project context, fe
 | Behavior causes drift or unsupported attribution | Disable behavioral credit, recompute from explicit feedback and invalidate old receipts. |
 | Model, helper or state becomes unavailable | Fall back with a reason. Retain explicit controls, trust and budgets. Permit complete removal of the new project state without touching installed skills or the existing vault. |
 
-**Review decision.** Approve or revise the proposed boundaries, phase order and gates before incorporating them into the roadmap. The first implementation planning step would cover C0 and a disposable C1 only, with later phases gated by measurements. The builder can choose file layout, internal data structures, test framework adapters and benchmark scripts within these contracts.
+**Review decision.** Approved for the [C0 and C1 implementation plan](../plans/2027-01-02-blood-intelligence-c0-c1.md). The acceptance criteria still govern all later work.

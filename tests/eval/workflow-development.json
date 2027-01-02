@@ -1,0 +1,135 @@
+{
+  "skills": {
+    "orbit-review": "Reply to code review comments and address feedback on an Orbit pull request. Use Orbit for review threads on the current branch.",
+    "orbit-pipeline": "Investigate failed Orbit checks on changes, read job logs and repair CI failures. Run Orbit jobs to verify fixes.",
+    "orbit-deploy": "Publish a new version with Orbit releases and monitor deployment status.",
+    "folio-capture": "Capture notes into Folio pages, organize conversations in the Folio knowledge base and save decisions on a project page.",
+    "folio-analysis": "Research topics across multiple Folio documents, synthesize sources and prepare reports and comparisons with citations.",
+    "folio-meetings": "Prepare Folio meeting agendas with research and background material for attendees.",
+    "folio-planning": "Turn Folio requirements into an implementation plan with milestones, tasks and tracking.",
+    "display": "Take a screenshot of a desktop, monitor, the active window or a selected region, including other applications.",
+    "navigation": "Control a real browser from a terminal with selectors. Automate web navigation, fill forms and extract data.",
+    "web-checks": "Test a local web application in a browser, capture screenshots and inspect console errors during functional tests.",
+    "visual-direction": "Set the visual direction of an interface, refine typography, layout and visual hierarchy to improve UI design.",
+    "generative": "Create generative art using code, seeded randomness, geometry and procedural drawing."
+  },
+  "tasks": [
+    [
+      "orbit-pipeline",
+      "Investigate Orbit job failures on this pull request. Leave the review comments alone.",
+      "orbit-review"
+    ],
+    ["orbit-pipeline", "Why are Orbit checks red? The review comments can wait.", "orbit-review"],
+    [
+      "orbit-pipeline",
+      "Orbit review threads are already resolved. Fix failed CI checks on this branch.",
+      "orbit-review"
+    ],
+    [
+      "orbit-pipeline",
+      "On Orbit the job failed again after code review. Read the logs and find the broken step.",
+      "orbit-review"
+    ],
+    [
+      "orbit-review",
+      "Reply to review comments in Orbit. Leave failed job checks alone.",
+      "orbit-pipeline"
+    ],
+    ["orbit-review", "Address Orbit pull request feedback. CI is green now.", "orbit-pipeline"],
+    [
+      "orbit-review",
+      "Orbit checks passed, please resolve the remaining review threads.",
+      "orbit-pipeline"
+    ],
+    [
+      "orbit-deploy",
+      "Publish the new version with Orbit releases and watch deployment status.",
+      "orbit-pipeline"
+    ],
+    [
+      "folio-analysis",
+      "Compare the different Folio pages about our cancellation policy and summarize the discrepancies.",
+      "folio-capture"
+    ],
+    [
+      "folio-analysis",
+      "Gather multiple Folio notes about hiring into a research brief with citations.",
+      "folio-capture"
+    ],
+    [
+      "folio-analysis",
+      "Read across the Folio knowledge base and compare what our project pages say about the deadline.",
+      "folio-capture"
+    ],
+    [
+      "folio-analysis",
+      "Research pricing across several Folio documents for a report with source links.",
+      "folio-meetings"
+    ],
+    [
+      "folio-capture",
+      "Save these decisions in the Folio knowledge base as a project page.",
+      "folio-analysis"
+    ],
+    [
+      "folio-capture",
+      "Capture today's conversation as a Folio wiki entry and link to the research report.",
+      "folio-analysis"
+    ],
+    [
+      "folio-meetings",
+      "Draft a Folio agenda and send the attendees material to read before our meeting.",
+      "folio-analysis"
+    ],
+    [
+      "folio-planning",
+      "Turn Folio requirements into an implementation plan with tasks and milestones.",
+      "folio-analysis"
+    ],
+    [
+      "display",
+      "Grab a screenshot of my entire desktop including the browser window.",
+      "web-checks"
+    ],
+    ["display", "Capture the selected region of my monitor as an image.", "web-checks"],
+    [
+      "navigation",
+      "From the terminal launch a real browser and fill in the form on this website.",
+      "web-checks"
+    ],
+    [
+      "navigation",
+      "Automate the browser to navigate through the pages and extract data into a file.",
+      "web-checks"
+    ],
+    [
+      "web-checks",
+      "Test the local web application and check browser console errors when the modal appears.",
+      "navigation"
+    ],
+    [
+      "visual-direction",
+      "Give the interface a distinctive look by improving the typography and visual hierarchy.",
+      "web-checks"
+    ],
+    [
+      "visual-direction",
+      "Rethink the design of the settings UI so it looks polished and intentional.",
+      "navigation"
+    ],
+    [
+      "generative",
+      "Make a piece of art from a field of particles driven by seeded randomness.",
+      "visual-direction"
+    ],
+    ["generative", "Draw procedural geometric patterns on a canvas with code.", "visual-direction"]
+  ],
+  "negatives": [
+    "What's an easy way to teach a child about the orbit of a planet?",
+    "How do I store a folio of antique maps?",
+    "Give me a rhyme for visual hierarchy.",
+    "Do not fix the Orbit job failures.",
+    "Write a pun about capturing the active window.",
+    "Translate “research across multiple Folio documents” into Greek."
+  ]
+}

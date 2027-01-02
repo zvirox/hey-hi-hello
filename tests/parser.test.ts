@@ -9,6 +9,45 @@ import {
 } from "../src/parser.js";
 
 describe("parseSkillContent", () => {
+  it("keeps simple headers equivalent to full YAML including quoted Unicode and CRLF", () => {
+    for (const header of [
+      'name: stream-tools\ndescription: "Handle events: ⚡ café — 入力 #2"\ntags: [C++, data-io, cli2]',
+      'name: "yes"\ndescription: Prepare CLI docs.\ntags: cli, docs\ncategory: API',
+      'name: "false"\ndescription: "true"\ntags: [one, two, three]',
+      "name: simple\ndescription: Compile HTTP endpoints\ntags: [on, off, yes, no]",
+    ]) {
+      for (const newline of ["\n", "\r\n"]) {
+        const parse = (extra: string) => {
+          const result = parseSkillContent(
+            `---\n${extra}${header}\n---\nBody`.replaceAll("\n", newline),
+          );
+          if (!result.ok) throw new Error(result.reason);
+          const { id, name, description, tags, category, extraFrontmatter } = result.value;
+          return { id, name, description, tags, category, extraFrontmatter };
+        };
+        // The comment forces a full YAML parse without changing its meaning.
+        expect(parse("")).toEqual(parse("# header\n"));
+      }
+    }
+  });
+
+  it("delegates implicit types, comments, escaped strings and aliases to YAML", () => {
+    for (const name of ["False", "NULL", "true", "0.25", "[]"]) {
+      expect(parseSkillContent(`---\nname: ${name}\ndescription: value\n---\n`).ok).toBe(false);
+    }
+    expect(
+      parseSkillContent(
+        '---\nname: alpha # note\ndescription: "line\\nbreak"\ntags: [true, 01, NULL]\n---\n',
+      ),
+    ).toMatchObject({
+      ok: true,
+      value: { name: "alpha", description: "line\nbreak", tags: ["true", "1", "null"] },
+    });
+    expect(
+      parseSkillContent('---\nname: &label sample\ndescription: *label\ntags: ["a,b", c]\n---\n'),
+    ).toMatchObject({ ok: true, value: { description: "sample", tags: ["a,b", "c"] } });
+  });
+
   it("strips a UTF-8 BOM before reading frontmatter", () => {
     const content = "\uFEFF---\nname: bom-skill\ndescription: works with a BOM\n---\nbody\n";
     const result = parseSkillContent(content);

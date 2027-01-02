@@ -1,0 +1,190 @@
+{
+  "skills": [
+    [
+      "bindery",
+      "Split and merge PDF files, extract tables, add watermarks and check print layout.",
+      "Combine the two PDFs into a single file and keep the cover at the front."
+    ],
+    [
+      "spreadsheet-workshop",
+      "Edit Excel workbooks, fix formulas and generate pivot tables in XLSX.",
+      "Why does my Excel sheet show a circular reference when I change this formula?"
+    ],
+    [
+      "minutes",
+      "Convert team meeting notes to decisions and assigned action items.",
+      "Make a list of action items and owners from yesterday's meeting notes."
+    ],
+    [
+      "briefing",
+      "Research and synthesize multiple sources into a cited comparison report.",
+      "Compare these three research papers in a short report with citations."
+    ],
+    [
+      "team-news",
+      "Draft employee announcements, internal newsletters and company status updates.",
+      "Turn the release notes into a monthly newsletter for our staff."
+    ],
+    [
+      "voiceover",
+      "Produce spoken narration with a text-to-speech engine.",
+      "Read my paragraph aloud and save the narration as an MP3."
+    ],
+    [
+      "captions",
+      "Transcribe an interview recording, label speakers and time the subtitles.",
+      "I need timed subtitles for a recording of our two speakers."
+    ],
+    [
+      "studio",
+      "Create vector illustrations and posters for print using SVG.",
+      "Draw a lighthouse as an SVG illustration for a book cover."
+    ],
+    [
+      "palette",
+      "Apply a consistent color palette, type scale and theme to presentation slides.",
+      "Restyle these slides with a consistent palette for our keynote."
+    ],
+    [
+      "motion",
+      "Create animated GIFs for messaging apps and optimize looping animations.",
+      "Can you export this reaction as a looping GIF that fits in a chat message?"
+    ],
+    [
+      "browser-robot",
+      "Automate user journeys in a real browser using Playwright selectors and assertions.",
+      "Use Playwright to fill out the checkout and assert that a receipt appears."
+    ],
+    [
+      "screen-grab",
+      "Capture a screenshot of the active desktop window or a selected region.",
+      "Take a screenshot of just this window without my other apps."
+    ],
+    [
+      "web-layout",
+      "Build responsive websites with semantic HTML, CSS and accessible page layouts.",
+      "On my website the navigation overlaps the heading in narrow viewports. Adjust the CSS."
+    ],
+    [
+      "web-speed",
+      "Measure browser performance, layout shifts and slow first paint with Lighthouse.",
+      "Check why Lighthouse reports a large cumulative layout shift on the product page."
+    ],
+    [
+      "edge-publish",
+      "Deploy static sites and edge functions on Cloudflare Pages and Workers.",
+      "Publish this site on Cloudflare Pages and attach my domain."
+    ],
+    [
+      "app-publish",
+      "Release web projects to Render, including preview environments and rollbacks.",
+      "Create a preview environment for this web service on Render."
+    ],
+    [
+      "function-publish",
+      "Publish a serverless application to AWS Lambda and configure its API Gateway.",
+      "Ship the Python handler to Lambda with an HTTP endpoint."
+    ],
+    [
+      "review-replies",
+      "Resolve pull request review comments using the GitHub CLI.",
+      "Walk through the open review threads on my GitHub pull request and address the comments."
+    ],
+    [
+      "build-repair",
+      "Diagnose failed GitHub Actions jobs and repair broken CI workflows.",
+      "The Actions checks for my PR are red. Find which step failed and fix it."
+    ],
+    [
+      "incident-reader",
+      "Inspect Sentry events, exception reports and error spikes in production.",
+      "Look up the latest production exception in Sentry and tell me its frequency."
+    ],
+    [
+      "tool-server",
+      "Implement MCP servers and expose typed tools to a model over stdio.",
+      "Expose the weather lookup function as a tool through a new MCP server."
+    ],
+    [
+      "notebooks",
+      "Create a Jupyter notebook with runnable Python cells for an experiment.",
+      "Put my Python example into a new ipynb file with a separate cell for each step."
+    ],
+    [
+      "translations",
+      "Localize mobile app strings, handle plural rules and format dates for different locales.",
+      "The French translation needs separate singular and plural forms for our item count."
+    ],
+    [
+      "api-contracts",
+      "Model REST resources, pagination, route versioning and HTTP response codes.",
+      "Which HTTP status should this REST endpoint return when a client submits a duplicate?"
+    ],
+    [
+      "identity",
+      "Protect sign-in, authentication tokens and browser sessions with OAuth and PKCE.",
+      "We need a safe way to rotate the refresh token after OAuth login."
+    ],
+    [
+      "query-plans",
+      "Optimize SQL joins in PostgreSQL by interpreting EXPLAIN ANALYZE plans.",
+      "Explain a slow sequential scan on PostgreSQL and suggest a cheaper join."
+    ],
+    [
+      "alerts",
+      "Configure Prometheus metrics, alerts, tracing and service dashboards.",
+      "Send an alert in Prometheus when the error rate stays high for ten minutes."
+    ],
+    [
+      "experiment-design",
+      "Evaluate machine learning classifiers and prevent training data leakage.",
+      "Our classifier looks perfect in training. How should we split the data for an honest evaluation?"
+    ],
+    [
+      "container-builder",
+      "Create efficient Dockerfiles and troubleshoot image builds.",
+      "Shrink the Docker image by dropping compilers from the final stage."
+    ],
+    [
+      "cluster-admin",
+      "Operate Kubernetes deployments, pods and service health probes.",
+      "Set an initial delay for the readiness probe in our Kubernetes manifest."
+    ],
+    [
+      "inclusive-web",
+      "Audit keyboard navigation, WCAG contrast and screen reader behavior.",
+      "Check if keyboard users can escape this modal and if focus returns to the button."
+    ],
+    [
+      "skill-author",
+      "Write a reusable agent skill with SKILL.md frontmatter, triggers and workflows.",
+      "Create a skill that helps an agent prepare a weekly summary. Include the YAML header."
+    ]
+  ],
+  "negatives": [
+    "How should I store pea pods to keep them fresh after picking?",
+    "Is a cluster of wild mushrooms a sign that the lawn needs water?",
+    "How do I keep my voice steady while I give a speech at a wedding?",
+    "What is the best way to render duck fat at home?",
+    "How should I deal with the pressure of giving a talk to a large audience?",
+    "Does the word canvas have a plural form?",
+    "I need a quiet room for a team meeting. Which chairs should I choose?",
+    "What size frame fits a print with a wide white border?",
+    "What should I take to my first drawing class besides a sketch pad?",
+    "How do I organize the paperback books on a narrow shelf?",
+    "Which paint should I use to protect wooden window frames?",
+    "How do I clean the glass on a laptop screen?",
+    "My food probe reads too low in boiling water. Is it broken?",
+    "Which notes should I sing to warm up before a recording session?",
+    "How do I recover my voice after a long interview?",
+    "What is an easy way to remember the order of the planets?",
+    "Suggest a birthday toast for an engineer who loves SQL.",
+    "Count the letters in 'GitHub Actions workflow'.",
+    "Give me a rhyme for the word deployment.",
+    "Suggest a joke about REST endpoints for a developer meetup.",
+    "What is the best way to store seeds in paper envelopes?",
+    "What does my airport boarding group mean?",
+    "I need an extra set of keys for my apartment.",
+    "Can you help me label boxes for a move across town?"
+  ]
+}

@@ -10,6 +10,7 @@ import { type HookChange, HookSettingsError } from "./hook-settings.js";
 import { MAX_SKILL_BYTES } from "./parser.js";
 import { backupPathWithStamp } from "./private-state.js";
 import type { AgentType } from "./types.js";
+import { packageVersion } from "./version.js";
 
 import type { HookAgent } from "./adapters/types.js";
 
@@ -138,20 +139,7 @@ const VERSION_PLACEHOLDER = "{{HEY_HI_HELLO_VERSION}}";
 const DEFAULT_INVOCATION_PATTERN =
   /\bnpx(?:\.cmd)?[ \t]+(?:(?:-y|--yes)[ \t]+)?hey-hi-hello(?:@[^\s]+)?(?=\s|$)/g;
 
-let cachedPackageVersion: string | undefined;
-
-/** This package's own version, from its package.json (works from src/ and dist/). */
-export function packageVersion(): string {
-  if (cachedPackageVersion !== undefined) return cachedPackageVersion;
-  try {
-    const raw = fs.readFileSync(fileURLToPath(new URL("../package.json", import.meta.url)), "utf8");
-    const parsed = JSON.parse(raw) as { version?: unknown };
-    cachedPackageVersion = typeof parsed.version === "string" ? parsed.version : "0.0.0";
-  } catch {
-    cachedPackageVersion = "0.0.0";
-  }
-  return cachedPackageVersion;
-}
+export { packageVersion };
 
 /**
  * Bind generated installs to this Node runtime and this package. The host

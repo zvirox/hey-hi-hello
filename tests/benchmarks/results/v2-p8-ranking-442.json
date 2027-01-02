@@ -1,0 +1,96 @@
+{
+  "schema": 1,
+  "baseline": "963b572",
+  "date": "2026-12-31",
+  "unit": "ms",
+  "candidate": "V2-P8 development ranking follow-up",
+  "node": "v26.15.0",
+  "os": "linux 7.4.0-6-cachyos x64",
+  "cpu": "11th Gen Intel(R) Core(TM) i5-1155G7 @ 2.50GHz",
+  "parallelism": 8,
+  "memoryMiB": 11700,
+  "skills": 442,
+  "fixtureBytes": 112657,
+  "lexical": {
+    "coldCli": {
+      "n": 10,
+      "p50": 160.74,
+      "p95": 208.43,
+      "p99": 208.43,
+      "empty": 5
+    },
+    "warmCli": {
+      "n": 10,
+      "p50": 88.03,
+      "p95": 92.56,
+      "p99": 92.56,
+      "empty": 5
+    },
+    "rebuild": {
+      "n": 10,
+      "p50": 37.39,
+      "p95": 91.99,
+      "p99": 91.99
+    },
+    "warm": {
+      "n": 50,
+      "p50": 17.37,
+      "p95": 21.61,
+      "p99": 22.59,
+      "empty": 21
+    },
+    "rankOnly": {
+      "n": 50,
+      "p50": 10.1,
+      "p95": 12.69,
+      "p99": 18.32,
+      "empty": 21
+    },
+    "hooks": {
+      "n": 20,
+      "p50": 129.98,
+      "p95": 153.85,
+      "p99": 155.94,
+      "empty": 0
+    },
+    "indexBytes": 288884,
+    "peakRssMiB": 227.7
+  },
+  "hybrid": {
+    "model": "sentence-transformers/all-MiniLM-L6-v2",
+    "revision": "1110a243fdf4706b3f48f1d95db1a4f5529b4d41",
+    "tokenizer": "@huggingface/tokenizers@0.2.0:wordpiece-256",
+    "pooling": "masked-mean-l2:onnxruntime-web@1.22.0",
+    "dimensions": 384,
+    "loadMs": 549.85,
+    "cold": {
+      "n": 3,
+      "p50": 17034.41,
+      "p95": 18133.13,
+      "p99": 18133.13,
+      "empty": 2
+    },
+    "warm": {
+      "n": 50,
+      "p50": 65.97,
+      "p95": 76.77,
+      "p99": 88.18,
+      "empty": 17
+    },
+    "rebuildMs": 16424.68,
+    "vectorBytes": 3605390,
+    "modelBytes": 102250131,
+    "peakRssMiB": 713.6
+  },
+  "hybridCli": {
+    "revision": "1110a243fdf4706b3f48f1d95db1a4f5529b4d41",
+    "rebuildMs": 16727.64,
+    "warm": {
+      "n": 20,
+      "p50": 662.99,
+      "p95": 684.08,
+      "p99": 728.48,
+      "empty": 8
+    }
+  }
+}

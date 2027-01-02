@@ -131,6 +131,44 @@ is written to disk or sent anywhere, and enabling either switch only makes
 Hybrid always uses enhanced lexical analysis, including during fallback.
 Hooks use the configured lexical mode regardless of strategy.
 
+### Trying enhanced lexical ranking in the source build
+
+Set `lexical_mode` in your existing `ranking` section to try the new
+technical vocabulary without downloading a model.
+
+```yaml
+ranking:
+  lexical_mode: enhanced
+```
+
+For example, “Our pods fail the probe” can surface a skill tagged
+`k8s` when there is a single clear match. Look for `Related terms` in
+the ranking reason. Skills without tags can also qualify through their
+descriptions. `Requested operation` identifies a tool that the request
+names as a target and the skill explicitly supports. These signals
+can raise an otherwise weak result to a supporting score of
+55. A higher `minimum_score` still applies. Ambiguous tags can leave the
+request unanswered. Enhanced mode also filters quoted text in literal
+edits and incidental topics in some English writing requests. For example,
+a title for a talk about React can omit React from the retrieval query.
+A separate instruction to debug the component still contributes evidence.
+The [intent experiment](VERIFICATION.md#adaptive-routing-p1-and-p2) can also
+use a directed request and independent metadata evidence. It adds no
+configuration key. Explicit skill IDs, exclusions and budgets still apply.
+
+Unreleased enhanced and hybrid builds also filter some declined tasks
+and quoted translation inputs. A longer request that matches just two
+description words of a tagged skill needs additional evidence to qualify.
+A shared product can have separate workflows for comments and build
+failures. Enhanced and hybrid modes can distinguish a request to fix
+checks from a request to reply to review comments. Clear refusals and
+completed steps can be filtered from the task. Use explicit skill IDs for
+guaranteed exclusions. Check `rank --json` for the reason behind a selection.
+
+To restore default routing, set `lexical_mode: baseline` and use the
+lexical strategy. See the [quality review](VERIFICATION.md#workflow-selection-and-json-startup)
+before enabling the experiment in hooks.
+
 ### OpenCode pilot settings
 
 The [catalog controls](CLI.md#opencode-preview) read the user config.

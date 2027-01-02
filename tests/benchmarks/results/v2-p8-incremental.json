@@ -1,0 +1,469 @@
+{
+  "schema": 1,
+  "date": "2027-01-01",
+  "candidate": "V2-P8 adaptive routing P2 and P3",
+  "unit": "ms",
+  "method": "Linux synthetic inventories. Before uses P2 lexical changes without the incremental index. Both use the same scale harness. Full warm runs use 50 prompts. Short runs use every fifth prompt. Hybrid uses 20 prompts.",
+  "before": [
+    {
+      "node": "v26.15.0",
+      "os": "linux 7.4.0-6-cachyos x64",
+      "cpu": "11th Gen Intel(R) Core(TM) i5-1155G7 @ 2.50GHz",
+      "parallelism": 8,
+      "memoryMiB": 11700,
+      "skills": 442,
+      "fixtureBytes": 112657,
+      "lexical": {
+        "coldCli": {
+          "n": 10,
+          "p50": 149.43,
+          "p95": 159.78,
+          "p99": 159.78,
+          "empty": 5
+        },
+        "warmCli": {
+          "n": 50,
+          "p50": 88.94,
+          "p95": 94.02,
+          "p99": 97.58,
+          "empty": 21
+        },
+        "rebuild": {
+          "n": 10,
+          "p50": 36.95,
+          "p95": 95.99,
+          "p99": 95.99
+        },
+        "warm": {
+          "n": 50,
+          "p50": 17.86,
+          "p95": 23.31,
+          "p99": 26.25,
+          "empty": 21
+        },
+        "rankOnly": {
+          "n": 50,
+          "p50": 9.72,
+          "p95": 12.65,
+          "p99": 15.11,
+          "empty": 21
+        },
+        "hooks": {
+          "n": 20,
+          "p50": 136.54,
+          "p95": 144.95,
+          "p99": 145.62,
+          "empty": 0
+        },
+        "indexBytes": 311426,
+        "peakRssMiB": 219
+      }
+    },
+    {
+      "node": "v26.15.0",
+      "os": "linux 7.4.0-6-cachyos x64",
+      "cpu": "11th Gen Intel(R) Core(TM) i5-1155G7 @ 2.50GHz",
+      "parallelism": 8,
+      "memoryMiB": 11700,
+      "skills": 1000,
+      "fixtureBytes": 255251,
+      "lexical": {
+        "coldCli": {
+          "n": 10,
+          "p50": 232.71,
+          "p95": 245.73,
+          "p99": 245.73,
+          "empty": 5
+        },
+        "warmCli": {
+          "n": 50,
+          "p50": 117.17,
+          "p95": 126.78,
+          "p99": 139.32,
+          "empty": 21
+        },
+        "rebuild": {
+          "n": 10,
+          "p50": 77.03,
+          "p95": 156.97,
+          "p99": 156.97
+        },
+        "warm": {
+          "n": 50,
+          "p50": 38.17,
+          "p95": 46,
+          "p99": 52.2,
+          "empty": 21
+        },
+        "rankOnly": {
+          "n": 50,
+          "p50": 22.72,
+          "p95": 29.22,
+          "p99": 141.54,
+          "empty": 21
+        },
+        "hooks": {
+          "n": 20,
+          "p50": 190.74,
+          "p95": 199.27,
+          "p99": 202.05,
+          "empty": 0
+        },
+        "indexBytes": 705140,
+        "peakRssMiB": 243.9
+      }
+    }
+  ],
+  "after": [
+    {
+      "node": "v26.15.0",
+      "os": "linux 7.4.0-6-cachyos x64",
+      "cpu": "11th Gen Intel(R) Core(TM) i5-1155G7 @ 2.50GHz",
+      "parallelism": 8,
+      "memoryMiB": 11700,
+      "skills": 442,
+      "fixtureBytes": 112657,
+      "lexical": {
+        "coldCli": {
+          "n": 10,
+          "p50": 173.24,
+          "p95": 181.97,
+          "p99": 181.97,
+          "empty": 5
+        },
+        "warmCli": {
+          "n": 50,
+          "p50": 83.23,
+          "p95": 89.03,
+          "p99": 89.67,
+          "empty": 21
+        },
+        "rebuild": {
+          "n": 10,
+          "p50": 54.62,
+          "p95": 137.38,
+          "p99": 137.38
+        },
+        "warm": {
+          "n": 50,
+          "p50": 12.16,
+          "p95": 16.33,
+          "p99": 25.85,
+          "empty": 21
+        },
+        "rankOnly": {
+          "n": 50,
+          "p50": 2.87,
+          "p95": 7.55,
+          "p99": 8.61,
+          "empty": 21
+        },
+        "hooks": {
+          "n": 20,
+          "p50": 128.69,
+          "p95": 134.37,
+          "p99": 140.02,
+          "empty": 0
+        },
+        "indexBytes": 440530,
+        "peakRssMiB": 230.3
+      }
+    },
+    {
+      "node": "v26.15.0",
+      "os": "linux 7.4.0-6-cachyos x64",
+      "cpu": "11th Gen Intel(R) Core(TM) i5-1155G7 @ 2.50GHz",
+      "parallelism": 8,
+      "memoryMiB": 11700,
+      "skills": 1000,
+      "fixtureBytes": 255251,
+      "lexical": {
+        "coldCli": {
+          "n": 10,
+          "p50": 260.33,
+          "p95": 274.09,
+          "p99": 274.09,
+          "empty": 5
+        },
+        "warmCli": {
+          "n": 50,
+          "p50": 112.17,
+          "p95": 119.16,
+          "p99": 122.17,
+          "empty": 21
+        },
+        "rebuild": {
+          "n": 10,
+          "p50": 122.5,
+          "p95": 211.41,
+          "p99": 211.41
+        },
+        "warm": {
+          "n": 50,
+          "p50": 24.5,
+          "p95": 29.31,
+          "p99": 46.6,
+          "empty": 21
+        },
+        "rankOnly": {
+          "n": 50,
+          "p50": 6.51,
+          "p95": 7.47,
+          "p99": 7.65,
+          "empty": 21
+        },
+        "hooks": {
+          "n": 20,
+          "p50": 169.8,
+          "p95": 178.69,
+          "p99": 181.72,
+          "empty": 0
+        },
+        "indexBytes": 995553,
+        "peakRssMiB": 221.9
+      }
+    }
+  ],
+  "shortBefore": [
+    {
+      "node": "v26.15.0",
+      "os": "linux 7.4.0-6-cachyos x64",
+      "cpu": "11th Gen Intel(R) Core(TM) i5-1155G7 @ 2.50GHz",
+      "parallelism": 8,
+      "memoryMiB": 11700,
+      "skills": 442,
+      "fixtureBytes": 112657,
+      "lexical": {
+        "coldCli": {
+          "n": 10,
+          "p50": 145.82,
+          "p95": 156.64,
+          "p99": 156.64,
+          "empty": 5
+        },
+        "warmCli": {
+          "n": 10,
+          "p50": 86.82,
+          "p95": 92.98,
+          "p99": 92.98,
+          "empty": 5
+        },
+        "rebuild": {
+          "n": 10,
+          "p50": 34.44,
+          "p95": 96.01,
+          "p99": 96.01
+        },
+        "warm": {
+          "n": 50,
+          "p50": 15.3,
+          "p95": 18.59,
+          "p99": 20.75,
+          "empty": 21
+        },
+        "rankOnly": {
+          "n": 50,
+          "p50": 8.81,
+          "p95": 10.15,
+          "p99": 11.62,
+          "empty": 21
+        },
+        "hooks": {
+          "n": 20,
+          "p50": 122.86,
+          "p95": 244.43,
+          "p99": 245,
+          "empty": 0
+        },
+        "indexBytes": 311426,
+        "peakRssMiB": 187.4
+      }
+    },
+    {
+      "node": "v26.15.0",
+      "os": "linux 7.4.0-6-cachyos x64",
+      "cpu": "11th Gen Intel(R) Core(TM) i5-1155G7 @ 2.50GHz",
+      "parallelism": 8,
+      "memoryMiB": 11700,
+      "skills": 1000,
+      "fixtureBytes": 255251,
+      "lexical": {
+        "coldCli": {
+          "n": 10,
+          "p50": 213.03,
+          "p95": 223.05,
+          "p99": 223.05,
+          "empty": 5
+        },
+        "warmCli": {
+          "n": 10,
+          "p50": 112.62,
+          "p95": 114.52,
+          "p99": 114.52,
+          "empty": 5
+        },
+        "rebuild": {
+          "n": 10,
+          "p50": 74.29,
+          "p95": 143.72,
+          "p99": 143.72
+        },
+        "warm": {
+          "n": 50,
+          "p50": 37.28,
+          "p95": 42.87,
+          "p99": 45.79,
+          "empty": 21
+        },
+        "rankOnly": {
+          "n": 50,
+          "p50": 22.42,
+          "p95": 25.42,
+          "p99": 28.72,
+          "empty": 21
+        },
+        "hooks": {
+          "n": 20,
+          "p50": 170.38,
+          "p95": 214.22,
+          "p99": 214.35,
+          "empty": 0
+        },
+        "indexBytes": 703206,
+        "peakRssMiB": 248.1
+      }
+    }
+  ],
+  "shortAfter": [
+    {
+      "node": "v26.15.0",
+      "os": "linux 7.4.0-6-cachyos x64",
+      "cpu": "11th Gen Intel(R) Core(TM) i5-1155G7 @ 2.50GHz",
+      "parallelism": 8,
+      "memoryMiB": 11700,
+      "skills": 442,
+      "fixtureBytes": 112657,
+      "lexical": {
+        "coldCli": {
+          "n": 10,
+          "p50": 167.64,
+          "p95": 177.94,
+          "p99": 177.94,
+          "empty": 5
+        },
+        "warmCli": {
+          "n": 10,
+          "p50": 80.79,
+          "p95": 87.91,
+          "p99": 87.91,
+          "empty": 5
+        },
+        "rebuild": {
+          "n": 10,
+          "p50": 57.13,
+          "p95": 121.74,
+          "p99": 121.74
+        },
+        "warm": {
+          "n": 50,
+          "p50": 11.63,
+          "p95": 15.47,
+          "p99": 16.3,
+          "empty": 21
+        },
+        "rankOnly": {
+          "n": 50,
+          "p50": 2.78,
+          "p95": 4.8,
+          "p99": 16.65,
+          "empty": 21
+        },
+        "hooks": {
+          "n": 20,
+          "p50": 120.64,
+          "p95": 129.69,
+          "p99": 132.64,
+          "empty": 0
+        },
+        "indexBytes": 440530,
+        "peakRssMiB": 210.8
+      }
+    },
+    {
+      "node": "v26.15.0",
+      "os": "linux 7.4.0-6-cachyos x64",
+      "cpu": "11th Gen Intel(R) Core(TM) i5-1155G7 @ 2.50GHz",
+      "parallelism": 8,
+      "memoryMiB": 11700,
+      "skills": 1000,
+      "fixtureBytes": 255251,
+      "lexical": {
+        "coldCli": {
+          "n": 10,
+          "p50": 252.16,
+          "p95": 289.43,
+          "p99": 289.43,
+          "empty": 5
+        },
+        "warmCli": {
+          "n": 10,
+          "p50": 108.42,
+          "p95": 188.11,
+          "p99": 188.11,
+          "empty": 5
+        },
+        "rebuild": {
+          "n": 10,
+          "p50": 113.12,
+          "p95": 211.86,
+          "p99": 211.86
+        },
+        "warm": {
+          "n": 50,
+          "p50": 24.54,
+          "p95": 32.33,
+          "p99": 43.78,
+          "empty": 21
+        },
+        "rankOnly": {
+          "n": 50,
+          "p50": 6.22,
+          "p95": 7.26,
+          "p99": 7.27,
+          "empty": 21
+        },
+        "hooks": {
+          "n": 20,
+          "p50": 160.12,
+          "p95": 171.62,
+          "p99": 175.35,
+          "empty": 0
+        },
+        "indexBytes": 997769,
+        "peakRssMiB": 222.6
+      }
+    }
+  ],
+  "hybrid": [
+    {
+      "node": "v26.15.0",
+      "os": "linux 7.4.0-6-cachyos x64",
+      "cpu": "11th Gen Intel(R) Core(TM) i5-1155G7 @ 2.50GHz",
+      "parallelism": 8,
+      "memoryMiB": 11700,
+      "skills": 442,
+      "fixtureBytes": 112657,
+      "hybridCli": {
+        "revision": "1110a243fdf4706b3f48f1d95db1a4f5529b4d41",
+        "rebuildMs": 17110.49,
+        "warm": {
+          "n": 20,
+          "p50": 694.58,
+          "p95": 733.96,
+          "p99": 800.62,
+          "empty": 8
+        }
+      }
+    }
+  ]
+}

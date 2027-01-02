@@ -8,3 +8,8 @@ export function sanitizeDisplay(value: string): string {
     return `\\x${code}`;
   });
 }
+
+/** Human-readable number with thousands separators, locale-independent. */
+export function formatTokens(value: number): string {
+  return String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+}

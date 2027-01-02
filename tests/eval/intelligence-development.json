@@ -1,0 +1,393 @@
+[
+  {
+    "layout": "web",
+    "family": "focus-return",
+    "required": "accessibility-audit",
+    "prohibited": "frontend-ui",
+    "requests": [
+      "After dismissing a picker the focus disappears into the page. Check tab order.",
+      "Restore keyboard focus to the button that opened the picker.",
+      "Audit the popup for keyboard traps and focus restoration."
+    ],
+    "negative": "How can I regain focus while reading a long book?",
+    "group": "focus-return"
+  },
+  {
+    "layout": "web",
+    "family": "render-churn",
+    "required": "react-performance",
+    "prohibited": "frontend-ui",
+    "requests": [
+      "The React cart redraws every row on quantity edits. Profile renders.",
+      "Prevent expensive React re-renders as I edit a single cart line.",
+      "Reduce renders in my React shopping basket."
+    ],
+    "negative": "What size basket should I take to the farmers market?",
+    "group": "render-churn"
+  },
+  {
+    "layout": "web",
+    "family": "plural-localization",
+    "required": "i18n-localization",
+    "prohibited": "frontend-ui",
+    "requests": [
+      "Use the Arabic locale plural rules for translated item counts.",
+      "Localize the singular and plural strings in our Arabic translation catalog.",
+      "Add Arabic plural forms to the app's translation keys."
+    ],
+    "negative": "What is the plural of cactus in English?",
+    "group": "plural-localization"
+  },
+  {
+    "layout": "mixed",
+    "family": "responsive-grid",
+    "required": "frontend-ui",
+    "prohibited": "react-performance",
+    "requests": [
+      "Arrange the account cards in one column on small screens.",
+      "Make the profile layout responsive on phones.",
+      "Stop the CSS grid from clipping profile tiles on mobile."
+    ],
+    "negative": "What is the best way to arrange name cards for dinner?",
+    "group": "responsive-grid"
+  },
+  {
+    "layout": "web",
+    "family": "operation-cost",
+    "required": "graphql-api",
+    "prohibited": "api-design",
+    "requests": [
+      "Batch nested GraphQL product resolvers to avoid N+1 requests.",
+      "Why does each GraphQL line item issue its own query?",
+      "Design a GraphQL loader for the nested catalog fields."
+    ],
+    "negative": "How do I group my groceries by aisle?",
+    "group": "operation-cost"
+  },
+  {
+    "layout": "service",
+    "family": "worker-drain",
+    "required": "go-concurrency",
+    "prohibited": "docker-deploy",
+    "requests": [
+      "Drain Go channels during graceful shutdown without losing jobs.",
+      "Cancel the goroutines that are waiting for more work.",
+      "Stop the Go worker pool without a channel deadlock."
+    ],
+    "negative": "How long should it take a kitchen sink to drain?",
+    "group": "worker-drain"
+  },
+  {
+    "layout": "service",
+    "family": "token-refresh",
+    "required": "auth-security",
+    "prohibited": "api-design",
+    "requests": [
+      "Implement rotation for refresh tokens after login.",
+      "Design secure JWT renewal for an expiring session.",
+      "Protect OAuth refresh tokens from replay."
+    ],
+    "negative": "When does my monthly transit pass expire?",
+    "group": "token-refresh"
+  },
+  {
+    "layout": "service",
+    "family": "page-cursor",
+    "required": "api-design",
+    "prohibited": "database-migrations",
+    "requests": [
+      "Specify cursor pagination for the orders REST endpoint.",
+      "Design an HTTP response so clients can fetch the next page.",
+      "Define stable page tokens for a public API."
+    ],
+    "negative": "How do I turn a page on an e-reader?",
+    "group": "page-cursor"
+  },
+  {
+    "layout": "service",
+    "family": "request-path",
+    "required": "logging-observability",
+    "prohibited": "debugging",
+    "requests": [
+      "Trace checkout requests through the gateway and payments service.",
+      "Propagate trace IDs across the message queue boundary.",
+      "Add distributed traces and service latency metrics."
+    ],
+    "negative": "How can I track a delayed postal delivery?",
+    "group": "request-path"
+  },
+  {
+    "layout": "service",
+    "family": "index-plan",
+    "required": "sql-optimization",
+    "prohibited": "database-migrations",
+    "requests": [
+      "Compare query plans for the order lookup in Postgres.",
+      "Why does our SQL filter scan every record despite an index?",
+      "Speed up the slow invoice join with EXPLAIN ANALYZE."
+    ],
+    "negative": "Should a textbook index include chapter numbers?",
+    "group": "index-plan"
+  },
+  {
+    "layout": "python",
+    "family": "tmp-files",
+    "required": "python-testing",
+    "prohibited": "shell-scripting",
+    "requests": [
+      "Give each pytest case an isolated directory.",
+      "Test a Python file reader without touching the real home directory.",
+      "Set up pytest fixtures to clean up temporary files."
+    ],
+    "negative": "Where can I store travel documents for a week?",
+    "group": "tmp-files"
+  },
+  {
+    "layout": "python",
+    "family": "outlier-plot",
+    "required": "data-analysis",
+    "prohibited": "machine-learning",
+    "requests": [
+      "Plot monthly outliers in this dataframe of transactions.",
+      "Group the CSV by branch and chart the top sales months.",
+      "Summarize anomalous sales totals from the spreadsheet."
+    ],
+    "negative": "When are the biggest discounts on winter coats?",
+    "group": "outlier-plot"
+  },
+  {
+    "layout": "python",
+    "family": "calibration",
+    "required": "machine-learning",
+    "prohibited": "data-analysis",
+    "requests": [
+      "Evaluate how well our predicted churn probabilities match actual outcomes.",
+      "Test the classifier on unseen customers and measure calibration.",
+      "Compare validation accuracy with a naive prediction baseline."
+    ],
+    "negative": "How do I calibrate a kitchen scale?",
+    "group": "calibration"
+  },
+  {
+    "layout": "python",
+    "family": "exception-path",
+    "required": "debugging",
+    "prohibited": "code-review",
+    "requests": [
+      "Find why the importer silently loses records after an exception.",
+      "Reproduce the intermittent failure in the invoice parser.",
+      "Narrow the import bug down to the first broken input."
+    ],
+    "negative": "Why does ink disappear from a thermal receipt?",
+    "group": "exception-path"
+  },
+  {
+    "layout": "python",
+    "family": "duplicate-logic",
+    "required": "refactoring",
+    "prohibited": "code-review",
+    "requests": [
+      "Consolidate nearly identical validation functions without changing behavior.",
+      "Extract a shared helper from our duplicated invoice handlers.",
+      "Simplify tangled validation code and preserve the output."
+    ],
+    "negative": "How do I ask for duplicate copies of an invoice?",
+    "group": "duplicate-logic"
+  },
+  {
+    "layout": "rust",
+    "family": "borrowed-slice",
+    "required": "rust-development",
+    "prohibited": "refactoring",
+    "requests": [
+      "Explain the lifetime of a slice returned by my Rust parser.",
+      "Make the borrow checker accept this reference without cloning the buffer.",
+      "Fix a Rust lifetime mismatch between caller and iterator."
+    ],
+    "negative": "How long can I borrow a book from the library?",
+    "group": "borrowed-slice"
+  },
+  {
+    "layout": "rust",
+    "family": "binary-image",
+    "required": "docker-deploy",
+    "prohibited": "ci-pipelines",
+    "requests": [
+      "Package a compiled service in a minimal Docker image.",
+      "Create a multistage Dockerfile with a small final container.",
+      "Reduce image layers for the production Docker build."
+    ],
+    "negative": "How do I pack a framed image for shipping?",
+    "group": "binary-image"
+  },
+  {
+    "layout": "rust",
+    "family": "command-guide",
+    "required": "documentation-writing",
+    "prohibited": "shell-scripting",
+    "requests": [
+      "Write a user guide for the command line options and defaults.",
+      "Document the install steps for users of our command line tool.",
+      "Create a README with a runnable CLI example."
+    ],
+    "negative": "What should a guide charge for a walking tour?",
+    "group": "command-guide"
+  },
+  {
+    "layout": "rust",
+    "family": "cpu-samples",
+    "required": "performance-profiling",
+    "prohibited": "logging-observability",
+    "requests": [
+      "Use a flame graph to locate CPU hotspots in the parser.",
+      "Measure which function dominates processing time for large files.",
+      "Profile the busy loop and quantify CPU usage."
+    ],
+    "negative": "What is the hottest part of a candle flame?",
+    "group": "cpu-samples"
+  },
+  {
+    "layout": "rust",
+    "family": "merge-history",
+    "required": "git-workflow",
+    "prohibited": "code-review",
+    "requests": [
+      "Rebase this feature branch onto the latest main branch.",
+      "Resolve the Git conflict and preserve the original author.",
+      "Recover a commit I lost during an interactive rebase."
+    ],
+    "negative": "What is the easiest way to trace my family history?",
+    "group": "merge-history"
+  },
+  {
+    "layout": "mixed",
+    "family": "activity-state",
+    "required": "mobile-android",
+    "prohibited": "mobile-ios",
+    "requests": [
+      "Keep Android form state across activity recreation.",
+      "Restore unsaved input after the phone rotates in a Kotlin app.",
+      "Preserve state in a Jetpack Compose screen."
+    ],
+    "negative": "How do I rotate a printed photograph for framing?",
+    "group": "activity-state"
+  },
+  {
+    "layout": "android",
+    "family": "untrusted-link",
+    "required": "security-audit",
+    "prohibited": "auth-security",
+    "requests": [
+      "Review the deep link parser for unsafe URL handling and traversal.",
+      "Audit file access for untrusted paths supplied by another app.",
+      "Check whether the attachment loader exposes private files through path traversal."
+    ],
+    "negative": "How do I walk a trail with a steep descent?",
+    "group": "untrusted-link"
+  },
+  {
+    "layout": "android",
+    "family": "gradle-plugin",
+    "required": "mobile-android",
+    "prohibited": "ci-pipelines",
+    "requests": [
+      "Repair a Gradle plugin version mismatch in my Android application.",
+      "The Kotlin Android plugin breaks the local Gradle sync. Align its version.",
+      "Resolve incompatible Android Gradle plugins in the Kotlin build files."
+    ],
+    "negative": "Does my travel adapter fit a two-pin plug?",
+    "group": "gradle-plugin"
+  },
+  {
+    "layout": "android",
+    "family": "runner-matrix",
+    "required": "ci-pipelines",
+    "prohibited": "docker-deploy",
+    "requests": [
+      "Configure GitHub Actions to test supported SDK versions in parallel.",
+      "Set up a build matrix for pull requests and cache dependencies.",
+      "Make CI run a required check for each supported SDK."
+    ],
+    "negative": "How do I track my running times at the park?",
+    "group": "runner-matrix"
+  },
+  {
+    "layout": "android",
+    "family": "safe-schema",
+    "required": "database-migrations",
+    "prohibited": "sql-optimization",
+    "requests": [
+      "Plan a reversible migration for the new customer column.",
+      "Backfill old records without downtime during the schema change.",
+      "Split the database migration into safe rollout and rollback steps."
+    ],
+    "negative": "Why do some birds migrate before winter?",
+    "group": "safe-schema"
+  },
+  {
+    "layout": "empty",
+    "family": "apple-navigation",
+    "required": "mobile-ios",
+    "prohibited": "mobile-android",
+    "requests": [
+      "Implement a SwiftUI navigation stack for the settings screens.",
+      "Restore the current navigation path when the iOS app reopens.",
+      "Add a detail view to the SwiftUI stack."
+    ],
+    "negative": "What is a reliable compass for navigation at sea?",
+    "group": "apple-navigation"
+  },
+  {
+    "layout": "empty",
+    "family": "pod-readiness",
+    "required": "kubernetes-ops",
+    "prohibited": "docker-deploy",
+    "requests": [
+      "Keep Kubernetes traffic off pods that are still starting.",
+      "Design readiness probes for a slow Kubernetes rollout.",
+      "Fix routing to unready pods during a cluster deployment."
+    ],
+    "negative": "When should I pick the seed pods from my garden?",
+    "group": "pod-readiness"
+  },
+  {
+    "layout": "empty",
+    "family": "shell-spaces",
+    "required": "shell-scripting",
+    "prohibited": "python-testing",
+    "requests": [
+      "Loop over file names with spaces safely in Bash.",
+      "Write a POSIX shell script that preserves whitespace in arguments.",
+      "Quote the shell variables in this file copy loop."
+    ],
+    "negative": "How should I quote a line from a poem?",
+    "group": "shell-spaces"
+  },
+  {
+    "layout": "empty",
+    "family": "typed-errors",
+    "required": "rust-development",
+    "prohibited": "debugging",
+    "requests": [
+      "Choose a Rust error enum for fallible conversions.",
+      "Implement the From trait for my Rust error type.",
+      "Map a Result to a custom error in Rust."
+    ],
+    "negative": "How can I remove rust from a garden gate?",
+    "group": "typed-errors"
+  },
+  {
+    "layout": "empty",
+    "family": "paired-review",
+    "required": "code-review",
+    "prohibited": "git-workflow",
+    "requests": [
+      "Review the patch for maintainability and missing tests.",
+      "Check the diff for bugs and unclear naming.",
+      "Review the pull request for regressions; write a changelog for this release."
+    ],
+    "negative": "Where do I leave a review for my hotel?",
+    "extra": "documentation-writing",
+    "group": "patch-review"
+  }
+]

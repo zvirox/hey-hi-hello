@@ -4,17 +4,13 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { rankHybrid } from "../../src/hybrid.js";
 import type { LexicalSignal } from "../../src/lexical-provider.js";
-import {
-  DEFAULT_MIN_SCORE,
-  type RankOptions,
-  type RankingResult,
-  rankSkills,
-} from "../../src/ranker.js";
+import { DEFAULT_MIN_SCORE, type RankOptions, rankSkills } from "../../src/ranker.js";
 import { scanSkills } from "../../src/scanner.js";
 import type { SemanticProvider } from "../../src/semantic.js";
 import type { SkillRecord } from "../../src/types.js";
 import { assertV2FixturesFrozen } from "./frozen-fixtures.js";
 import { measureControls } from "./negative-controls.js";
+import { selectionOutcome } from "./selection-loss.js";
 
 interface LabeledPrompt {
   id: string;
@@ -28,7 +24,15 @@ interface LabeledPrompt {
 }
 
 const TOP_K = 5;
-const SIGNALS: readonly LexicalSignal[] = ["facets", "identifiers", "typos", "project"];
+const SIGNALS: readonly LexicalSignal[] = [
+  "facets",
+  "identifiers",
+  "typos",
+  "project",
+  "topics",
+  "tools",
+  "intent",
+];
 const here = path.dirname(fileURLToPath(import.meta.url));
 
 function readCases(file: string): LabeledPrompt[] {
@@ -99,14 +103,14 @@ function count(
   selected: string[],
 ): void {
   const relevant = new Set([...entry.required, ...entry.useful]);
-  const prohibited = new Set(entry.prohibited);
+
   counts.prompts++;
   counts.required += entry.required.length;
   counts.candidateRecall += entry.required.filter((id) => candidates.includes(id)).length;
   counts.selected += selected.length;
   counts.relevant += selected.filter((id) => relevant.has(id)).length;
   counts.requiredSelected += entry.required.filter((id) => selected.includes(id)).length;
-  counts.prohibited += selected.filter((id) => prohibited.has(id)).length;
+
   if (selected.length === 0) counts.empty++;
   if (relevant.size > 0) {
     counts.positives++;
@@ -136,18 +140,6 @@ function row(label: string, value: ReturnType<typeof emptyCounts>): string {
   ].join(" | ");
 }
 
-// Attribute each missed required skill once, in pipeline order. Candidate
-// top-K is a reporting window, so selection can also recover hits outside it.
-function requiredMiss(id: string, ranked: RankingResult, floor: number) {
-  const candidate = ranked.candidates.find(({ skill }) => skill.id === id);
-  if (!candidate) return "outside candidate top 5";
-  if (candidate.score < floor) return "below score floor";
-  if (ranked.selected.some(({ skill }) => skill.id === id)) return "selected beyond top 5";
-  const deferred = ranked.deferred.find(({ skill }) => skill.id === id);
-  if (!deferred) throw new Error("Missing reason for eligible development candidate");
-  return `deferred (${deferred.reason})`;
-}
-
 async function evaluate(
   cwd: string,
   skills: SkillRecord[],
@@ -167,8 +159,10 @@ async function evaluate(
       ? await rankHybrid(entry.prompt, skills, config, provider, { homeDir: cwd })
       : rankSkills(entry.prompt, skills, config);
     // Check every activation, even beyond the top five reported for retrieval.
+    let prohibited = 0;
     for (const { skill } of ranked.selected) {
       if (entry.prohibited.includes(skill.id)) {
+        prohibited++;
         violations.add(JSON.stringify([entry.id, skill.id]));
       }
     }
@@ -177,29 +171,38 @@ async function evaluate(
     }
     const selected = ranked.selected.slice(0, TOP_K).map(({ skill }) => skill.id);
     const candidates = ranked.candidates.map(({ skill }) => skill.id);
-    if (mode === "development") {
-      for (const id of entry.required) {
-        if (selected.includes(id)) {
-          if (!candidates.includes(id)) recovered++;
-          continue;
-        }
-        const reason = requiredMiss(id, ranked, config.minScore ?? DEFAULT_MIN_SCORE);
-        misses.set(reason, (misses.get(reason) ?? 0) + 1);
-      }
+    for (const id of entry.required) {
+      const outcome = selectionOutcome(id, ranked, config.minScore ?? DEFAULT_MIN_SCORE, TOP_K);
+      if (outcome === "recovered") recovered++;
+      else if (outcome !== "selected") misses.set(outcome, (misses.get(outcome) ?? 0) + 1);
     }
     const domain = domains.get(entry.domain) ?? emptyCounts();
     count(all, entry, candidates, selected);
     count(domain, entry, candidates, selected);
+    all.prohibited += prohibited;
+    domain.prohibited += prohibited;
     domains.set(entry.domain, domain);
   }
   console.log(row(label, all));
-  if (mode === "development") {
-    const total = [...misses.values()].reduce((sum, n) => sum + n, 0);
-    if (total + all.requiredSelected !== all.required)
-      throw new Error("Development misses do not reconcile with selected recall");
-    console.log(`  Required misses (${total}): ${JSON.stringify(Object.fromEntries(misses))}`);
-    console.log(`  Required selections recovered outside candidate top 5: ${recovered}`);
+  const belowTarget =
+    all.hits < 0.85 * all.positives ||
+    all.requiredSelected < 0.85 * all.required ||
+    all.relevant < 0.85 * all.selected ||
+    all.falseActivations > 0.05 * all.negatives ||
+    all.prohibited > 0;
+  if (mode === "validation" || mode === "release-gate")
+    console.log(`  Absolute targets (${label}): ${belowTarget ? "HOLD" : "PASS"}`);
+  if ((mode === "development" || mode === "inventory") && label !== "baseline") {
+    if (belowTarget) {
+      console.error(`${label} missed a development target or selected a prohibited skill`);
+      process.exitCode = 1;
+    }
   }
+  const total = [...misses.values()].reduce((sum, n) => sum + n, 0);
+  if (total + all.requiredSelected !== all.required)
+    throw new Error("Required misses do not reconcile with selected recall");
+  console.log(`  Required misses (${total}): ${JSON.stringify(Object.fromEntries(misses))}`);
+  console.log(`  Required selections recovered outside candidate top ${TOP_K}: ${recovered}`);
   for (const [domain, value] of [...domains.entries()].sort())
     console.log(row(`  ${domain}`, value));
   return violations;
@@ -245,8 +248,12 @@ function diagnoseHistoricalValidation(
 }
 
 const mode = process.argv[2] ?? "development";
-if (!["development", "validation", "ablations", "release-gate", "negatives"].includes(mode)) {
-  throw new Error("Use development, validation, ablations, release-gate, or negatives");
+if (
+  !["development", "inventory", "validation", "ablations", "release-gate", "negatives"].includes(
+    mode,
+  )
+) {
+  throw new Error("Use development, inventory, validation, ablations, release-gate, or negatives");
 }
 const blind = mode === "release-gate";
 const modelHome = process.argv[4];
@@ -271,7 +278,8 @@ try {
     provider = await loadProvider(path.resolve(modelHome));
     console.log(`Model ${provider.model} @ ${provider.revision}`);
   }
-  if (mode !== "negatives") await runLabeled(workspace, skills, provider);
+  if (mode === "inventory") await runInventory(workspace, skills, provider);
+  else if (mode !== "negatives") await runLabeled(workspace, skills, provider);
   if (mode === "development" || mode === "negatives") {
     console.log("Supplemental development negatives (separate from the frozen splits)");
     for (const scorer of ["baseline", "enhanced", provider] as const) {
@@ -327,6 +335,12 @@ async function runLabeled(workspace: string, skills: SkillRecord[], provider?: S
     if (added.length > 0) process.exitCode = 1;
   }
   if (mode === "ablations") {
+    // Stress-test dependence on structured metadata in memory. Preserve
+    // skill IDs for evaluation and never write back to the frozen corpus.
+    const untagged = skills.map((skill) => ({ ...skill, tags: [] }));
+    await evaluate(workspace, untagged, selected, "without tags", { mode: "enhanced" });
+    const descriptions = untagged.map((skill) => ({ ...skill, name: "", category: "" }));
+    await evaluate(workspace, descriptions, selected, "description only", { mode: "enhanced" });
     for (const signal of SIGNALS)
       await evaluate(workspace, skills, selected, `without ${signal}`, {
         mode: "enhanced",
@@ -337,4 +351,228 @@ async function runLabeled(workspace: string, skills: SkillRecord[], provider?: S
     diagnoseHistoricalValidation(workspace, skills, "baseline");
     diagnoseHistoricalValidation(workspace, skills, "enhanced");
   }
+}
+
+// Additional development inventories. Labels are local to this benchmark.
+// Evaluate both specialist-only and mixed catalogs with the production scanner.
+async function runInventory(cwd: string, original: SkillRecord[], provider?: SemanticProvider) {
+  await runWorkflows(cwd, provider);
+  const data: { skills: [string, string, string][]; negatives: string[] } = JSON.parse(
+    fs.readFileSync(path.join(here, "inventory-development.json"), "utf8"),
+  );
+  const engineering: [string, string][] = JSON.parse(
+    fs.readFileSync(path.join(here, "engineering-development.json"), "utf8"),
+  );
+  const technical = engineering.map(
+    ([id, prompt]): LabeledPrompt => ({
+      id,
+      family: id,
+      domain: "engineering",
+      split: "development",
+      prompt,
+      required: [id],
+      useful: [],
+      prohibited: [],
+    }),
+  );
+  validateCases(technical, original, false);
+  console.log(
+    `Additional engineering development: ${original.length} skills, ${technical.length} prompts`,
+  );
+  await evaluate(cwd, original, technical, "baseline", { mode: "baseline" });
+  await evaluate(cwd, original, technical, "enhanced", { mode: "enhanced" });
+  if (provider) await evaluate(cwd, original, technical, "hybrid", {}, provider);
+  const pairs: [string, string, string, string][] = JSON.parse(
+    fs.readFileSync(path.join(here, "intent-development.json"), "utf8"),
+  );
+  const intent = pairs.flatMap(([target, request, rival, negative]) =>
+    [request, negative].map(
+      (prompt, index): LabeledPrompt => ({
+        id: `intent-${target}-${index}`,
+        family: target,
+        domain: "intent",
+        split: "development",
+        prompt,
+        required: index ? [] : [target],
+        useful: [],
+        prohibited: index ? [target, rival] : [rival],
+      }),
+    ),
+  );
+  if (!pairs.length) throw new Error("Missing intent controls");
+  validateCases(intent, original, false);
+  console.log(
+    `Intent development: ${pairs.length} paired positives and negatives with prohibited alternatives`,
+  );
+  await evaluate(cwd, original, intent, "baseline", { mode: "baseline" });
+  await evaluate(cwd, original, intent, "enhanced", { mode: "enhanced" });
+  if (provider) await evaluate(cwd, original, intent, "hybrid", {}, provider);
+  const root = path.join(cwd, "extra");
+  const cases: LabeledPrompt[] = [];
+  const alternatives: Record<string, string> = {
+    "web-layout": "frontend-ui",
+    "build-repair": "ci-pipelines",
+    translations: "i18n-localization",
+    "api-contracts": "api-design",
+    identity: "auth-security",
+    "query-plans": "sql-optimization",
+    alerts: "logging-observability",
+    "experiment-design": "machine-learning",
+    "container-builder": "docker-deploy",
+    "cluster-admin": "kubernetes-ops",
+    "inclusive-web": "accessibility-audit",
+  };
+  for (const [id, description, prompt] of data.skills) {
+    if (!/^[a-z0-9-]+$/.test(id)) throw new Error("Invalid inventory id");
+    fs.mkdirSync(path.join(root, id), { recursive: true });
+    fs.writeFileSync(
+      path.join(root, id, "SKILL.md"),
+      `---\nname: ${id}\ndescription: ${JSON.stringify(description)}\n---\n`,
+      { flag: "wx" },
+    );
+    cases.push({
+      id,
+      family: id,
+      domain: "specialist",
+      split: "development",
+      prompt,
+      required: [id],
+      useful: [],
+      prohibited: [],
+    });
+  }
+  for (const [i, prompt] of data.negatives.entries()) {
+    cases.push({
+      id: `negative-${i}`,
+      family: "ambiguous",
+      domain: "negative",
+      split: "development",
+      prompt,
+      required: [],
+      useful: [],
+      prohibited: [],
+    });
+  }
+  const { skills, issues } = scanSkills({
+    cwd,
+    homeDir: cwd,
+    customPaths: [root],
+    useCache: false,
+  });
+  if (issues.length || skills.length !== data.skills.length)
+    throw new Error("Incomplete development inventory");
+  for (const suite of ["transfer", "implicit", "scope", "specialist"] as const)
+    await runTransfer(suite, cwd, original, skills, provider);
+  for (const inventory of [skills, [...skills, ...original]]) {
+    if (new Set(inventory.map(({ id }) => id)).size !== inventory.length)
+      throw new Error("Duplicate inventory ID");
+    const rows = cases.map((entry) => {
+      const other = alternatives[entry.id];
+      return other && inventory !== skills ? { ...entry, useful: [other] } : entry;
+    });
+    validateCases(rows, inventory, false);
+    console.log(`Development inventory: ${inventory.length} skills, ${rows.length} prompts`);
+    console.log(
+      "Mode | n | Candidate required recall@5 | Selected precision@5 | Selected required recall@5 | Hit@3 | Negative false activation | Prohibited selections | Empty",
+    );
+    await evaluate(cwd, inventory, rows, "baseline", { mode: "baseline" });
+    await evaluate(cwd, inventory, rows, "enhanced", { mode: "enhanced" });
+    if (provider) await evaluate(cwd, inventory, rows, "hybrid", {}, provider);
+  }
+}
+
+// Apply the same negatives to two catalogs independently. Never pool the
+// denominators or use these development prompts as blind evidence.
+async function runTransfer(
+  suite: "transfer" | "implicit" | "scope" | "specialist",
+  cwd: string,
+  engineering: SkillRecord[],
+  workflow: SkillRecord[],
+  provider?: SemanticProvider,
+) {
+  const data: {
+    engineering: [string, string, string?][];
+    workflow: [string, string, string?][];
+    negatives: string[];
+  } = JSON.parse(fs.readFileSync(path.join(here, `${suite}-development.json`), "utf8"));
+  for (const [domain, inventory] of [
+    ["engineering", engineering],
+    ["workflow", workflow],
+  ] as const) {
+    if (suite === "specialist" && domain === "workflow") continue;
+    const positive = data[domain].map(([id, prompt, rival]) => ({
+      family: id,
+      prompt,
+      required: [id],
+      prohibited: rival ? [rival] : [],
+    }));
+    const negative = data.negatives.map((prompt) => ({
+      family: "negative",
+      prompt,
+      required: [],
+      prohibited: [],
+    }));
+    const cases = [...positive, ...negative].map(
+      (row, i): LabeledPrompt => ({
+        ...row,
+        id: `${suite}-${domain}-${i}`,
+        domain,
+        split: "development",
+        useful: [],
+      }),
+    );
+    validateCases(cases, inventory, false);
+    console.log(
+      `${suite} development: ${domain}, ${positive.length} requests and ${negative.length} negatives`,
+    );
+    await evaluate(cwd, inventory, cases, "baseline", { mode: "baseline" });
+    await evaluate(cwd, inventory, cases, "enhanced", { mode: "enhanced" });
+    if (provider) await evaluate(cwd, inventory, cases, "hybrid", {}, provider);
+  }
+}
+
+// Independently authored descriptions with shared products and competing actions.
+async function runWorkflows(cwd: string, provider?: SemanticProvider) {
+  const data: {
+    skills: Record<string, string>;
+    tasks: [string, string, string][];
+    negatives: string[];
+  } = JSON.parse(fs.readFileSync(path.join(here, "workflow-development.json"), "utf8"));
+  const root = path.join(cwd, "workflow");
+  for (const [name, description] of Object.entries(data.skills)) {
+    if (!/^[a-z0-9-]+$/.test(name)) throw new Error("Invalid workflow id");
+    fs.mkdirSync(path.join(root, name), { recursive: true });
+    fs.writeFileSync(
+      path.join(root, name, "SKILL.md"),
+      `---\nname: ${name}\ndescription: ${JSON.stringify(description)}\n---\n`,
+      { flag: "wx" },
+    );
+  }
+  const { skills, issues } = scanSkills({
+    cwd,
+    homeDir: cwd,
+    customPaths: [root],
+    useCache: false,
+  });
+  if (issues.length || skills.length !== Object.keys(data.skills).length)
+    throw new Error("Incomplete workflow inventory");
+  const rows = [
+    ...data.tasks.map(([id, prompt, rival]) => ({ prompt, required: [id], prohibited: [rival] })),
+    ...data.negatives.map((prompt) => ({ prompt, required: [], prohibited: [] })),
+  ];
+  const cases = rows.map(
+    (row, i): LabeledPrompt => ({
+      ...row,
+      id: `workflow-${i}`,
+      family: row.required[0] ?? "negative",
+      domain: "workflow",
+      split: "development",
+      useful: [],
+    }),
+  );
+  validateCases(cases, skills, false);
+  console.log(`Competing workflows: ${skills.length} skills, ${cases.length} prompts`);
+  await evaluate(cwd, skills, cases, "baseline", { mode: "baseline" });
+  await evaluate(cwd, skills, cases, "enhanced", { mode: "enhanced" });
+  if (provider) await evaluate(cwd, skills, cases, "hybrid", {}, provider);
 }

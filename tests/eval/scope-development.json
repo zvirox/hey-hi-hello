@@ -1,0 +1,256 @@
+{
+  "engineering": [
+    [
+      "performance-profiling",
+      "Why does the worker keep allocating more RAM even when nobody is using it?",
+      "debugging"
+    ],
+    [
+      "performance-profiling",
+      "Find where our process is spending most of its time under heavy load.",
+      "logging-observability"
+    ],
+    [
+      "debugging",
+      "The application occasionally crashes after sign out. Find the root cause and a way to reproduce it.",
+      "auth-security"
+    ],
+    [
+      "debugging",
+      "This worked yesterday. Help me pin down which revision broke it.",
+      "git-workflow"
+    ],
+    [
+      "rust-development",
+      "How can I return a borrowed slice when the compiler says the value doesn't live long enough?",
+      "debugging"
+    ],
+    [
+      "rust-development",
+      "Why does this crate fail to compile with a moved value error?",
+      "ci-pipelines"
+    ],
+    [
+      "python-testing",
+      "Cover both exception paths of this Python function with parameterized tests.",
+      "debugging"
+    ],
+    [
+      "data-analysis",
+      "Break down this CSV by country and show the monthly totals as a chart.",
+      "sql-optimization"
+    ],
+    [
+      "frontend-ui",
+      "The cards on my dashboard spill off the screen on smaller displays. Make the columns wrap.",
+      "accessibility-audit"
+    ],
+    [
+      "accessibility-audit",
+      "Check the contrast ratio of the text on the login form for low vision readers.",
+      "frontend-ui"
+    ],
+    [
+      "security-audit",
+      "Check whether a visitor can change the URL and read somebody else's invoices.",
+      "auth-security"
+    ],
+    [
+      "documentation-writing",
+      "Give new developers a step-by-step guide to setting up this repo on a fresh machine.",
+      "shell-scripting"
+    ],
+    [
+      "ci-pipelines",
+      "Fix the broken build in GitHub Actions, don't review the pull request for code quality.",
+      "code-review"
+    ],
+    [
+      "code-review",
+      "Skip the CI pipeline and GitHub Actions checks, review this diff for bugs.",
+      "ci-pipelines"
+    ],
+    [
+      "database-migrations",
+      "Plan a database schema migration with a rollback, not SQL query optimization.",
+      "sql-optimization"
+    ],
+    [
+      "performance-profiling",
+      "Where is the bottleneck? The same workload takes twice as long after the upgrade."
+    ],
+    [
+      "react-performance",
+      "Typing a character in a React input freezes the entire page for a moment."
+    ],
+    [
+      "performance-profiling",
+      "Help me track down why this daemon's resident set keeps climbing overnight."
+    ],
+    [
+      "debugging",
+      "There is a strange bug in production that I can't reproduce locally. Where do I start?"
+    ],
+    ["debugging", "The app exits randomly. How do we figure out what's triggering it?"],
+    ["rust-development", "Can I share this value between threads in Rust without cloning it?"],
+    ["rust-development", "Explain the difference between a Box and an Arc for this Rust struct."],
+    ["rust-development", "I get E0382 when I pass the same String to a second function."],
+    ["python-testing", "How do I patch an outgoing network call in a Python unit test?"],
+    ["python-testing", "My pytest suite depends on which order the cases run in."],
+    [
+      "security-audit",
+      "Can someone use this file download endpoint to read files outside the allowed directory?"
+    ],
+    ["security-audit", "Review how we keep API keys out of crash reports and debug output."],
+    [
+      "auth-security",
+      "How should my app remember a user across visits without keeping a password on disk?"
+    ],
+    ["auth-security", "Implement single sign-on with our corporate identity provider."],
+    ["ci-pipelines", "Only publish artifacts when all the jobs for a tag are green."],
+    ["ci-pipelines", "Can GitHub run the test suite automatically on every push?"],
+    [
+      "documentation-writing",
+      "Write a quick start for the command line tool with copyable examples."
+    ],
+    ["documentation-writing", "Prepare a troubleshooting section for our user manual."],
+    ["data-analysis", "Show the proportion of responses in each category, ignoring blanks."],
+    [
+      "data-analysis",
+      "What is the difference in the distribution of prices across the two groups?"
+    ],
+    [
+      "accessibility-audit",
+      "How can someone who can't see this chart understand its contents using a screen reader?"
+    ],
+    [
+      "frontend-ui",
+      "Design a responsive admin dashboard with a collapsible sidebar and a compact table."
+    ],
+    ["shell-scripting", "This shell script should exit as soon as one command fails."],
+    ["docker-deploy", "Package the server in a minimal container so it runs as a non-root user."],
+    [
+      "api-design",
+      "What's a backwards compatible way to extend the response format of a public endpoint?"
+    ],
+    [
+      "database-migrations",
+      "How do we rename a column safely while old and new versions of the service are running?"
+    ]
+  ],
+  "workflow": [
+    [
+      "review-replies",
+      "Resolve GitHub review comments on the pull request, don't repair failing GitHub Actions CI jobs.",
+      "build-repair"
+    ],
+    [
+      "build-repair",
+      "Repair failed GitHub Actions jobs instead of resolving pull request review comments.",
+      "review-replies"
+    ],
+    [
+      "briefing",
+      "Compare several sources for a cited research report, not a company status update.",
+      "team-news"
+    ],
+    [
+      "minutes",
+      "Extract action items from the meeting notes, not an employee announcement or newsletter.",
+      "team-news"
+    ],
+    [
+      "team-news",
+      "Write a staff newsletter based on the meeting notes and action items.",
+      "minutes"
+    ],
+    [
+      "web-layout",
+      "Turn the screenshot into a responsive website with CSS, don't capture the desktop window.",
+      "screen-grab"
+    ],
+    [
+      "screen-grab",
+      "Capture a screenshot of the browser window without running browser automation tests.",
+      "browser-robot"
+    ],
+    [
+      "web-speed",
+      "Measure browser performance in Lighthouse instead of changing the responsive CSS layout.",
+      "web-layout"
+    ],
+    [
+      "captions",
+      "Transcribe the audio and label speakers, no text to speech narration please.",
+      "voiceover"
+    ],
+    [
+      "voiceover",
+      "Produce a spoken narration of this script, not timed subtitles for a recording.",
+      "captions"
+    ],
+    [
+      "browser-robot",
+      "Exercise the sign in flow with Playwright and confirm the dashboard loads in a real browser.",
+      "screen-grab"
+    ],
+    [
+      "web-layout",
+      "Redesign the home page with better typography and spacing and a responsive layout.",
+      "web-speed"
+    ],
+    [
+      "web-layout",
+      "Build a responsive component library using Tailwind CSS for our new web application.",
+      "web-speed"
+    ],
+    [
+      "web-speed",
+      "Profile why the landing page takes so long to paint in the browser.",
+      "web-layout"
+    ],
+    [
+      "team-news",
+      "Write an internal project update for our leadership team with the status and risks.",
+      "briefing"
+    ],
+    ["minutes", "Summarize the decisions and owners in the team meeting transcript.", "briefing"],
+    [
+      "briefing",
+      "Read the different sources and prepare a comparison with citations for our research team.",
+      "minutes"
+    ],
+    [
+      "review-replies",
+      "Address the requested changes in the open GitHub PR review threads, not the failed CI checks.",
+      "build-repair"
+    ],
+    [
+      "build-repair",
+      "Diagnose why the GitHub Actions CI workflow failed, not the review comments.",
+      "review-replies"
+    ],
+    [
+      "incident-reader",
+      "Check the most recent exceptions in Sentry and summarize the impact in production.",
+      "build-repair"
+    ]
+  ],
+  "negatives": [
+    "Is the phrase “SQL query optimization” grammatically correct?",
+    "What part of speech is ‘review’ in ‘code review’?",
+    "Make a sentence with the words responsive and layout.",
+    "Use the words memory and profiling in a single sentence.",
+    "What is the plural of ‘security vulnerability’?",
+    "Which syllable is stressed in “data analysis”?",
+    "Can you put “GitHub Actions” and “CI workflows” in alphabetical order?",
+    "How do you pronounce ‘database migrations’?",
+    "Give me three synonyms for the word authentication.",
+    "Are the words ‘browser automation’ spelled correctly?",
+    "Do not deploy the static site to Cloudflare Pages.",
+    "Skip the performance profiling and memory analysis.",
+    "Don't write documentation or a README.",
+    "No need to resolve the GitHub pull request review comments.",
+    "I don't want a transcript or timed subtitles."
+  ]
+}

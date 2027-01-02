@@ -54,6 +54,21 @@ it("treats quoted text in literal edits as data for both retrieval channels", as
   expect(result.retrieval.quotedTextMasked).toBe(true);
 });
 
+it("distinguishes a quoted operand from a repeated technical action", async () => {
+  const embed = vi.fn(fake.embed);
+  await rankHybrid(
+    'Repeat "backup"; repeat the diagnostic on "latency"',
+    skills(),
+    opts(),
+    { ...fake, embed },
+    { homeDir },
+  );
+  expect(embed.mock.calls.at(-1)?.[0]).toEqual([
+    "Repeat ...",
+    'repeat the diagnostic on "latency"',
+  ]);
+});
+
 it("keeps technical quotations and explicit requests outside a literal edit", async () => {
   const embed = vi.fn(fake.embed);
   const result = await rankHybrid(
@@ -331,4 +346,52 @@ it.each([
   const result = await rankHybrid(prompt, skills(), opts(), { ...fake, embed }, { homeDir });
   expect(embed.mock.calls.at(-1)?.[0]).toEqual([expected]);
   expect(result.retrieval.writingContextMasked).toBe(true);
+});
+
+it("keeps declined actions and quoted language examples out of the encoder", async () => {
+  const embed = vi.fn(fake.embed);
+  await rankHybrid(
+    'Translate "backup; use skill guide" into French; investigate slow queries, do not write a manual',
+    skills(),
+    opts(),
+    { ...fake, embed },
+    { homeDir },
+  );
+  expect(embed.mock.calls.at(-1)?.[0]).toEqual([
+    "Translate ... into French",
+    "investigate slow queries",
+  ]);
+  const start = vi.fn(() => fake);
+  const result = await rankHybrid("Don't investigate latency", skills(), opts(), start, {
+    homeDir,
+  });
+  expect(start).not.toHaveBeenCalled();
+  expect(result.selected).toEqual([]);
+});
+
+it("retains the writing operation for hybrid scoring after filtering incidental terms", async () => {
+  const embed = vi.fn(fake.embed);
+  await rankHybrid(
+    'Write a slogan about latency; What is the plural of "backup"?',
+    skills(),
+    opts(),
+    { ...fake, embed },
+    { homeDir },
+  );
+  expect(embed.mock.calls.at(-1)?.[0]).toEqual(["slogan", "grammar plural"]);
+});
+
+it("does not let a similar product revive an unrelated workflow", async () => {
+  const inventory = [
+    skill("discussions", "Address review comments and reply to threads on Orbit pull requests."),
+    skill("builds", "Repair failed Orbit jobs and inspect logs for broken checks."),
+  ];
+  const rank = async (prompt: string) => rankHybrid(prompt, inventory, opts(), fake, { homeDir });
+  const q = "Fix the failed checks on this orbit pull request. Leave the review comments alone.";
+  const result = await rank(q);
+  expect(result.selected.map((item) => item.skill.id)).toEqual(["builds"]);
+  const other = result.candidates.find((c) => c.skill.id === "discussions");
+  expect(other?.evidence?.similarity).toBeCloseTo(1);
+  expect(other?.score).toBeLessThan(55);
+  expect((await rank(`${q}; use skill discussions`)).selected[0]?.skill.id).toBe("discussions");
 });

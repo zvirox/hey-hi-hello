@@ -12,6 +12,7 @@ import {
   resolveStateDir,
   saveIndex,
 } from "../src/index.js";
+import { rankSkills } from "../src/ranker.js";
 import { getDefaultDiscoveryRoots, scanSkills } from "../src/scanner.js";
 import { cleanup, makeTempDir, writeSkill } from "./helpers.js";
 
@@ -165,6 +166,101 @@ describe("scanSkills cache behaviour", () => {
     expect(warm.skills.map((skill) => skill.extraFrontmatter)).toEqual(
       cold.skills.map((skill) => skill.extraFrontmatter),
     );
+  });
+
+  it("matches fresh scores across cached modes and rechecks current eligibility and fields", () => {
+    writeSkill(
+      home,
+      ".agents/skills/build-tools",
+      "name: buildTools\ndescription: C++ compiler compiler flags for .NET APIs and café\ntags: compiler, C#, camelCase\ncategory: tooling",
+    );
+    const options = { cwd: project, homeDir: home };
+    const cold = scanSkills(options).skills;
+    const warm = scanSkills(options).skills;
+    const fresh = scanSkills({ ...options, useCache: false }).skills;
+    expect(fresh).toHaveLength(1);
+    expect(JSON.stringify(warm)).not.toContain('"lexical"');
+    for (const mode of ["baseline", "enhanced"] as const) {
+      for (const query of [
+        "C++ compiler flags",
+        "buildTools camelCase .NET",
+        "C# compiler café APIs",
+        "tooling",
+      ]) {
+        const expected = rankSkills(query, fresh, { mode });
+        for (const inventory of [cold, warm]) {
+          expect(rankSkills(query, inventory, { mode })).toEqual({
+            ...expected,
+            inProcessRankMs: expect.any(Number),
+          });
+        }
+      }
+    }
+    const [record] = warm;
+    if (!record) throw new Error("Missing scan result");
+    expect(rankSkills("compiler flags", warm, { excludeIds: [record.id] }).candidates).toEqual([]);
+    record.description = "Maintain database migrations";
+    record.tags.push("postgres");
+    expect(rankSkills("postgres database migrations", warm)).toEqual({
+      ...rankSkills("postgres database migrations", [{ ...record }]),
+      inProcessRankMs: expect.any(Number),
+    });
+  });
+
+  it("uses the current collision winner's tokens when trust changes", () => {
+    writeSkill(home, ".agents/skills/alpha", "name: helper\ndescription: database migrations");
+    writeSkill(home, ".agents/skills/beta", "name: helper\ndescription: compiler flags");
+    const options = { cwd: project, homeDir: home };
+    expect(scanSkills(options).skills[0]?.description).toBe("database migrations");
+    const index = loadIndex(indexPath());
+    expect(index?.entries).toHaveLength(2);
+    const config: AppConfig = {
+      ...DEFAULT_CONFIG,
+      safety: {
+        ...DEFAULT_CONFIG.safety,
+        trusted_directories: [path.join(home, ".agents/skills/beta")],
+      },
+    };
+    const warm = scanSkills({ ...options, config });
+    expect(warm.collisions).toHaveLength(1);
+    const rank = (prompt: string) =>
+      rankSkills(prompt, warm.skills, { strictTrust: true }).selected;
+    expect(rank("compiler flags")[0]?.skill.description).toBe("compiler flags");
+    expect(rank("database migrations")).toEqual([]);
+    expect(loadIndex(indexPath())).toEqual(index);
+  });
+
+  it("repairs missing, stale and corrupt token data without changing the other entries", () => {
+    for (const id of ["a1", "b2"])
+      writeSkill(home, `.agents/skills/${id}`, `name: ${id}\ndescription: manage test fixtures`);
+    const options = { cwd: project, homeDir: home };
+    const cold = scanSkills(options);
+    const saved = loadIndex(indexPath());
+    const entry = saved?.entries[0];
+    if (!saved || !entry) throw new Error("Missing cache");
+    expect(entry.lexical).toMatchObject({ version: 2, basic: expect.stringContaining("fixture") });
+    const packed = entry.lexical as object;
+    for (const lexical of [
+      undefined,
+      { ...packed, version: 1 },
+      { ...packed, basic: "bogus" },
+      { ...packed, enhanced: [] },
+    ]) {
+      saveIndex(indexPath(), {
+        ...saved,
+        entries: [{ ...entry, lexical }, ...saved.entries.slice(1)],
+      });
+      expect(scanSkills(options).skills).toEqual(cold.skills);
+      expect(loadIndex(indexPath())?.entries).toEqual(saved.entries);
+    }
+    saveIndex(indexPath(), {
+      ...saved,
+      entries: [{ ...entry, lexical: "x".repeat(MAX_INDEX_BYTES) }, ...saved.entries.slice(1)],
+    });
+    const compact = loadIndex(indexPath());
+    expect(compact?.entries[0]?.lexical).toBeNull();
+    expect(scanSkills(options).skills).toEqual(cold.skills);
+    expect(loadIndex(indexPath())).toEqual(compact);
   });
 
   it("reparses unchanged files when the index contains invalid skill metadata", () => {
@@ -379,4 +475,43 @@ describe("computeScanSignature", () => {
     const withCustom = computeScanSignature(getDefaultDiscoveryRoots(project, ["./extra"], home));
     expect(withCustom).not.toBe(baseline);
   });
+});
+
+it("preserves exact scores, misses, ties and explicit requests on large cached catalogs", () => {
+  for (let i = 0; i < 80; i++) {
+    const id = `tool-${i}`;
+    writeSkill(
+      home,
+      `.agents/skills/${id}`,
+      `name: ${id}\ndescription: ${i % 2 ? "Publish strong results with GitHub" : "Explain cargo units"}`,
+    );
+  }
+  const opts = { cwd: project, homeDir: home };
+  scanSkills(opts);
+  const cached = scanSkills(opts).skills;
+  const fresh = scanSkills({ ...opts, useCache: false }).skills;
+  expect(cached).toHaveLength(80);
+  for (const query of [
+    "go",
+    "git",
+    "nonexistent",
+    "publish results",
+    "use skill tool-3",
+    "explain cargo; skip skill tool-2",
+    Array.from({ length: 40 }, (_, i) => `term${i}`).join(" "),
+  ]) {
+    const run = (skills: typeof cached) => {
+      const { inProcessRankMs, ...result } = rankSkills(query, skills, {
+        cwd: project,
+        budgets: {},
+        explainId: "tool-2",
+      });
+      return result;
+    };
+    expect(run(cached)).toEqual(run(fresh));
+  }
+  const skill = cached[1];
+  if (!skill) throw new Error("Expected cached skill");
+  skill.description = "zephyr";
+  expect(rankSkills("zephyr", cached, { cwd: project }).selected[0]?.skill.id).toBe(skill.id);
 });

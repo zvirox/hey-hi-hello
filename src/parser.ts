@@ -29,7 +29,42 @@ export const MAX_EXTRA_ENTRIES = 64;
 const MAX_YAML_DEPTH = 64;
 const MAX_YAML_ALIASES = 100;
 
-// Load the full YAML parser only when an index entry must be rebuilt.
+// Recognize only an unambiguous subset of YAML 1.2. Anything else, including
+// duplicate keys, implicit types and escape sequences, uses the full parser.
+// All size, schema and trust checks downstream are shared.
+function plainString(value: string): boolean {
+  return /^[A-Za-z][A-Za-z0-9_., +/-]*$/u.test(value) && !/^(?:true|false|null)$/i.test(value);
+}
+
+function flatHeader(text: string): Record<string, string | string[]> | undefined {
+  const result: Record<string, string | string[]> = {};
+  const lines = text.split(/\r?\n/u, 5);
+  if (lines.length > 4) return;
+  for (const line of lines) {
+    const pair = /^(name|description|tags|category): (.+)$/u.exec(line);
+    const key = pair?.[1];
+    const value = pair?.[2];
+    if (!key || !value || Object.hasOwn(result, key) || value.trim() !== value) return;
+    if (value.startsWith('"') && value.endsWith('"') && value.length >= 2) {
+      const inner = value.slice(1, -1);
+      if (/["\\\p{Cc}\uFEFF]/u.test(inner)) return;
+      result[key] = inner;
+    } else if (key === "tags" && value.startsWith("[") && value.endsWith("]")) {
+      const tags = value
+        .slice(1, -1)
+        .split(",", MAX_TAGS + 1)
+        .map((tag) => (tag.startsWith(" ") ? tag.slice(1) : tag));
+      if (tags.length > MAX_TAGS || !tags.every((tag) => plainString(tag) && tag.trim() === tag))
+        return;
+      result[key] = tags;
+    } else if (plainString(value)) {
+      result[key] = value;
+    } else return;
+  }
+  return result;
+}
+
+// Load the YAML dependency only for headers outside the simple subset.
 const require = createRequire(import.meta.url);
 let cachedYaml: typeof import("yaml") | undefined;
 
@@ -202,7 +237,7 @@ export function parseSkillContent(content: string): ParseResult {
 
   let parsedYaml: unknown;
   try {
-    parsedYaml = parseYaml(extracted.rawYaml);
+    parsedYaml = flatHeader(extracted.rawYaml) ?? parseYaml(extracted.rawYaml);
   } catch (err) {
     return {
       ok: false,

@@ -228,8 +228,6 @@ export interface RankOptions {
   context?: ContextOptions;
   profile?: ProjectProfile;
   mode?: "baseline" | "enhanced";
-  /** Hybrid-only preprocessing, including its offline lexical fallback. */
-  hybridPreprocessing?: boolean;
   agent?: AgentType;
   /** Internal evaluation switches for single-signal ablations. */
   disabledSignals?: readonly LexicalSignal[];
@@ -324,9 +322,9 @@ export function prepareRanking(query: string, skills: SkillRecord[], options: Ra
 
   const baseline = options.mode !== "enhanced";
   const cwd = options.cwd ?? process.cwd();
-  const routingQuery = options.hybridPreprocessing ? maskQuotedOperands(query) : query;
+  const routingQuery = baseline ? query : maskQuotedOperands(query);
   const original = analyzeTask(routingQuery, cwd, options.agent);
-  const task = options.hybridPreprocessing ? focusWriting(original) : original;
+  const task = baseline ? original : focusWriting(original);
   const masking = {
     ...(routingQuery !== query && { quotedTextMasked: true as const }),
     ...(task !== original && { writingContextMasked: true as const }),

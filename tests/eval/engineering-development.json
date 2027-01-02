@@ -1,0 +1,102 @@
+[
+  [
+    "accessibility-audit",
+    "Ensure users with a keyboard can reach the entire modal without a mouse and leave it with Escape."
+  ],
+  [
+    "api-design",
+    "How should clients safely retry a POST request to avoid creating the same order twice?"
+  ],
+  [
+    "auth-security",
+    "I need to protect password resets against stale tokens and session reuse after a user changes their password."
+  ],
+  [
+    "ci-pipelines",
+    "On each pull request, run jobs for current and older Node versions in GitHub Actions and save build artifacts."
+  ],
+  [
+    "code-review",
+    "Examine the staged diff and leave specific comments about correctness or missing coverage."
+  ],
+  [
+    "data-analysis",
+    "My survey spreadsheet has scores across classes. Show the proportion of respondents above the median in each class."
+  ],
+  [
+    "database-migrations",
+    "Plan a safe Postgres schema migration for a live app where the server still writes both columns."
+  ],
+  [
+    "debugging",
+    "We only see a crash once every hundred imports. Help me reproduce the bug before I change anything."
+  ],
+  [
+    "docker-deploy",
+    "Make a Dockerfile for this small Node service and cache downloads between builds."
+  ],
+  [
+    "documentation-writing",
+    "Write a guide explaining how to run the project from a clean clone, including likely mistakes."
+  ],
+  [
+    "frontend-ui",
+    "Build a tiny account picker in React with a search field and a menu of active accounts."
+  ],
+  [
+    "git-workflow",
+    "How can I edit the message on an older commit while keeping subsequent commits intact?"
+  ],
+  ["go-concurrency", "Find out why my Go service hangs when the last sender leaves the channel."],
+  [
+    "graphql-api",
+    "Implement a GraphQL resolver that can fetch many related records in one trip to the database."
+  ],
+  [
+    "i18n-localization",
+    "Show translation keys for quantities where Polish needs more than one plural form."
+  ],
+  ["kubernetes-ops", "How do I undo a bad rollout in Kubernetes without losing the working pods?"],
+  [
+    "logging-observability",
+    "Instrument our service with OpenTelemetry traces and include request identifiers in log output."
+  ],
+  [
+    "machine-learning",
+    "My model does much worse on new data. Show how to keep information from the test fold out of training."
+  ],
+  [
+    "mobile-android",
+    "How can I retain scroll position across recomposition of a list in Jetpack Compose?"
+  ],
+  ["mobile-ios", "Wire a swipe gesture into a SwiftUI view so users can dismiss the editor."],
+  [
+    "performance-profiling",
+    "Find the functions that allocate the most memory on this hot path using a profiler."
+  ],
+  ["python-testing", "Show how to patch an environment variable for only one pytest case."],
+  [
+    "react-performance",
+    "Every keystroke causes the whole React table to render again. Find the expensive rows."
+  ],
+  [
+    "refactoring",
+    "Break up the long controller into smaller functions without changing its behavior."
+  ],
+  [
+    "rust-development",
+    "In Rust how do I avoid cloning a string if I only need a borrowed reference?"
+  ],
+  [
+    "security-audit",
+    "Audit the file upload boundary for vulnerabilities and accidental access to other tenants' records."
+  ],
+  [
+    "shell-scripting",
+    "Write a Bash script that preserves empty arguments and special characters passed on the command line."
+  ],
+  [
+    "sql-optimization",
+    "This SQL query got slower after adding a join. Show what to look for in the execution plan."
+  ]
+]

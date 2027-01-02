@@ -11,6 +11,7 @@ import { loadIndex, resolveIndexPath, resolveStateDir } from "../../src/index.js
 import { rankSkills } from "../../src/ranker.js";
 import { scanSkills } from "../../src/scanner.js";
 import type { SkillRecord } from "../../src/types.js";
+import { seed } from "./inventory.js";
 
 const script = fileURLToPath(import.meta.url);
 const here = path.dirname(script);
@@ -20,30 +21,6 @@ const prompts: string[] = JSON.parse(fs.readFileSync(path.join(here, "prompts.js
   (entry: { prompt: string }) => entry.prompt,
 );
 const hookPrompt = "Audit and fix WCAG accessibility issues, keyboard focus and ARIA roles";
-
-function seed(homeDir: string, size: number) {
-  const root = path.resolve(here, "../eval/skills");
-  const templates = fs
-    .readdirSync(root)
-    .sort()
-    .map((name) => ({
-      name,
-      text: fs.readFileSync(path.join(root, name, "SKILL.md"), "utf8"),
-    }));
-  const inventory = path.join(homeDir, ".agents/skills");
-  for (let i = 0; i < size; i++) {
-    const template = templates[i % templates.length];
-    assert(template);
-    const id = `${template.name}-${i + 1}`;
-    const dir = path.join(inventory, id);
-    fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(
-      path.join(dir, "SKILL.md"),
-      template.text.replace(/^name: .+$/m, `name: ${id}`),
-    );
-  }
-  return inventory;
-}
 
 function bytes(dir: string): number {
   let total = 0;
@@ -137,24 +114,30 @@ async function lexical(homeDir: string, size: number) {
     assert.equal(new Set(scanResult.skills.map((s) => s.id)).size, size);
     assert.equal(loadIndex(index)?.entries.length, size);
   }
+  const scanSamples: Sample[] = [];
+  const outsideScan: Sample[] = [];
   async function cliRank(query: string) {
     const { ms, stdout } = await invoke(["rank", query, "--json"]);
     assert(stdout.trim(), "CLI rank returned no JSON");
     const result = JSON.parse(stdout);
     assert.equal(result.discoveredCount, size);
     assert(Array.isArray(result.selected));
+    scanSamples.push({ ms: result.timing.scanMs });
+    outsideScan.push({ ms: ms - result.timing.scanMs - result.timing.inProcessRankMs });
     return { ms, empty: result.selected.length === 0 };
   }
 
   const subset = prompts.filter((_, i) => i % 5 === 0);
-  const coldCli = await measure(subset, async (query) => {
+  const coldCli = await measure(values["full-cold"] ? prompts : subset, async (query) => {
     fs.rmSync(index, { force: true });
     const sample = await cliRank(query);
     assert.equal(loadIndex(index)?.entries.length, size);
     return sample;
   });
+  const coldScan = summary(scanSamples.splice(0));
+  const coldOther = summary(outsideScan.splice(0));
   const stamp = fs.statSync(index).mtimeMs;
-  const warmCli = await measure(subset, cliRank);
+  const warmCli = await measure(values["full-warm"] ? prompts : subset, cliRank);
   assert.equal(fs.statSync(index).mtimeMs, stamp, "CLI rebuilt the warm index");
   const rebuild = await measure(subset, () => {
     fs.rmSync(index, { force: true });
@@ -186,7 +169,11 @@ async function lexical(homeDir: string, size: number) {
   assert.equal(fs.statSync(index).mtimeMs, warmStamp, "Warm scan or hook rebuilt the index");
   return {
     coldCli,
+    coldScan,
+    coldOther,
     warmCli,
+    warmScan: summary(scanSamples),
+    warmOther: summary(outsideScan),
     rebuild,
     warm,
     rankOnly,
@@ -286,7 +273,7 @@ async function benchmark(size: number, modelHome?: string) {
       TMP: home,
     });
     assert.equal(os.homedir(), home);
-    const inventory = seed(home, size);
+    const inventory = seed(home, size, values.distinct);
     const row = {
       node: process.version,
       os: `${os.platform()} ${os.release()} ${os.arch()}`,
@@ -295,6 +282,7 @@ async function benchmark(size: number, modelHome?: string) {
       memoryMiB: Math.round(os.totalmem() / 1024 ** 2),
       skills: size,
       fixtureBytes: bytes(inventory),
+      ...(values.distinct && { distinct: true }),
       ...(values["hybrid-cli"] && modelHome
         ? { hybridCli: await hybridCli(home, modelHome, size) }
         : {
@@ -314,6 +302,9 @@ const { values } = parseArgs({
     size: { type: "string" },
     "model-home": { type: "string" },
     "hybrid-cli": { type: "boolean" },
+    distinct: { type: "boolean" },
+    "full-cold": { type: "boolean" },
+    "full-warm": { type: "boolean" },
   },
 });
 assert(fs.existsSync(cli), "Build dist/cli.js before benchmarking");

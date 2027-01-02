@@ -33,6 +33,72 @@ it("keeps fresh negative intents separate from all non-blind prompt sets", () =>
       if (row.family) families.add(row.family);
     }
   }
+  const engineering: [string, string][] = JSON.parse(
+    fs.readFileSync(path.resolve("tests/eval/engineering-development.json"), "utf8"),
+  );
+  const inventory: { skills: [string, string, string][]; negatives: string[] } = JSON.parse(
+    fs.readFileSync(path.resolve("tests/eval/inventory-development.json"), "utf8"),
+  );
+  expect(new Set(engineering.map(([id]) => id)).size).toBe(28);
+  const pairs: [string, string, string, string][] = JSON.parse(
+    fs.readFileSync(path.resolve("tests/eval/intent-development.json"), "utf8"),
+  );
+  const transfer: {
+    engineering: [string, string][];
+    workflow: [string, string][];
+    negatives: string[];
+  } = JSON.parse(fs.readFileSync(path.resolve("tests/eval/transfer-development.json"), "utf8"));
+  const implicit: typeof transfer = JSON.parse(
+    fs.readFileSync(path.resolve("tests/eval/implicit-development.json"), "utf8"),
+  );
+  expect(new Set(implicit.engineering.map(([id]) => id)).size).toBe(28);
+  expect(new Set(implicit.workflow.map(([id]) => id)).size).toBe(19);
+  expect(implicit.negatives).toHaveLength(20);
+  expect(transfer.engineering).toHaveLength(64);
+  expect(transfer.workflow).toHaveLength(23);
+  expect(transfer.negatives).toHaveLength(32);
+  const scope: { engineering: string[][]; workflow: string[][]; negatives: string[] } = JSON.parse(
+    fs.readFileSync(path.resolve("tests/eval/scope-development.json"), "utf8"),
+  );
+  const specialist: { engineering: string[][]; negatives: string[] } = JSON.parse(
+    fs.readFileSync(path.resolve("tests/eval/specialist-development.json"), "utf8"),
+  );
+  const competing: { tasks: string[][]; negatives: string[]; skills: Record<string, string> } =
+    JSON.parse(fs.readFileSync(path.resolve("tests/eval/workflow-development.json"), "utf8"));
+  expect(specialist.engineering).toHaveLength(100);
+  expect(specialist.negatives).toHaveLength(30);
+  expect(competing.tasks).toHaveLength(25);
+  expect(competing.negatives).toHaveLength(6);
+  for (const [required, , rival] of competing.tasks) {
+    expect(required).not.toBe(rival);
+    expect(Object.keys(competing.skills)).toContain(required);
+    expect(Object.keys(competing.skills)).toContain(rival);
+  }
+  expect(scope.engineering).toHaveLength(41);
+  expect(scope.workflow).toHaveLength(20);
+  expect(scope.negatives).toHaveLength(15);
+  expect(pairs).toHaveLength(12);
+  expect(inventory.skills).toHaveLength(32);
+  expect(inventory.negatives).toHaveLength(24);
+  for (const prompt of [
+    ...engineering.map(([, prompt]) => prompt),
+    ...inventory.skills.map(([, , prompt]) => prompt),
+    ...inventory.negatives,
+    ...specialist.negatives,
+    ...competing.negatives,
+    ...[...specialist.engineering, ...competing.tasks].map((row) => row[1] ?? ""),
+    ...scope.negatives,
+    ...[...scope.engineering, ...scope.workflow].map((row) => row[1] ?? ""),
+    ...implicit.negatives,
+    ...[...implicit.engineering, ...implicit.workflow].map(([, prompt]) => prompt),
+    ...transfer.negatives,
+    ...[...transfer.engineering, ...transfer.workflow].map(([, prompt]) => prompt),
+    ...pairs.flatMap(([, query, , negative]) => [query, negative]),
+  ]) {
+    expect(normalize(prompt)).toBeTruthy();
+    expect(prompts.has(normalize(prompt)), prompt).toBe(false);
+    prompts.add(normalize(prompt));
+  }
   const counterparts = loadCounterparts();
   expect([...counterparts.keys()].sort()).toEqual(
     controls

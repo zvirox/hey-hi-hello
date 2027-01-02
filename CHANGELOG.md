@@ -6,7 +6,22 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.5.0] — 2027-01-02
+
 ### Added
+
+- Approved C0–C6 project intelligence plan, grouped development controls and
+  a test-only Blood scoring benchmark with a matched TypeScript reference.
+  Production ranking and host permissions remain unchanged.
+
+- 76 development prompts testing requested work, declined alternatives,
+  competing skills and language exercises. Validation and repeated release
+  runs report absolute quality gates separately from baseline regressions.
+- 186 development prompts covering engineering, untagged workflows and
+  incidental technical language. The scale benchmark accepts `--full-warm`,
+  `--full-cold` and `--distinct` for longer runs and varied skill headers.
+- Aggregate selection diagnostics on all labeled evaluations and 12
+  paired development controls for requested actions and incidental topics.
 
 - Opt-in local selection counters and an explicit idle archive command
   with dry-run preview and undo by batch UUID.
@@ -15,14 +30,40 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   The generated plugin asks OpenCode for permission before adding native
   IDs. Denied requests stop there. A temporary pilot passed rollback.
   The desktop Skills meter remains unverified.
-- Repeatable native visibility probes for four Linux clients.
+- Repeatable discovery probes for five Linux clients, including a
+  Grok Build startup check across a vault cycle.
 - Reproducible package checks, a runtime dependency and license inventory,
   and installed CLI tests for upgrade, offline routing, rollback and removal.
   See the [release guide](docs/RELEASE.md).
 - Versioned host events and benchmark results with README drift checks.
+- Installed CLI checks for interrupted vault moves, recovery, byte-identical
+  restore and host registration. See the [V2-P8 review](docs/VERIFICATION.md#v2-p8-release-review).
 
 ### Changed
 
+- Enhanced and hybrid ranking can combine evidence from related technical
+  terms in sparse descriptions and identify a named deployment destination.
+  They distinguish related workflows on a shared product, recognize more
+  engineering requests and filter some declined or completed steps.
+  The [release targets](docs/VERIFICATION.md#workflow-selection-and-json-startup)
+  remain open.
+- Common `rank <prompt> --json` and `rank --stdin --json` calls defer
+  Commander startup. The same rank action handles both CLI paths.
+- Baseline ranking skips unpacking cached metadata when no query stem
+  occurs. Simple ASCII inventories avoid locale initialization. Compound
+  product names use tokenizer revision 2 in enhanced mode.
+- The local index can reuse lexical stems. Simple headers skip full YAML
+  parsing. Other headers retain strict YAML validation. Cold CLI p95 fell
+  from 169 to 112 ms at 442 synthetic skills. The index uses more disk
+  space than a metadata-only cache. No configuration change is required.
+
+- Enhanced lexical and experimental hybrid ranking can use untagged
+  descriptions and named tools to resolve otherwise empty requests.
+  Both modes filter incidental writing and event context. Baseline stays
+  the default. [Hybrid precision recovered to 87.0%](docs/VERIFICATION.md#v2-p8-broader-inventories)
+  on the repeated release set. Hit@3 and required recall remain below 85%.
+- `npm run check` now covers separate development catalogs with 28, 32
+  and 60 skills. The release prompts remain outside routine testing.
 - CI validates the same archive across Linux, Windows and macOS before the
   release workflow verifies its digest and publishes it with provenance.
 

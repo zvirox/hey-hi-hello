@@ -4,6 +4,1044 @@ Each entry identifies the environment and the scope of the evidence.
 The maintainer deferred clean installs on physical Macs and Windows PCs.
 GitHub-hosted runners exercise those operating systems using disposable profiles.
 
+## Blood intelligence controls and parity
+
+2 January 2027 · Linux x64 · Node 26.15.0 · Blood 0.0.28. **Blood adoption and V2-P8 release remain on hold.** The approved [C0–C6 plan](PLAN.md#blood-project-intelligence)
+opens measurement and a disposable prototype. Production code, the 55
+floor, eligibility, host configuration, skill visibility and learning
+remain unchanged. See the [aggregate report](../tests/benchmarks/results/blood-c0-c1.json)
+and [reproduction steps](../tests/benchmarks/README.md#blood-intelligence-experiment).
+
+### C0 development controls
+
+The control is the working source at base `ea45183` with pre-existing
+local changes. The report fingerprints source, built JavaScript, CLI,
+scorer, fixtures and model revision. Source and dependency files were
+compared against the pre-work backup. The frozen comparisons remain
+separate from this new development collection. A clean rebuild reproduced
+the CLI and full JavaScript fingerprints.
+
+Thirty families cover 90 positive requests, 91 required skill judgments and 30
+negative requests. The seven folds keep related operations, both revisions
+of each project and both packages of the mixed workspace together.
+A second review identified two similar review tasks and an ambiguous
+layout judgment. The final set replaces one family with Android build
+repair and narrows localization to plural rules. Cross-facet conflicts
+and overlapping task groups now fail validation. No training, history,
+personal catalogs or project enrollment were involved.
+
+| Mode | Hit@3 | Required recall@5 | Selected precision@5 | Negative activations | Prohibited pairs | Empty |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| baseline | 50/90 | 50/91 | 50/56 | 4/30 | 4 | 65/120 |
+| enhanced | 84/90 | 85/91 | 85/92 | 5/30 | 5 | 30/120 |
+| hybrid | 84/90 | 85/91 | 85/92 | 5/30 | 5 | 30/120 |
+
+Miss counts reconcile to all 91 required judgments per mode. The report
+breaks them down by selection stage and gives each fold's totals.
+A negative activation can also be a prohibited pair. These exploratory
+results measure the existing routers. The Blood prototype has no learned
+weights and these scores cannot establish its accuracy.
+
+### C1 scorer and whole CLI
+
+The numeric differential test passed 106 requests with 1,687 rows.
+Maximum probability error was zero at nine decimal places. Orders,
+rounded scores, bands and reason codes matched. Two facet inputs also
+matched on permitted and excluded selector results, including explanations.
+The helper rejected 14 malformed inputs. Tests cover unrelated fields,
+incorrect nonces, row ordering, incomplete replies, timeout and a late
+successful reply. The trial rejects failures. Fallback remains unmeasured.
+
+The comparison used 600 pairs of fresh experimental CLI processes and
+600 separate unmodified CLI controls. Each round used all 50 prompts in
+alternating order with a stable warm index. The experimental CLI adds
+sparse feature extraction after lexical retrieval. The control gives
+context for that extra work. Only the two experimental paths implement
+the same algorithm. Their decisions matched across all pairs, ignoring
+activation timestamps. No timed path invoked MiniLM.
+
+| Catalog | Current CLI | TypeScript trial | Blood trial |
+| --- | ---: | ---: | ---: |
+| 442 repeated | 248.95 | 286.47 | 305.35 |
+| 442 varied | 110.60 | 165.24 | 141.91 |
+| 1,000 repeated | 134.91 | 181.71 | 158.85 |
+| 1,000 varied | 113.54 | 137.66 | 199.79 |
+
+Each cell is the median of three round p95 values in milliseconds. The
+report includes all rounds and nearest-rank p50/p95/p99. Timing varied
+substantially on this host. Diagnostics ran separately from the timed
+comparisons. Blood improved the median round p95 by 14.1% on 442 varied
+skills and 12.6% on 1,000 repeated skills. It was slower on the other
+two catalogs. None met the required 30% reduction.
+
+Across four catalog probes the median scoring step took 0.37–0.54 ms
+in TypeScript and 2.19–3.17 ms with the Blood helper including transfer.
+The helper executable occupied 252,416 bytes. Peak memory figures cover
+the Node process only. Ten fresh MiniLM processes spent a median 88.72 ms
+verifying files, 38.01 ms loading the runtime and tokenizer, and 376.82 ms
+creating a session. First encoding took 44.54 ms and repeated encoding
+13.85 ms. Session creation is the largest measured setup cost.
+
+### Validation and remaining evidence
+
+- Blood check, two native tests, lint and a temporary build passed.
+  The ten focused TypeScript tests include the review regressions.
+  A second run reproduced the grouped control report byte for byte.
+- The package link test caught two relative README links. Both now use
+  portable GitHub links. The rerun passed 630 tests in 28 files with
+  two skipped. Type checking, lint and README metrics passed.
+- Development, ablation, inventory, negatives and validation ran with the
+  verified local model. Both opt-in modes left all 80 supplemental
+  negatives empty. These differ from the 30 new negative controls above.
+- Hybrid validation matched the prior control exactly on Hit@3 (55/80),
+  required recall (46/78), precision (55/64), negative activation (1/32),
+  prohibited pairs (zero) and empty results (48/112). All three modes
+  remain on hold. Hybrid needs 13 more hits and 21 more required
+  selections to meet the 85% floors.
+- Offline Linux package verification produced two identical builds
+  with 81 files and nine runtime dependencies. Clean install, offline
+  routing, host events, hook removal, upgrade from 1.3.0 to 1.3.1,
+  rollback, refresh and uninstall passed. No native helper was packaged.
+
+Keep Blood isolated. No native distribution, fallback integration, live
+metadata benchmark, cold or partial invalidation study, low-memory trial
+or cross-platform parity is claimed here. A stable machine is needed for
+a tighter timing comparison. Fresh blind tasks, project-scope approval,
+consented learning data and rollout checks remain future gates. The
+repeated release evaluation is reserved for a frozen candidate.
+
+## Workflow selection and JSON startup
+
+**2027-01-02 · Linux x64 · Node 26.15.0 · local source.** Both opt-in
+modes cleared the absolute targets on the repeated release set. Both
+removed the two prohibited selections from the [prior evaluation](#requested-work-and-warm-startup).
+**Release stays on hold.** Validation Hit@3 and selected required recall
+remain under 85%. Baseline is unchanged and remains the default.
+
+### Frozen quality results
+
+| Split and mode | Candidate recall@5 | Hit@3 | Precision@5 | Required recall@5 | Negative activations | Prohibited | Empty | Absolute |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| Validation baseline | 66/78 | 31/80 | 31/41 | 28/78 | 4/32 | 3 | 71/112 | HOLD |
+| Validation enhanced | 71/78 | 53/80 | 53/62 | 44/78 | 1/32 | 0 | 50/112 | HOLD |
+| Validation hybrid | 75/78 | 55/80 | 55/64 | 46/78 | 1/32 | 0 | 48/112 | HOLD |
+| Repeated release baseline | 24/27 | 13/27 | 13/16 | 13/27 | 0/5 | 2 | 16/32 | HOLD |
+| Repeated release enhanced | 25/27 | 23/27 | 23/25 | 23/27 | 0/5 | 0 | 7/32 | PASS |
+| Repeated release hybrid | 26/27 | 24/27 | 24/25 | 24/27 | 0/5 | 0 | 7/32 | PASS |
+
+Hybrid validation gained four hits and two required selections. Precision
+rose from 85.0% to 85.9%. An intermediate candidate activated two of 32
+negatives. The added development controls distinguish writing a technical
+guide from referring to one. The final candidate activated one negative
+and introduced no new negative requests or prohibited pairs against baseline.
+
+To reach 85%, hybrid needs **13 more hits** and **21 more required
+selections** on validation. Of 32 missed requirements, three fell outside
+the candidate window, two were deferred because the facet was covered and
+27 fell below the floor. Twenty missed by at least 16 points, six by 6–15
+points and one by 1–5 points. Candidate recall of 75/78 measures retrieval
+before selection. Lowering the minimum by five would address at most one
+of these score gaps and would risk additional false activations.
+
+On repeated release, hybrid gained three hits and three required selections.
+It missed one required skill outside the candidate window and two below the
+floor. Both opt-in modes left all five negatives empty. Only the final
+candidate ran on this set in this round. This is a repeat comparison.
+Collect a separately authored blind evaluation before promotion.
+
+### Development evidence
+
+The [workflow catalog](../tests/eval/workflow-development.json) contains
+12 synthetic descriptions with overlapping products and operations.
+It tests replying to feedback versus repairing checks, comparing sources
+versus saving notes, browser use and visual tasks. The [specialist
+set](../tests/eval/specialist-development.json) adds 100 requests and 30
+negatives against the 28 engineering skills. The control ran the expanded
+harness against the prior working tree. The comparison keeps the same
+55 minimum, semantic mapping, trust rules and selection limits.
+
+| Catalog and mode | Hit@3 and required recall before → after | Precision before → after | Negative activations before → after | Prohibited before → after |
+| --- | ---: | ---: | ---: | ---: |
+| Workflows enhanced | 22/25 → 25/25 | 22/28 → 25/27 | 0/6 → 0/6 | 6 → 0 |
+| Workflows hybrid | 21/25 → 25/25 | 21/26 → 25/25 | 0/6 → 0/6 | 5 → 0 |
+| Specialist enhanced | 39/100 → 99/100 | 39/46 → 99/99 | 1/30 → 0/30 | 0 → 0 |
+| Specialist hybrid | 45/100 → 99/100 | 45/52 → 99/99 | 1/30 → 0/30 | 0 → 0 |
+
+The remaining specialist miss combines a request to skip a build with a
+request to reuse dependencies. The leading refusal masks the whole clause.
+The scope engineering set improved from 40/41 to 41/41 in both modes.
+Both reached 105/108 Hit@3, 105/107 precision and 104/107 required recall
+on the original development split. Removing topic evidence reduced enhanced
+hits to 56/108. Removing intent evidence reduced hits to 103/108. All 80
+supplemental negatives stayed empty and the ten technical counterparts
+still matched in both modes. The large difference between development and
+validation limits what these development gains establish.
+
+### Warm JSON ranking
+
+The [measurements](../tests/benchmarks/results/v2-p8-json-startup.json)
+compare the prior working tree and this build on an i5-1155G7. The
+common JSON rank calls defer Commander and share the full rank action.
+Each pair used two fresh Node processes, identical prompts and the same
+warm index. Launch order alternated. Index timestamps stayed fixed.
+Selections, deferrals, near misses, dependency issues and context matched
+in all 250 baseline pairs. The local sample contains reconstructed
+metadata only. No personal skill content appears in the results.
+
+| Catalog | Skills | Median ms control → candidate | p95 ms control → candidate | Candidate p99 ms | Empty |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Repeated | 442 | 77.61 → 68.95 | 98.88 → 90.11 | 97.11 | 21/50 |
+| Repeated | 1,000 | 90.81 → 85.32 | 100.43 → 91.82 | 204.86 | 21/50 |
+| Varied | 442 | 73.20 → 66.39 | 78.65 → 72.42 | 72.57 | 19/50 |
+| Varied | 1,000 | 92.62 → 86.20 | 106.44 → 99.71 | 108.46 | 21/50 |
+| Local metadata | 442 | 80.38 → 71.52 | 87.62 → 80.13 | 88.94 | 30/50 |
+
+Both paired 1,000-skill catalogs met the 100 ms p95 objective. Only the
+varied 442-skill catalog met 75 ms. The repeated 1,000-skill catalog
+had a 204.86 ms outlier. In separate scale runs on repeated templates,
+warm p95 was 75.77 ms at 442 and 97.11 ms at 1,000. Cold p95 was 106.69
+and 144.66 ms. Concurrent hook p95 was 134.14 and 148.41 ms respectively.
+
+The separate 442-skill hybrid run reused all vectors. Over 20 fresh
+processes it took 816.34 ms median and 1,035.88 ms p95. In a second
+comparison alternating the prior and current builds over the same 20
+prompts, median fell from 711.70 to 697.30 ms and p95 rose from 755.59
+to 774.78 ms. The ordered selection IDs agreed on all 20 pairs. Each
+run had eight empty results. The explicit `--strategy hybrid` command
+uses Commander. These measurements show no consistent hybrid speedup.
+The 500 ms objective is still open and the one-second limit was exceeded
+on the standalone run.
+
+### Local verification
+
+- `TMPDIR=/var/tmp npm run check` passed type checking, lint, README
+  metrics, the build, 620 tests across 27 files and lexical inventory
+  checks. Two tests were skipped. The new CLI parity tests compare
+  reordered options, stdin, explicit requests and errors. They verify
+  event timestamps and ignore wall-clock differences.
+- `eval:development`, `eval:ablation`, `eval:inventory`, `eval:negatives`,
+  `eval:validation` and `eval:blind` completed with the pinned temporary
+  MiniLM model. Frozen fixture hashes passed. Both comparison commands
+  passed their relative checks. Validation remains below the absolute gates.
+- Offline `npm run release:verify` in a disposable Linux checkout produced
+  two identical builds with 81 files and nine runtime dependencies. Clean
+  installation, offline routing, event delivery, interruption recovery,
+  restoration of original bytes, hook removal, upgrade from 1.3.0 to
+  1.3.1, rollback, refresh and uninstall passed. No publication or hosted
+  release workflow ran.
+
+## Requested work and warm startup
+
+**2027-01-02 · Linux x64 · Node 26.15.0 · local source.** Keep the release
+on hold. Hybrid validation met the precision and negative activation gates
+and eliminated both prohibited selections from the [previous run](#implicit-requests-and-cold-startup).
+The repeated release set still has two prohibited selections. Hit@3 and
+selected required recall remain below 85% on both sets. Baseline remains
+the default.
+
+### Frozen evaluations
+
+| Split and mode | Candidate recall@5 | Hit@3 | Precision@5 | Required recall@5 | Negative activations | Prohibited | Empty |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Validation baseline | 66/78 | 31/80 | 31/41 | 28/78 | 4/32 | 3 | 71/112 |
+| Validation enhanced | 70/78 | 49/80 | 49/58 | 42/78 | 1/32 | 0 | 54/112 |
+| Validation hybrid | 75/78 | 51/80 | 51/60 | 44/78 | 1/32 | 0 | 52/112 |
+| Repeated release baseline | 24/27 | 13/27 | 13/16 | 13/27 | 0/5 | 2 | 16/32 |
+| Repeated release enhanced | 25/27 | 20/27 | 20/24 | 20/27 | 0/5 | 2 | 8/32 |
+| Repeated release hybrid | 26/27 | 21/27 | 21/24 | 21/27 | 0/5 | 2 | 8/32 |
+
+Compared with the previous hybrid validation run, hits increased by two
+and required selections by one. Negative activations fell from three to
+one. Among 34 missed required skills, three fell outside the first five
+candidates and two were deferred because another skill covered the facet.
+Of the 29 below the floor, 22 were at least 16 points short, six were
+6–15 points short and one was within five points. The next target is 17
+additional hits and 23 additional required selections. The reported
+75/78 candidate recall measures retrieval before scoring and budgets.
+
+On repeated release, enhanced lexical lost one hit and one required
+selection. Hybrid kept the same hit, precision and recall counts as before.
+Of six required misses, five were below the floor and one fell outside
+the candidate window. It needs two more hits and two more required
+selections. Both opt-in modes added zero new prohibited pairs or newly
+activated negatives against baseline. All six absolute results were HOLD.
+The earlier control was reviewed in aggregate. The final candidate was
+evaluated once on the repeated release set. Keep these prompts out of
+tuning and obtain independently authored blind evidence before promotion.
+
+### Scope and development results
+
+The [scope cases](../tests/eval/scope-development.json) cover 61 requests
+and 15 shared negatives. For each positive, the required ID is separate
+from any prohibited rival. These cases are development evidence only.
+The control used the earlier working tree with the expanded harness.
+
+| Catalog and mode | Hit@3 and required recall before → after | Precision before → after | Negative activations before → after | Prohibited before → after |
+| --- | ---: | ---: | ---: | ---: |
+| Engineering enhanced | 16/41 → 40/41 | 16/36 → 40/41 | 11/15 → 0/15 | 3 → 0 |
+| Engineering hybrid | 18/41 → 40/41 | 18/35 → 40/41 | 11/15 → 0/15 | 3 → 0 |
+| Workflow enhanced | 17/20 → 20/20 | 17/32 → 20/20 | 6/15 → 0/15 | 9 → 0 |
+| Workflow hybrid | 18/20 → 20/20 | 18/33 → 20/20 | 7/15 → 0/15 | 8 → 0 |
+
+Both opt-in modes kept 80/80 supplemental negatives empty and selected
+the expected skill for 10/10 technical counterparts. An initial filter
+removed writing requests completely and skipped inference. We retained
+the writing operation and reran the real encoder checks. On the 112
+development cases both modes had 105/108 hits, 105/107 precision, 104/107
+required selections, five empty results and zero prohibited selections.
+Enhanced recall was 100/107 without tags, 96/107 with descriptions alone
+and 54/107 without topics. These gains depend heavily on the topic
+vocabulary. See [ADR 0006](adr/0006-calibrated-abstention.md).
+
+### Warm CLI comparison
+
+[Raw measurements](../tests/benchmarks/results/v2-p8-warm-start.json)
+on an i5-1155G7 compare the final source with a disposable control
+using the same scoring changes. The control used locale sorting, full
+metadata unpacking, eager technology analysis, the ESM Commander entry
+and eager OpenCode catalog loading. Each pair started two fresh Node
+processes with the same prompt and warm index. Launch order alternated.
+The index timestamp stayed fixed. All 250 pairs returned identical
+selections, deferrals, near misses, dependency issues and context reports.
+
+| Catalog | Skills | Median ms control → candidate | p95 ms control → candidate | Candidate p99 ms | Empty |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Repeated | 442 | 78.00 → 67.22 | 87.22 → 75.07 | 78.15 | 21/50 |
+| Repeated | 1,000 | 100.56 → 84.70 | 112.66 → 93.24 | 98.92 | 21/50 |
+| Varied | 442 | 80.27 → 68.51 | 88.35 → 74.86 | 78.86 | 19/50 |
+| Varied | 1,000 | 99.32 → 84.21 | 106.15 → 91.09 | 97.48 | 21/50 |
+| Local Metadata | 442 | 87.22 → 73.81 | 91.94 → 79.26 | 80.48 | 30/50 |
+
+The local sample copied only names, descriptions and tags from 442
+distinct installed skills into a disposable home. It measures routing
+latency on different vocabulary. It excludes real bodies, symlink
+layouts and personal settings. No private metadata is in the results.
+
+Both paired runs at 1,000 skills met 100 ms. At 442 only the varied
+catalog met 75 ms. The separate scale harness was noisier. Warm p95 was
+89.59 and 139.13 ms on repeated templates, 91.31 and 95.59 ms on varied
+templates, and 87.61 ms on the standalone local sample. Those measurements
+preceded the final opt-in writing correction. The [January 1 scale
+run](#p3-cold-cli-measurements) had lower repeated-template p95 at both
+sizes. Treat the paired gains as local evidence. The target is not
+consistently met. Offline hybrid with all 442 vectors reused took
+714.15 ms median and 794.52 ms p95 over 20 fresh processes, with eight
+empty results. This passes one second and misses the 500 ms objective.
+
+### Local checks
+
+- `TMPDIR=/var/tmp npm run check` passed type checking, lint, README
+  metrics, build, 611 tests in 27 files and lexical inventory checks.
+  Two tests were skipped.
+- `eval:development`, `eval:ablation`, `eval:inventory`, `eval:negatives`,
+  `eval:validation` and `eval:blind` ran with the verified temporary
+  MiniLM model. The comparison commands passed and fixture hashes stayed
+  unchanged. Release approval still requires the absolute gates.
+- Offline `npm run release:verify` in a temporary checkout produced two
+  identical builds with 81 files and nine runtime dependencies. Clean
+  install, offline routing, host events, hook removal, 1.3.0 to 1.3.1
+  upgrade, rollback, refresh and uninstall passed. Nothing was published.
+- No configuration migration. To revert routing, use the baseline
+  lexical strategy. Older tokenizer revisions regenerate stored stems.
+
+## Implicit requests and cold startup
+
+**2027-01-01 · Linux x64 · Node 26.15.0 · local source.**
+Hybrid gained four validation hits and one repeated release hit over
+the [previous index build](#adaptive-routing-p2-and-p3). **Keep the
+release on hold.** Repeated release precision passed. Hit@3 and required
+recall still need two more successes each. Baseline remains the default.
+
+### P2 quality
+
+| Split and mode | Candidate recall@5 | Hit@3 | Precision@5 | Required recall@5 | Negative activations | Prohibited | Empty |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Validation baseline | 66/78 | 31/80 | 31/41 | 28/78 | 4/32 | 3 | 71/112 |
+| Validation enhanced | 69/78 | 46/80 | 46/56 | 40/78 | 3/32 | 2 | 56/112 |
+| Validation hybrid | 74/78 | 49/80 | 49/59 | 43/78 | 3/32 | 2 | 53/112 |
+| Repeated release baseline | 24/27 | 13/27 | 13/16 | 13/27 | 0/5 | 2 | 16/32 |
+| Repeated release enhanced | 25/27 | 21/27 | 21/25 | 21/27 | 0/5 | 2 | 8/32 |
+| Repeated release hybrid | 26/27 | 21/27 | 21/24 | 21/27 | 0/5 | 2 | 8/32 |
+
+Hybrid validation precision rose from 81.8% to 83.1%. Negative
+activations stayed at 9.4% against a limit of 5%. Of 35 missed required
+skills, four were outside the first five candidates and one was deferred.
+The remaining 30 were below 55. One was within five points, seven were
+6–15 points short and 22 were at least 16 points short. Repeated release
+had four below the floor, one outside the first five and one deferred.
+No new prohibited pairs or newly activated negatives appeared against
+baseline. The comparison commands passed while the absolute gates remain
+open. The release fixtures have been used before. Obtain independent
+blind evidence before promotion.
+
+### Development evidence
+
+The [new cases](../tests/eval/implicit-development.json) describe tasks
+through symptoms and desired results. Each catalog also gets the same 20
+negatives. The two catalogs contain 67 distinct prompts in total. The
+starting point was a saved copy of the previous working tree with the
+updated inventory harness. It failed the new development checks.
+
+| Catalog and mode | Required selections before → after | Precision before → after | Negative activations before → after |
+| --- | ---: | ---: | ---: |
+| Engineering enhanced | 13/28 → 28/28 | 13/16 → 28/28 | 2/20 → 0/20 |
+| Engineering hybrid | 15/28 → 28/28 | 15/18 → 28/28 | 2/20 → 0/20 |
+| Workflow enhanced | 11/19 → 19/19 | 11/14 → 19/19 | 2/20 → 0/20 |
+| Workflow hybrid | 14/19 → 19/19 | 14/17 → 19/19 | 2/20 → 0/20 |
+
+Both opt-in modes reached 105/108 Hit@3, 105/107 precision and 104/107
+required recall on the original development split. Enhanced required
+recall was 99/107 without tags, 95/107 with descriptions alone and
+56/107 with the topic signal disabled. The earlier description-only
+result was 71/107. Both opt-in modes left all 80 supplemental negatives
+empty. Development cases informed the changes and are excluded from the
+frozen results.
+
+A broad layout rule initially triggered on a physical design task.
+Another trial let a description override unrelated tags. The final
+[matching rules](adr/0006-calibrated-abstention.md#implicit-requests-and-sparse-descriptions)
+narrow the layout cues and respect conflicting tags and tied matches.
+A separate guard distinguishes HTTP status codes from pull request
+review. No semantic weight, score floor, trust or budget change.
+
+### P3 cold CLI measurements
+
+[Raw before and after results](../tests/benchmarks/results/v2-p8-cold-start.json)
+use the same i5-1155G7 and harness. Each cold process starts without a
+metadata index. Each warm process reuses one. Each CLI measurement uses
+all 50 prompts. The varied catalog gives 60 templates distinct description
+text with a nested YAML field every tenth file. Both catalogs are synthetic.
+The measurements preceded the final opt-in topic guard refinements.
+
+| Catalog | Skills | Cold p95 before → after | Reduction | Warm p95 before → after | Four concurrent hooks p95 before → after |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Repeated | 442 | 169.00 → 112.27 ms | 33.6% | 85.50 → 85.02 ms | 124.05 → 123.34 ms |
+| Repeated | 1,000 | 259.37 → 150.95 ms | 41.8% | 113.18 → 107.28 ms | 186.09 → 166.36 ms |
+| Varied | 442 | 178.64 → 139.46 ms | 21.9% | 107.17 → 97.23 ms | 134.13 → 130.78 ms |
+| Varied | 1,000 | 302.91 → 193.14 ms | 36.2% | 133.61 → 110.11 ms | 196.64 → 176.87 ms |
+
+On repeated templates, cold scan median fell from 103.48 to 46.06 ms
+at 442 and from 176.43 to 77.61 ms at 1,000. The parser handles a
+restricted subset of flat string headers directly. Nested or ambiguous
+headers still use the strict YAML parser. Ranking avoids allocating a
+second copy of all field terms. Warm CLI medians were 79.99 and 102.38 ms.
+About 50–54 ms per warm invocation remained outside scanning and ranking,
+including process startup, argument handling, output and exit. A separate
+instrumented control ran 30 warm scans per size. Reading and decoding
+the index took 1.50 and 3.18 ms median. Directory traversal took 2.32
+and 5.04 ms median.
+
+At 442 skills the offline hybrid sample measured 677.68 ms median and
+704.59 ms p95 across 20 new processes with full vector reuse. Eight
+were empty. This was a single run. Warm lexical p95 missed 75 and 100 ms,
+and hybrid missed 500 ms. The existing 442-skill release speed limits
+passed locally. See [reproduction commands](../tests/benchmarks/README.md#v2-p3-scale-benchmark).
+
+### Local checks for this candidate
+
+- `TMPDIR=/var/tmp npm run check` passed type checking, lint, README
+  metrics, build, 603 tests in 26 files, two platform skips and lexical
+  inventory checks. Subprocess tests used disposable homes outside the
+  restricted sandbox because it returned empty CLI output.
+- A differential run compared 3,640 header variants against the earlier
+  parser and 250 ranking results across the 50 prompts. All parser
+  outcomes matched. Cold and warm scores matched uncached scores in both
+  modes, and baseline matched the previous implementation. Only elapsed
+  time was excluded from ranking comparisons.
+- `eval:development`, `eval:inventory`, `eval:ablation`, `eval:negatives`,
+  `eval:validation` and one `eval:blind` comparison ran with the pinned
+  temporary MiniLM model. Frozen fixture checks passed. The network guard
+  initially flagged a standalone protocol literal. Tokenizing the HTTP
+  status phrase resolved it without changing the guard. A validation
+  rerun produced identical output.
+- Offline `npm run release:verify` produced two identical 73-file
+  archives in a disposable copy and passed the Linux install, upgrade,
+  refresh, rollback and uninstall checks. No publish or hosted CI ran.
+
+## Adaptive routing P2 and P3
+
+**2027-01-01 · Linux x64 · Node 26.15.0 · unreleased source.**
+**Keep 2.0.0 on hold.** The [first P2 pass](#adaptive-routing-p1-and-p2)
+left hybrid validation at 37/78 required selections. This pass reached
+39/78. A new incremental lexical index reduced warm CLI time, with a
+larger cache and slower cold builds. Both steps remain open in the
+[adaptive routing plan](PLAN.md#adaptive-routing-plan).
+
+### P2 development and transfer
+
+The [new development data](../tests/eval/transfer-development.json)
+contains 64 engineering requests, 23 workflow requests and 32 negatives.
+Run the negatives on each catalog separately. The 28 engineering skills
+have structured labels. The 32 workflow skills are untagged. These are
+development fixtures. A saved copy of the earlier source ran against the
+same new cases to measure the starting point.
+
+| Catalog and mode | Required recall and Hit@3 before → after | Precision before → after | Negative activations before → after |
+| --- | ---: | ---: | ---: |
+| Engineering enhanced | 41/64 → 62/64 | 41/55 → 62/62 | 12/32 → 0/32 |
+| Engineering hybrid | 45/64 → 62/64 | 45/58 → 62/62 | 13/32 → 0/32 |
+| Workflow enhanced | 21/23 → 22/23 | 21/26 → 22/22 | 4/32 → 0/32 |
+| Workflow hybrid | 23/23 → 23/23 | 23/28 → 23/23 | 5/32 → 0/32 |
+
+The opt-in modes now recognize more paired technical cues, including
+symptoms that omit the tool name. They also separate some quoted edits,
+social requests and physical objects from technical instructions.
+Neither the default mode nor the 55 floor changed. Both opt-in modes
+reached 103/108 Hit@3, 103/105 precision and 102/107 required recall on
+the original development split. Removing topic evidence reduced enhanced
+recall to 56/107. Removing only intent reduced it to 100/107. Description
+alone reached 71/107. Both modes left all 80 supplemental negatives empty
+and passed the 12 intent pairs with no prohibited activations.
+
+A [semantic lead experiment](adr/0006-calibrated-abstention.md#follow-up-on-broader-development-requests)
+reached 64/64 on the engineering cases. Validation caught an additional
+negative activation and a prohibited pair. That promotion was removed.
+The final candidate kept the prior semantic score mapping. No validation
+or release prompt was added to the development cases.
+
+### Frozen quality checks
+
+| Split and mode | Candidate recall@5 | Hit@3 | Precision@5 | Required recall@5 | Negative activations | Prohibited | Empty |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Validation baseline | 66/78 | 31/80 | 31/41 | 28/78 | 4/32 | 3 | 71/112 |
+| Validation enhanced | 69/78 | 42/80 | 42/52 | 36/78 | 3/32 | 2 | 60/112 |
+| Validation hybrid | 74/78 | 45/80 | 45/55 | 39/78 | 3/32 | 2 | 57/112 |
+| Repeated release baseline | 24/27 | 13/27 | 13/16 | 13/27 | 0/5 | 2 | 16/32 |
+| Repeated release enhanced | 25/27 | 20/27 | 20/24 | 20/27 | 0/5 | 2 | 9/32 |
+| Repeated release hybrid | 26/27 | 20/27 | 20/23 | 20/27 | 0/5 | 2 | 9/32 |
+
+Validation hybrid retrieved 94.9% of required skills in the first five
+candidates and selected 50.0%. Among 39 missed requirements, four fell
+outside the first five candidates, one was deferred and 34 fell below
+55. Of those 34, two were within five points, eight were 6–15 points
+short and 24 were at least 16 points short. Repeated release had one
+outside the first five, one deferred and five below the floor. The
+release precision target passed at 87.0%. Hit@3 and required recall
+both need three more successes to reach 23/27.
+
+The regression comparators found no new prohibited pairs or newly
+activated negatives against baseline. Their successful exits leave
+the absolute gates open. The repeated release check ran once on this
+candidate. A separately authored blind set is still needed.
+
+### P3 latency and cost
+
+[Raw results](../tests/benchmarks/results/v2-p8-incremental.json)
+compare a pre-index snapshot from this P2 pass with the candidate on
+the same Linux i5-1155G7. Both used the same harness and 28 repeated
+templates. The 50-sample warm CLI runs use every benchmark prompt.
+With the shorter ten-sample run the 1,000-skill warm p95 was the
+maximum, 188.11 ms on the candidate. Both sample sizes are recorded.
+All times below are p95 in milliseconds.
+
+| Measurement | Samples | 442 before → after | 1,000 before → after |
+| --- | ---: | ---: | ---: |
+| Warm CLI | 50 | 94.02 → 89.03 | 126.78 → 119.16 |
+| Cold CLI | 10 | 159.78 → 181.97 | 245.73 → 274.09 |
+| Index rebuild | 10 | 95.99 → 137.38 | 156.97 → 211.41 |
+| Warm scan and rank | 50 | 23.31 → 16.33 | 46.00 → 29.31 |
+| Rank only | 50 | 12.65 → 7.55 | 29.22 → 7.47 |
+| Claude hooks, four concurrent | 20 | 144.95 → 134.37 | 199.27 → 178.69 |
+
+The warm CLI improved 5.3% and 6.0% respectively. Both missed the
+75 and 100 ms goals. Index size increased from 311,426 to 440,530 bytes
+at 442 skills and from 705,140 to 995,553 at 1,000. Cold scans now
+compute ordered stems and checksums. The [cache design](ARCHITECTURE.md#5-storage--performance-architecture)
+preserves the version 2 envelope and the 8 MiB size limit.
+
+Warm hybrid CLI at 442 skills measured 694.58 ms median and 733.96 ms
+p95 over 20 processes with all vectors reused and 8 empty selections.
+This clears the existing one-second limit locally and misses the
+500 ms goal. Earlier runs exceeded one second. No paired pre-index
+hybrid run was made, so the change cannot be attributed to the cache.
+
+After building, use the same commands on both source snapshots with
+the [scale harness](../tests/benchmarks/README.md#v2-p3-scale-benchmark)
+from this revision. The last command needs a disposable verified model
+home under the temporary directory.
+
+```sh
+node --import tsx tests/benchmarks/scale.ts --size 442 --full-warm
+node --import tsx tests/benchmarks/scale.ts --size 1000 --full-warm
+node --import tsx tests/benchmarks/scale.ts --size 442 --model-home "$MODEL_HOME" --hybrid-cli
+```
+
+### Local verification
+
+- `TMPDIR=/var/tmp npm run check` covered type checking, lint, README
+  metrics, the build, 597 passing tests in 26 files, two platform skips
+  and lexical inventory checks. The full suite and process benchmarks
+  ran outside the restricted sandbox to capture CLI output.
+- An additional 250 comparisons on 28 skills and 50 prompts matched
+  apart from elapsed time. Cold and warm results matched uncached
+  results in both lexical modes. Baseline also matched pre-index results.
+- `eval:development`, `eval:inventory`, `eval:ablation`, `eval:negatives`,
+  `eval:validation` and `eval:blind` ran with the pinned temporary MiniLM
+  model and unchanged frozen fixtures.
+- Offline `npm run release:verify` in a disposable copy built two
+  identical 73-file archives and passed the Linux installed upgrade,
+  refresh, rollback and uninstall checks. No publish or hosted CI ran.
+
+## Adaptive routing P1 and P2
+
+**2027-01-01 · Linux x64 · Node 26.15.0 · unreleased source.** P1
+diagnostics are in place. The first P2 changes improved development
+results only. **Hold 2.0.0** and keep baseline as the default. See the
+[seven-step plan](PLAN.md#adaptive-routing-plan) and
+[scoring decision](adr/0006-calibrated-abstention.md#adaptive-routing-experiment-on-2027-01-01).
+
+### P1 · Where required selections were lost
+
+The [evaluator](../tests/eval/selection-loss.ts) attributes each missed
+required skill once. The gap is measured against the existing floor of
+55. Counts below use the top five before and after selection. There
+were no recoveries from outside that candidate window and no required
+selections beyond position five on these two splits.
+
+| Split and mode | Required | Selected | Outside candidate window | Gap 1–5 | Gap 6–15 | Gap 16+ | Deferred |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Validation baseline | 78 | 28 | 12 | 0 | 2 | 36 | 0 |
+| Validation enhanced | 78 | 32 | 9 | 0 | 3 | 34 | 0 |
+| Validation hybrid | 78 | 37 | 4 | 2 | 8 | 26 | 1 |
+| Repeated release baseline | 27 | 13 | 3 | 1 | 1 | 9 | 0 |
+| Repeated release enhanced | 27 | 20 | 2 | 0 | 1 | 4 | 0 |
+| Repeated release hybrid | 27 | 20 | 1 | 0 | 3 | 2 | 1 |
+
+In hybrid validation, both channels retrieved 32 of the 36 below-floor
+requirements. Semantic search alone retrieved the other four. Both
+channels retrieved all five below-floor release requirements. On each
+split one supporting candidate was deferred because a selected skill
+already covered its facet. Neither token limits nor activation caps
+accounted for the remaining losses. A blanket five-point cutoff change
+would reach only two validation misses and none on release.
+
+### P2 · Requested actions and competing skills
+
+Use development prompts for changes. The opt-in providers look for a
+specific operation supported by different parts of the metadata. A
+documentation request can mention a pull request as a deadline. A
+commit split can mention documentation as content. In these cases the
+provider can keep a single weak contextual rival below the floor.
+New negative controls include creative requests that mention technical
+words. No change to default ranking, semantic weights, explicit requests,
+configured thresholds, eligibility or budgets.
+
+| Development comparison | Hit@3 | Selected precision | Required Recall@5 | Negative activations | Prohibited |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Enhanced without intent | 100/108 | 100/103 | 99/107 | 0/4 | 0 |
+| Enhanced with intent | 102/108 | 102/104 | 101/107 | 0/4 | 0 |
+| Hybrid with intent | 102/108 | 102/104 | 101/107 | 0/4 | 0 |
+| New pairs before changes, each opt-in mode | 9/12 | 9/11 | 9/12 | 1/12 | 2 |
+| New pairs after changes, each opt-in mode | 12/12 | 12/12 | 12/12 | 0/12 | 0 |
+
+The [new 12 pairs](../tests/eval/intent-development.json) are a
+development stress test. Keep their denominators separate. Both modes
+also reached 28/28 on the engineering supplement, up from 26/28, and
+left all 80 supplemental negatives empty. In a trial, checking the new
+fallback before existing topic evidence reduced enhanced mixed-catalog
+recall to 27/32. Running it afterward restored 28/32. Hybrid kept 30/32.
+The enhanced description-only ablation selected only 70/107 required
+skills, a limitation for catalogs without names and tags.
+
+Aggregate validation and repeated release results matched the
+[previous comparison](#validation-and-release-comparison). Hybrid
+validation reached 44/80 Hit@3, 44/55 precision and 37/78 required recall,
+with 3/32 negative activations. Repeated release reached 20/27 Hit@3,
+20/23 precision and 20/27 required recall, with 0/5 negative activations.
+Each retained two prohibited selections. The comparators detected no new
+prohibited pairs or negative activations relative to baseline. Their
+successful exit does not certify the absolute quality gates. The release
+comparison ran once for this candidate on previously used fixtures.
+An independently authored blind set is still needed.
+
+### Speed and checks
+
+[Recorded timings](../tests/benchmarks/results/v2-p8-adaptive-routing.json)
+use repeated synthetic metadata on a Linux i5-1155G7. Each warm CLI
+sample starts a process with an existing index. Hybrid runs verified
+the pinned revision and reused all 442 vectors. No lexical fallback
+counted as hybrid.
+
+| CLI mode | Skills | Samples | Median | p95 |
+| --- | ---: | ---: | ---: | ---: |
+| Baseline lexical | 442 | 10 | 120.64 ms | 129.40 ms |
+| Baseline lexical | 1,000 | 10 | 167.77 ms | 183.20 ms |
+| Hybrid | 442 | 20 | 887.42 ms | 1,061.59 ms |
+| Hybrid repeat | 442 | 20 | 964.27 ms | 1,119.04 ms |
+
+Both hybrid runs missed the one-second target. Baseline passed its
+existing 300 ms target at 442 skills but missed the new 75 and 100 ms
+goals. In a separate in-process enhanced comparison on 442 skills,
+intent enabled measured 14.58 ms median and 17.83 ms p95. Disabling
+only intent measured 14.23 ms and 16.24 ms. This used the 28 templates
+with numbered IDs, 20 warmups per mode and three passes over 50
+benchmark prompts, alternating the order of the modes. It excludes
+scanning, process startup and inference. These runs cannot isolate the
+cause of the higher hybrid latency compared with December.
+
+The sandbox interfered with subprocess output and temporary workspace
+detection. The full `TMPDIR=/var/tmp npm run check` passed outside it,
+including type checking, lint, README metrics, builds, 591 tests in
+26 files with two platform skips and lexical inventory checks.
+Development, inventory, ablation, validation and the repeated release
+comparison passed their existing checks with the pinned temporary MiniLM
+installation and unchanged fixture hashes. No hosted CI or publication ran.
+
+To repeat the CLI measurements after building, use a disposable model
+home under the system temporary directory. Run the last command twice.
+
+```sh
+node --import tsx tests/benchmarks/scale.ts --size 442
+node --import tsx tests/benchmarks/scale.ts --size 1000
+node --import tsx tests/benchmarks/scale.ts --size 442 --model-home "$MODEL_HOME" --hybrid-cli
+```
+
+## V2-P8 broader inventories
+
+**2026-12-31 · Linux x64 · Node 26.15.0 · local source after the
+[first ranking pass](#v2-p8-ranking-follow-up). Hold 2.0.0.** Hybrid
+precision on the repeated release set improved from 15/18 (83.3%) to
+20/23 (87.0%). That clears the 85% threshold but remains below the
+[freeze](#ranking-at-the-feature-freeze) result of 15/17 (88.2%). Hybrid
+still made three incorrect selections. The improvement came from adding
+five correct selections. Enhanced precision rose from 14/18 to 20/24.
+The default baseline, CLI configuration, score floor and frozen fixtures
+are unchanged.
+
+### Validation and release comparison
+
+| Split and mode | Candidate Recall@5 | Selected precision@5 | Selected required Recall@5 | Hit@3 | Negative activations | Prohibited | Empty |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Validation baseline | 66/78 | 75.6% (31/41) | 35.9% (28/78) | 38.8% (31/80) | 4/32 | 3 | 71/112 |
+| Validation enhanced | 69/78 | 78.0% (39/50) | 41.0% (32/78) | 48.8% (39/80) | 3/32 | 2 | 62/112 |
+| Validation hybrid | 74/78 | 80.0% (44/55) | 47.4% (37/78) | 55.0% (44/80) | 3/32 | 2 | 57/112 |
+| Release baseline | 24/27 | 81.3% (13/16) | 48.1% (13/27) | 48.1% (13/27) | 0/5 | 2 | 16/32 |
+| Release enhanced | 25/27 | 83.3% (20/24) | 74.1% (20/27) | 74.1% (20/27) | 0/5 | 2 | 9/32 |
+| Release hybrid | 26/27 | 87.0% (20/23) | 74.1% (20/27) | 74.1% (20/27) | 0/5 | 2 | 9/32 |
+
+Both opt-in modes gained one validation hit and one incorrect selection.
+Precision fell from 79.2% to 78.0% for enhanced and from 81.1% to 80.0%
+for hybrid. Required recall did not improve. Both activated 9.4% of
+validation negatives, above the 5% limit. Validation covered 28 synthetic
+skills. The release comparison used 27 public skills and five negative
+prompts. Zero activations on those five is limited evidence.
+
+The release set ran once for this candidate after development and
+validation checks. This was a repeat of an existing set, with no new blind
+sample. No release prompts were used for tuning. Neither opt-in mode
+added a prohibited pair or activated a new negative prompt relative to
+baseline. Both retained two prohibited selections per split. The existing
+comparators exited successfully. The release gate still fails on quality.
+Both modes need 23/27 release hits and required selections. Hybrid retrieved
+26/27 in its candidate top five and selected 20/27.
+
+### Broader development coverage
+
+`npm run eval:inventory` scans disposable skills and applies the same
+selection metrics and budgets as the frozen evaluations. It adds 84
+development prompts. The [engineering set](../tests/eval/engineering-development.json)
+has one additional request for each original skill. The [untagged catalog](../tests/eval/inventory-development.json)
+has 32 specialist requests and 24 ambiguous negatives. The mixed catalog
+reuses those 56 requests alongside the original 28 skills. Useful
+alternatives count for Hit@3 and precision. Only the designated specialist
+counts for required recall. These are in-sample measurements. The two
+runs of the same requests must not be pooled.
+
+| Split and mode | Candidate Recall@5 | Selected precision@5 | Selected required Recall@5 | Hit@3 | Negative activations | Prohibited | Empty |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Engineering baseline | 26/28 | 100.0% (15/15) | 53.6% (15/28) | 53.6% (15/28) | — | 0 | 13/28 |
+| Engineering enhanced | 27/28 | 100.0% (26/26) | 92.9% (26/28) | 92.9% (26/28) | — | 0 | 2/28 |
+| Engineering hybrid | 28/28 | 100.0% (26/26) | 92.9% (26/28) | 92.9% (26/28) | — | 0 | 2/28 |
+| Untagged baseline | 32/32 | 87.5% (14/16) | 43.8% (14/32) | 43.8% (14/32) | 2/24 | 0 | 40/56 |
+| Untagged enhanced | 32/32 | 100.0% (32/32) | 100.0% (32/32) | 100.0% (32/32) | 0/24 | 0 | 24/56 |
+| Untagged hybrid | 32/32 | 100.0% (32/32) | 100.0% (32/32) | 100.0% (32/32) | 0/24 | 0 | 24/56 |
+| Mixed baseline | 31/32 | 81.0% (17/21) | 37.5% (12/32) | 53.1% (17/32) | 2/24 | 0 | 37/56 |
+| Mixed enhanced | 32/32 | 97.1% (33/34) | 87.5% (28/32) | 100.0% (32/32) | 0/24 | 0 | 24/56 |
+| Mixed hybrid | 32/32 | 97.1% (34/35) | 93.8% (30/32) | 100.0% (32/32) | 0/24 | 0 | 24/56 |
+
+Before the changes, untagged hybrid reached 26/32 Hit@3 with 27/56 empty.
+Mixed hybrid reached 27/32 with 26/56 empty, selected 24/32 required
+skills and activated 3/24 negatives. The revised hybrid selected 30/32
+required skills on the mixed catalog and left all 24 negatives empty.
+
+The original 112 development cases remained at 100/108 Hit@3, 99/107
+required selections, 100/103 precision and 9/112 empty for both opt-in
+modes. Both still left 80/80 supplemental negatives empty and hit all ten
+technical counterparts. The separate `eval:ablation` test removed tags
+from the original skills in memory. Enhanced Hit@3 rose from 71/108 to
+96/108, recall from 70/107 to 94/107, with 15/112 empty. With only
+descriptions available it reached 72/108 hits and 70/107 recall with
+39/112 empty. No prohibited selections occurred in either variant.
+
+### Regression review and reproducibility
+
+The first expansion produced four new validation violations per mode.
+With the extra product-name rule disabled, three remained in enhanced
+mode. With topic matching disabled, one remained. We rejected that
+candidate. The revised rules require a directed operation and distinct
+product evidence. The additional description topics must agree with
+curated tags when present. A single description fragment in a longer
+request stays below the floor without further evidence. A separate
+semantic margin experiment produced no measurable development gain and
+was removed. Aggregate validation comparisons informed regression review,
+so validation is unsuitable as fresh blind evidence.
+
+The [442-skill run](../tests/benchmarks/results/v2-p8-inventory-442.json)
+measured warm p95 of 96.08 ms for the lexical CLI (5/10 empty) and
+735.99 ms for the hybrid CLI (8/20 empty). Both met their latency
+targets. The curated benchmark reached 50/50 raw hits and 14/50 empty at
+the production floor. In-process p95 was 1.46 ms and median cold start
+90.4 ms. In-sample tuning remained 48/50 with one empty and historical
+validation 15/30 with 15 empty. The prior field test remains 4/10 exact
+first hits with five empty.
+
+Run `npm run eval:inventory -- --model-home "$MODEL_HOME"` with an
+approved disposable model home to include hybrid. Without a model,
+`npm run check` runs the lexical inventory checks. Each opt-in mode
+tested on the new development sets must meet 85% Hit@3, precision and
+selected recall, at most 5% negative activation and zero prohibited
+selections. The new cases have required, optional and negative labels
+but no explicit prohibited pairs. The original labeled development
+evaluation still checks prohibited pairs. See the [other commands](#package-vault-and-clients).
+
+### Local package verification
+
+`TMPDIR=/var/tmp npm run check` passed type checking, formatting, README
+metrics, build, 585 tests in 26 files with two platform skips and the new
+inventory checks. The alternate temporary root isolates the tests from
+the `.git` marker under `/tmp`. `npm audit --omit=dev` found zero known
+runtime vulnerabilities.
+
+`npm run release:verify` produced two identical 37-file builds. The
+installation, upgrade from 1.3.0, interrupted vault recovery, adapter
+registration, rollback, refresh and removal checks passed. An extra
+offline installation ranked an untagged spreadsheet specialist at 55 in
+enhanced mode and in hybrid fallback. Baseline left the same query empty.
+The temporary model was used only for local evaluation and benchmarking.
+
+The local tarball, package report and smoke report agreed on
+`sha512-iaxkqgl16Nzd2ar/FAOu9JkMlwW3OMuG5j8BjDMXXaS7OksvOSKnUOAKNCQY9N76XkG30fSkCi0016UFUl2QKw==`.
+This is an unreleased source build carrying version 1.3.1. No hosted
+matrix or publication ran for this candidate.
+
+## V2-P8 ranking follow-up
+
+**2026-12-31 · Linux x64 · Node 26.15.0 · unreleased changes after the
+[feature freeze](#v2-p8-release-review).** The 85% targets were met on
+development data only. Keep baseline as the default and hybrid experimental.
+The release quality gate failed.
+
+### Selection results
+
+Hit@3 counts positive prompts with at least one required or useful hit.
+Recall counts required skills. Precision counts required or useful skills
+among the first five selected. Empty counts include negative prompts.
+The two 112-prompt splits use 28 synthetic skills. The repeated release
+comparison uses 27 public skills and 32 prompts. It is a regression check,
+with no fresh blind sample.
+
+| Split and mode | Candidate Recall@5 | Selected precision@5 | Selected required Recall@5 | Hit@3 | Negative activations | Prohibited | Empty |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Development baseline | 96/107 | 53/57 | 51/107 | 53/108 | 0/4 | 1 | 55/112 |
+| Development enhanced | 103/107 | 97.1% (100/103) | 92.5% (99/107) | 92.6% (100/108) | 0/4 | 0 | 9/112 |
+| Development hybrid | 105/107 | 97.1% (100/103) | 92.5% (99/107) | 92.6% (100/108) | 0/4 | 0 | 9/112 |
+| Validation baseline | 66/78 | 31/41 | 28/78 | 31/80 | 4/32 | 3 | 71/112 |
+| Validation enhanced | 69/78 | 79.2% (38/48) | 41.0% (32/78) | 47.5% (38/80) | 3/32 | 2 | 64/112 |
+| Validation hybrid | 74/78 | 81.1% (43/53) | 47.4% (37/78) | 53.8% (43/80) | 3/32 | 2 | 59/112 |
+| Release baseline | 24/27 | 13/16 | 13/27 | 13/27 | 0/5 | 2 | 16/32 |
+| Release enhanced | 24/27 | 77.8% (14/18) | 51.9% (14/27) | 51.9% (14/27) | 0/5 | 2 | 15/32 |
+| Release hybrid | 26/27 | 83.3% (15/18) | 55.6% (15/27) | 55.6% (15/27) | 0/5 | 2 | 14/32 |
+
+Against the freeze, enhanced and hybrid gained five validation hits each.
+Both still activated 9.4% of validation negatives, above 5%. The release
+comparison added one incorrect selection in each opt-in mode. Enhanced
+precision fell from 14/17 and hybrid from 15/17. Neither mode gained a
+release hit. Both retained two prohibited selections. The comparison
+commands exited successfully because no new prohibited pair or newly
+activated negative prompt appeared relative to baseline. Those checks
+do not measure whether the 85% targets passed.
+
+### Development method and safeguards
+
+Only development examples informed the vocabulary. The extra 80 negatives
+and ten technical counterparts are separate development controls. Both
+opt-in modes left 80/80 controls empty and hit 10/10 technical targets.
+Baseline left 70/80 empty and hit 10/10. Enhanced previously activated
+10/80. Its regression allowance is now empty.
+
+- Use `npm run eval:ablation` on development. Removing topic evidence
+  dropped enhanced Hit@3 to 55/108, selected recall to 54/107 and raised
+  empties to 54/112. Removing identifier handling alone gave 95/108,
+  93/107 and 14/112. Removing project hints, typo correction or facet
+  separation individually left the reported totals unchanged.
+- To check dependence on metadata, the same command removes fields from
+  in-memory copies of the development inventory. Removing tags alone
+  reduced enhanced Hit@3 to 71/108 and selected recall to 70/107 with
+  40/112 empty. With only descriptions for scoring, the results were
+  30/108, 29/107 and 81/112 empty. This is a sensitivity check on the
+  same examples. It cannot establish the cause of release misses.
+- Of eight remaining required development misses, enhanced had four
+  outside the candidate top five and four below the floor. Hybrid had
+  two outside, five below and one deferred for a covered facet.
+- A first version changed product-name splitting in the main scorer.
+  Aggregate validation found one new violation per opt-in mode even
+  though development passed. Disabling topic evidence alone left the
+  lexical violation. Reverting the product-name change removed it. The
+  final candidate preserves compound names only for topic evidence.
+  Validation was consulted during regression review. The release set
+  ran once after that fix. No release examples informed scoring.
+- `npm run eval:development` now fails if enhanced misses 85% Hit@3,
+  selected precision or selected required recall, exceeds 5% negative
+  activation or selects a prohibited skill. With the optional model the
+  same checks apply to hybrid. Fixture hashes, scoring metrics, trust
+  policy and the configured floor are unchanged.
+
+The gains depend heavily on vocabulary shared with development skill
+metadata. Test future changes on additional development inventories
+with overlapping labels, unfamiliar descriptions and more negative
+examples. Reserve independent prompts for the release decision.
+
+### Local checks after ranking changes
+
+`npm run check` passed 26 files with 581 tests passed and two platform
+skips. Runtime audit found zero vulnerabilities. The curated benchmark
+retained 50/50 raw Hit@3 and 14/50 empty at the production floor. Rank
+p95 was 1.59 ms and median CLI cold start 95.7 ms. In-sample tuning
+remained 48/50 with one empty and historical validation 15/30 with
+15 empty. The earlier field test remains 4/10 exact first hits with
+five empty results. See [reproduction commands](#package-vault-and-clients).
+
+The [442-skill benchmark](../tests/benchmarks/results/v2-p8-ranking-442.json)
+measured 92.56 ms warm CLI p95 for default lexical ranking (5/10 empty)
+and 684.08 ms for hybrid (8/20 empty). Both met their respective 300 ms
+and one-second targets. Warm hybrid in-process p95 was 76.77 ms (17/50
+empty). These measurements preceded a display-only fix for topic labels.
+
+The final Linux run used `TMPDIR=/var/tmp` for `npm run check` and
+`npm run release:verify`. A `.git` marker at `/tmp` made the simulated
+Windows npm shim appear inside the project. The project-local executable
+guard stayed enabled. The README link portability check passed after
+switching to a full repository URL.
+
+Two clean builds produced identical 37-file archives. The installed
+upgrade, interrupted transfer, recovery, registration, rollback and
+uninstall checks passed. A separate offline install returned no baseline
+match for “Our pods fail the probe”. Enhanced and model-free hybrid fallback
+each selected the sole eligible `k8s`-tagged specialist at 55 and displayed
+the original tag. Development, validation and ablation outputs matched
+after the label fix. The release comparison was not repeated for this
+display change. The smoke report matched the local archive integrity
+`sha512-NI7b/WOQBNXKO9p5Rv70pjtuVE5wKXOkUQt20I36HrF9Ob4FTrJ9suUztRzqFNPg5XG+/EiSENVZCtkv4/u1/A==`. No publication or hosted rerun took place.
+
+## V2-P8 release review
+
+**2026-12-31 · Linux x64 · source frozen at `963b572` · hold 2.0.0.**
+The local tests and package rehearsal passed. The proposed ranking targets
+remain unmet. The signed-in Grok Build slash menu and matched OpenCode
+desktop Skills readings still need evidence. The OpenCode pilot remains
+off. This review leaves the 1.3.1 version, CLI, schema and defaults unchanged.
+
+### Ranking at the feature freeze
+
+The [frozen inventory](../tests/eval/V2-FIXTURES.sha256) contains 27 public
+skill descriptions and 32 release prompts across 21 families. This was a
+repeat of the release set first scored in [V2-P2](#v2-p2-lexical-evaluation-on-linux).
+It supplies regression evidence. No new independent blind set was collected.
+The three modes ran together once with the pinned MiniLM provider. No
+prompts, labels, thresholds or scoring weights were changed.
+
+| Mode | Candidate Recall@5 | Selected precision@5 | Selected required Recall@5 | Hit@3 | Negative activations | Prohibited selections | Empty |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Default baseline | 24/27 | 13/16 | 13/27 | 48.1% (13/27) | 0/5 | 2 | 16/32 |
+| Enhanced | 24/27 | 14/17 | 14/27 | 51.9% (14/27) | 0/5 | 2 | 16/32 |
+| Experimental hybrid | 26/27 | 15/17 | 15/27 | 55.6% (15/27) | 0/5 | 2 | 15/32 |
+
+Both lexical modes reproduced their V2-P2 scores. Hybrid retrieved 26
+required skills but selected 15. Its 88.2% selected precision met the 85%
+target. Hit@3 and selected recall missed 85% in every mode. Only five
+negative prompts were in this set. On validation, baseline and enhanced
+each activated 4/32 negatives and hybrid activated 3/32, all above 5%.
+The evaluation's zero exit code means no new prohibited pairs or newly
+activated negatives relative to baseline. Existing failures still count.
+
+| Split | Baseline Hit@3, empty | Enhanced Hit@3, empty | Hybrid Hit@3, empty |
+| --- | --- | --- | --- |
+| Development | 53/108, 55/112 | 54/108, 54/112 | 59/108, 49/112 |
+| Validation | 31/80, 71/112 | 33/80, 69/112 | 38/80, 65/112 |
+| Supplemental negatives | 70/80 empty | 70/80 empty | 80/80 empty |
+
+The separate in-sample tuning run returned 48/50 Hit@3 with one empty
+result. Historical validation returned 15/30 with 15 empty. The curated
+benchmark retained 50/50 raw Hit@3 and 14/50 empty at the production
+floor. Its p95 was 1.53 ms and median cold start was 90.9 ms, compared
+with 1.61 ms and 88.0 ms in V2-P7. The earlier maintainer field test
+remains 4/10 exact top-one hits with five empty results.
+
+### Scale and toolchain
+
+The [442-skill measurements](../tests/benchmarks/results/v2-p8-442.json)
+used Node 26.15.0, Linux x64, an Intel i5-1155G7, eight logical CPUs
+and 11,700 MiB RAM. See the [benchmark method](../tests/benchmarks/README.md#v2-p3-scale-benchmark).
+Times include startup and exit for CLI rows. The warm hybrid CLI reused
+442 vectors and verified the model revision on each call.
+
+| Workload | p50 ms | p95 ms | p99 ms | Empty |
+| --- | ---: | ---: | ---: | ---: |
+| Cold lexical CLI | 147.62 | 155.56 | 155.56 | 5/10 |
+| Warm lexical CLI | 82.67 | 85.68 | 85.68 | 5/10 |
+| Warm hybrid in process | 60.03 | 71.10 | 73.79 | 17/50 |
+| Warm hybrid CLI during desktop testing | 731.18 | 1249.12 | 1889.90 | 8/20 |
+| Warm hybrid CLI run separately | 665.76 | 701.83 | 717.73 | 8/20 |
+
+Lexical met the 300 ms warm p95 target. Hybrid exceeded the one-second
+goal during concurrent testing and passed on a separate repeat. These
+small runs cannot establish the cause of the difference. Hybrid stays
+opt-in. The temporary model was removed after the measurements.
+
+### Package, vault and clients
+
+- `npm run check` passed type checking, Biome, README metric validation,
+  build and 26 test files (576 passed, two platform skips). Coverage
+  includes the 445-tree restoration, conflicts and interrupted transfers.
+- `npm run release:verify` reproduced the [local V2-P7 digest](#v2-p7-release-validation-on-linux)
+  across two builds. `npm audit --omit=dev` reported zero vulnerabilities.
+  The installed CLI survived a simulated writer exit after rename. Preview
+  preserved the journal, recovery applied the same operation ID and
+  restoration returned the original Markdown and binary bytes. Verification
+  found no remaining entries, locks or pending recovery.
+- The installed CLI reported four automatic adapters and one manual
+  adapter before setup, after registration and after removal. Codex still
+  requires trust. Only OpenCode reports skill-tool verification capability.
+  These extended package tests ran locally. The [previous hosted run](#v2-p7-hosted-validation)
+  predates them.
+- The [disposable probes](#reproduce-with-disposable-profiles) again showed
+  visible → absent → visible for Codex 0.180.0-alpha.5.1, Claude Code
+  2.1.358, Antigravity 1.6.5 and OpenCode 2.6.7. OpenCode passed permission
+  denial, target isolation, restart, missing skill and rollback checks.
+  No live profile was enabled or changed.
+- [Grok Build startup](ACTIVATION.md#check-grok-build-startup-discovery)
+  passed on Linux. The extracted application reports 3.36.4 even though
+  the AppImage filename contains 3.35.11. Across three fresh launches,
+  inotify saw the entry every time and the specialist only before the
+  move and after byte-identical restore. The off-path control stayed unread.
+  The virtual desktop accessibility bus was unavailable. This test makes
+  no claim about slash menu visibility, prompt context or verified loading.
+
+For a release review, run the following with an approved temporary model
+home. Keep the frozen release set out of everyday CI and tuning.
+
+```sh
+npm run check
+npm run release:verify
+npm audit --omit=dev
+npm run eval:ablation
+npm run eval:development -- --model-home "$MODEL_HOME"
+npm run eval:validation -- --model-home "$MODEL_HOME"
+npm run eval:blind -- --model-home "$MODEL_HOME"
+node --import tsx tests/benchmarks/scale.ts --size 442 --model-home "$MODEL_HOME"
+node --import tsx tests/benchmarks/scale.ts --size 442 --model-home "$MODEL_HOME" --hybrid-cli
+```
+
 ## V2-P7 hosted validation
 
 **2026-12-31 · unreleased source · `7e5c773`.** See the
@@ -110,12 +1148,13 @@ made to the maintainer’s installed plugins, skill roots or vault.
 | Claude Code 2.1.358, provider request | visible | absent | visible |
 | Antigravity CLI 1.6.5, provider request | visible | absent | visible |
 | OpenCode client and server 2.6.7, provider request | visible | absent | visible |
-| Grok Build (formerly Cursor) | pending | pending | pending |
+| [Grok Build 3.36.4, startup reads on 2026-12-31](#package-vault-and-clients) | read | no read | read |
 
 Each restored tree matched the starting hash. A unique local directory
 was used in each fixture. Shared aliases can still advertise an ID.
-Grok Build was unavailable in this environment. Its earlier manual
-invocation did not check a vault cycle.
+Grok Build was unavailable for the original December 29 run. The follow-up
+used file access events and a negative control. Its signed-in menu check
+remains open.
 
 ### Reproduce with disposable profiles
 
