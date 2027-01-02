@@ -98,7 +98,7 @@ jobs:
           EXPECTED_INTEGRITY: ${{ needs.validate.outputs.integrity }}
         run: |
           version=$(node -p "require('./package.json').version")
-          package="release-evidence/hey-hi-hello-$version.tgz"
+          package="./release-evidence/hey-hi-hello-$version.tgz"
           actual="sha512-$(openssl dgst -sha512 -binary "$package" | openssl base64 -A)"
           test "$actual" = "$EXPECTED_INTEGRITY"
           if [ "$PRERELEASE" = "true" ]; then
